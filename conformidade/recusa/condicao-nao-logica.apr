@@ -1,0 +1,8 @@
+// espera: APR306
+função f(nome: Texto) -> Texto {
+  retorne se nome {
+    "sim"
+  } senão {
+    "não"
+  }
+}

@@ -1,0 +1,19 @@
+// espera: passa
+função preço_com_desconto(preço: Decimal, desconto: Decimal) -> Decimal {
+  retorne preço - desconto
+}
+
+função preço_conferido(preço: Decimal, desconto: Decimal)
+    -> Resultado<Decimal, ErroDeConta> {
+  retorne resultado(preço - desconto)
+}
+
+teste "resultado(19_90) é Certo e estouro vira Erro" {
+  seja certo = resultado(19_90)
+  verifique certo == Certo(19_90)
+  verifique preço_com_desconto(19_90, 9_90) == 10_00
+  verifique preço_conferido(19_90, 9_90) == Certo(10_00)
+  verifique resultado(9223372036854775807 + 1) ==
+    Erro(ErroDeConta.Estouro)
+  verifique resultado(1 / 0) == Erro(ErroDeConta.DivisãoPorZero)
+}

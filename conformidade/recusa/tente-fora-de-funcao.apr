@@ -1,0 +1,5 @@
+// espera: APR313
+teste "x" {
+  seja valor = tente Certo(1)
+  verifique valor == 1
+}

@@ -1,0 +1,39 @@
+tipo Perfil = variantes { Admin, Membro, Visitante }
+tipo Entrada = variantes { Recusada, Permitida, ExceçãoPara(Perfil) }
+
+função decidir_entrada(perfil: Perfil) -> Entrada {
+  retorne caso perfil {
+    Admin => Permitida
+    Membro => Recusada
+    Visitante => Recusada
+  }
+}
+
+função decidir_com_se(perfil: Perfil) -> Entrada {
+  retorne se perfil == Admin {
+    Permitida
+  } senão {
+    Recusada
+  }
+}
+
+função aplicar(regra: Entrada, perfil: Perfil) -> Entrada {
+  retorne caso regra {
+    Recusada => Recusada
+    Permitida => Permitida
+    ExceçãoPara(permitido) => se perfil == permitido {
+      Permitida
+    } senão {
+      Recusada
+    }
+  }
+}
+
+seja REGRA_DA_PORTA: Entrada = ExceçãoPara(Admin)
+
+teste "admin entra, visitante não" {
+  verifique decidir_entrada(Admin) == Permitida
+  verifique decidir_com_se(Visitante) == Recusada
+  verifique aplicar(REGRA_DA_PORTA, Admin) == Permitida
+  verifique aplicar(REGRA_DA_PORTA, Membro) == Recusada
+}

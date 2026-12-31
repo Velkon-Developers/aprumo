@@ -1,0 +1,11 @@
+// espera: passa
+teste "argumentos falsos e análise de número" {
+  seja argumentos = Argumentos.falsos(["site", "desconto=10"])
+  verifique argumentos.lista() == ["site", "desconto=10"]
+  verifique Decimal.analisar("1.234,56") == Certo(1.234_56)
+  verifique Inteiro.analisar("42") == Certo(42)
+  verifique caso Decimal.analisar("banana") {
+    Certo(valor) => falso
+    Erro(falha) => verdadeiro
+  }
+}

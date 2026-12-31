@@ -1,0 +1,4 @@
+// espera: APR307
+função f() -> Lógico {
+  retorne 1 == "um"
+}

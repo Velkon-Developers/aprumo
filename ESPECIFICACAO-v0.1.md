@@ -1,0 +1,2841 @@
+# Aprumo — especificação v0.1
+
+- **Nome:** Aprumo (aprovado em 30/12/2026; colisão de nome
+  a conferir antes de qualquer publicação).
+- **Versão:** 0.1.
+- **Estado:** rascunho aprovado para especificação em 30/12/2026.
+  Nada publicado; nenhum compilador existe ainda. Esta especificação
+  é o contrato que um compilador futuro deve cumprir.
+- **Extensão de arquivo:** `.apr` (provisória).
+
+## 1. Propósito e posição
+
+Aprumo é uma linguagem de programação desenhada pela IA autora, uma IA,
+feita para IA entender e tirar o melhor de si — em especial o Muse,
+que a desenha e é quem mais vai escrever nela. Serve também para
+qualquer outra IA e para humanos escreverem código de aplicação,
+automação e serviço com menos surpresa. Não é sintaxe de linguagem
+natural disfarçada. Compete também em velocidade — com Rust, Blood e
+quem vier — no terreno de aplicação, automação e serviço; não mira
+kernel nem driver na v0.1.
+
+Duas decisões definem a linguagem, e nenhuma cede à outra:
+
+1. **Por IA, para IA.** Especificação que cabe no contexto de quem
+   escreve, diagnóstico que ensina a correção, exemplo que é teste,
+   um nome previsível por operação. A IA lê a linguagem inteira antes
+   de escrever, em vez de adivinhar API de memória de treino.
+2. **Totalmente em português.** Palavra-chave, tipo, biblioteca,
+   mensagem de erro, documentação, exemplo e comando da ferramenta.
+   Não é tradução de linguagem inglesa com a palavra trocada: onde o
+   português constrói diferente, a Aprumo segue o português. Exceção
+   à regra se diz com `se` (“recuse as entradas, se for admin aceite
+   a entrada”); plural é um `s` (`família`/`famílias`); `ser` e
+   `estar` separam o que o inglês junta num verbo só. Inglês entra
+   depois, como camada de tradução e como correspondência por
+   contexto para o material de treino (seção 12), nunca como original
+   e nunca só porque é o que todo mundo usa.
+
+Dois requisitos do projeto (30/12/2026) governam o desenho inteiro:
+
+- **Enxuta para escrever, ler e pagar token.** Pouca linha para
+  fazer funcionar, no espírito do programador sênior preguiçoso: a
+  biblioteca resolve o comum numa chamada, o padrão seguro dispensa
+  cerimônia, a inferência local dispensa repetir tipo e a forma
+  canônica única dispensa reler variações. Código menor é contexto
+  menor: quem escreve e lê Aprumo — IA ou humano — gasta menos
+  token e menos tempo que em linguagem verbosa equivalente. Enxuta
+  nunca é críptica: palavra portuguesa inteira e previsível vale
+  mais que abreviação que a IA precise adivinhar, porque adivinhar
+  custa rodada de correção, que é o token mais caro.
+- **Caminho inverso e fluência** (30/12/2026). Linguagem
+  comum nasce de humano e IA aprende a usar; Aprumo nasce para IA e
+  humano aprende com ela. Critério de desenho é o que a IA entende e
+  executa com coerência, não padrão humano de codificação: linha é
+  unidade de sentido completa e quebra por estrutura, não por
+  largura de tela. Contexto não é colinha nem dicionário do lado: é
+  fluência embutida na ferramenta (seção 9.4). Nome se entende pelo
+  contexto da construção, como em português: convenção avisa,
+  contexto decide (seção 2.3).
+- **Rápida por desenho, compilável de verdade.** Tipos estáticos,
+  sem reflexão, sem tipo qualquer, sem conversão implícita e com
+  capacidades explícitas são escolhas que um gerador nativo ou WASM
+  consegue otimizar sem adivinhar intenção. Um interpretador de
+  referência prova correção, não velocidade; qualquer afirmação de
+  desempenho exige medição contra referência nomeada, com o mesmo
+  programa e a mesma entrada.
+
+Princípio de vocabulário: **português rico, linguagem enxuta.** O
+dicionário brasileiro inteiro é repertório para escolher a palavra
+certa uma vez; dentro da linguagem, um conceito tem um nome só, sem
+sinônimo concorrendo. Nome novo de palavra-chave, tipo, método ou
+erro só entra depois de conferido no dicionário pt-BR mapeado do
+projeto.
+
+### 1.1 Como ler esta especificação
+
+- “Deve” é obrigação de quem implementa; “é erro” significa erro de
+  compilação com código do catálogo da seção 10, salvo indicação de
+  erro de execução.
+- Assinaturas da biblioteca usam `T`, `U`, `C`, `V` e `E` como
+  marcadores de tipo do núcleo. Não são genéricos do usuário
+  (seção 13).
+- Todo exemplo desta especificação usa apenas gramática, tipos e
+  assinaturas definidos nela, e deve compilar e rodar na suíte de
+  conformidade (seção 11), exceto os exemplos marcados como
+  recusados, que devem falhar com o código indicado.
+
+## 2. Léxico
+
+### 2.1 Codificação e arquivos
+
+- Arquivo-fonte é texto UTF-8, sem marca de ordem de bytes (BOM é
+  erro `APR001`). Quebra de linha é `\n`; `\r\n` é aceito na entrada
+  e normalizado pelo formatador.
+- Um arquivo é um módulo. O nome do módulo é o declarado com
+  `módulo` ou, na ausência dele, o nome do arquivo sem extensão.
+- Quebra de linha separa comandos e itens. Dentro de parênteses,
+  colchetes e chaves de tipo, e depois de operador ou vírgula, a
+  quebra de linha é ignorada. Ponto e vírgula não existe na Aprumo;
+  encontrá-lo é erro `APR101`.
+
+### 2.2 Comentários
+
+- `//` comenta até o fim da linha. Não há comentário de bloco.
+- Comentário não carrega significado para o compilador. Exemplo em
+  comentário não é teste; exemplo que deve rodar mora em `teste`.
+
+### 2.3 Identificadores
+
+- Identificador começa com letra (incluindo letras acentuadas e `ç`)
+  ou `_`, e continua com letras, dígitos e `_`. Identificador é
+  sensível a maiúsculas e a acentos: `saudação` e `saudacao` são
+  nomes diferentes, e declarar os dois no mesmo escopo é erro
+  `APR204`, porque a leitura humana os confunde.
+- Convenção única, conferida como aviso pelo formatador (seção 9.3),
+  nunca renomeando por conta própria:
+  - função, variável, parâmetro, campo e método em
+    `minusculas_com_sublinhado`, com acento quando a palavra pede
+    (`saudação`, `preço_total`);
+  - tipo e construtor de variante em `MaiusculaColada`
+    (`Cliente`, `ExceçãoPara`);
+  - constante de módulo em `MAIUSCULA_COM_SUBLINHADO`.
+- Tipo sempre no singular (`Cliente`, `Família`); variável de coleção
+  é o plural regular (`clientes: Lista<Cliente>`). Desviar disso é
+  aviso, não erro: o compilador não julga português além da forma.
+- **Nome pelo contexto** (30/12/2026): convenção avisa,
+  contexto decide. Função declarada com nome maiúsculo
+  (`função SomarTudo`) é função — a declaração no contexto de
+  cálculo diz o papel dela — e a chamada resolve pela declaração,
+  gerando só aviso `APR901`, sem virar construtor de variante nem
+  nome não declarado. Construtor só é leitura de nome maiúsculo
+  quando não há função com esse nome declarada no módulo. Nome que
+  é função e também tipo ou construtor no mesmo módulo é ambíguo e
+  continua erro de nome repetido (`APR204`): contexto decide papel,
+  não desempata colisão.
+
+### 2.4 Palavras-chave
+
+A lista é fechada. Nenhuma outra palavra é reservada nesta versão,
+exceto as reservadas para o futuro no fim da tabela.
+
+| Canônica | Entrada sem acento aceita | Uso |
+|---|---|---|
+| `módulo` | `modulo` | declara o módulo do arquivo |
+| `importe` | — | importa nomes de outro módulo |
+| `tipo` | — | declara registro, variantes ou distinto |
+| `registro` | — | tipo com campos nomeados |
+| `variantes` | — | tipo com alternativas fechadas |
+| `distinto` | — | tipo novo sobre um tipo existente |
+| `função` | `funcao` | declara função ou função anônima |
+| `público` | `publico` | torna item visível fora do módulo |
+| `seja` | — | constante local |
+| `variável` | `variavel` | variável local mutável |
+| `retorne` | — | devolve valor da função |
+| `se` | — | expressão condicional |
+| `senão` | `senao` | ramo obrigatório do `se` |
+| `caso` | — | escolha exaustiva por padrão |
+| `tente` | — | propaga `Erro`/`Nenhum` para quem chamou |
+| `teste` | — | bloco de teste |
+| `verifique` | — | afirmação, só dentro de `teste` |
+| `verdadeiro` | — | literal `Lógico` |
+| `falso` | — | literal `Lógico` |
+| `e` | — | conjunção lógica, com curto-circuito |
+| `ou` | — | disjunção lógica, com curto-circuito |
+| `não` | `nao` | negação lógica |
+| `com` | — | cópia de registro com campo trocado |
+| `resultado` | — | conta conferida: devolve `Resultado` (seção 6.3) |
+| `para` | — | repetição `para cada` (fatia 15B) |
+| `cada` | — | repetição `para cada` (fatia 15B) |
+| `em` | — | coleção do `para cada` (fatia 15B) |
+| `pare` | — | sai do `para cada` mais interno (fatia 15B) |
+| `continue` | — | pula para a próxima volta do `para cada` (fatia 15B) |
+
+- Forma canônica é acentuada e correta. A entrada aceita a forma sem
+  acento da tabela, e o formatador a corrige para a canônica. Uma
+  forma no código guardado, tolerância só na porta de entrada.
+- Palavra-chave não pode ser identificador (erro `APR102`).
+  Depois de ponto, `falso` é nome de método dos construtores de
+  capacidade falsa (`Relógio.falso`, `Ambiente.falso`), não literal.
+- Reservadas para versão futura, proibidas como identificador já na
+  v0.1 para não quebrar código depois: `escopo`, `dispare`, `aguarde`.
+- Nomes reservados do núcleo, que o usuário não pode redeclarar
+  (erro `APR205`): os tipos da seção 5, os construtores `Algum`,
+  `Nenhum`, `Certo`, `Erro`, a constante `unidade` e o nome de função
+  `principal` fora da função de entrada.
+
+### 2.5 Literais
+
+| Literal | Tipo | Regra |
+|---|---|---|
+| `"Olá, Bruno"` | `Texto` | aspas duplas; escapes `\"`, `\\`, `\n`, `\t`, `\r`, `\u{...}` |
+| `42`, `-7`, `1.000.000` | `Inteiro` | decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal |
+| `19_90`, `1.000_00`, `-0_5` | `Decimal` | `_` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo) |
+| `64 milhões`, `1_5 bilhões`, `213 milhões`, `2 mil` | `Inteiro` ou `Decimal` | número com escala em português: mantissa + palavra de magnitude (ver abaixo) |
+| `10%`, `19_90%`, `64 milhões%` | `Decimal` | percentual exato: dividido por 100 (ver abaixo) |
+| `1.5e3`, `2.0` com sufixo | `Flutuante` | exige expoente ou sufixo `f`: `2.0f` |
+| `verdadeiro`, `falso` | `Lógico` | palavras-chave |
+| `unidade` | `Unidade` | constante do núcleo, único valor do tipo |
+| `[1, 2, 3]` | `Lista<Inteiro>` | lista literal; `[]` exige tipo pelo contexto |
+| `["nome" => "Bruno"]` | `Mapa<Texto, Texto>` | mapa literal, ao menos um par |
+| `["nome.txt" => "Bruno"]` em teste | idem | usado em capacidade falsa |
+
+- `Decimal` escreve a fração com `_` no lugar da vírgula (ideia de
+  o autor, 30/12/2026): `19_90` lê-se dezenove e noventa, como o
+  brasileiro escreve `19,90`, sem competir com a vírgula que separa
+  argumentos — `somar(1_5, 2_5)` tem dois argumentos, sem ambiguidade.
+  Ponto continua sendo separador de milhar, em grupos de três:
+  `1.000_00` é mil. Literal com ponto decimal inglês (`19.90`) é erro
+  `APR005` com correção para `19_90`; agrupamento torto (`1.00_00`)
+  também é `APR005`. Na fronteira com a pessoa,
+  `Decimal.para_texto()` escreve com vírgula (`"19,90"`) e
+  `Decimal.analisar` aceita vírgula ou ponto.
+- Literal `Inteiro` fora do intervalo de 64 bits é erro `APR003`.
+  Literal `Decimal` tem precisão exata de até 38 dígitos
+  significativos; além disso é erro `APR004`, nunca arredondamento
+  silencioso.
+- **Número com escala** (ideia do autor, 31/12/2026): magnitude se
+  escreve como o português constrói — mantissa mais palavra de
+  escala, sem fileira de zeros e sem notação científica: `64
+  milhões`, `1_5 bilhões`, `213 milhões`, `2 mil`. Escalas: `mil`
+  (10³), `milhão`/`milhões` (10⁶), `bilhão`/`bilhões` (10⁹),
+  `trilhão`/`trilhões` (10¹²). Concordância conferida: singular com
+  1 (e fração abaixo de 1, `0_5 milhão`), plural acima de 1 e com
+  zero; `mil` é invariável. Errar a concordância é erro `APR006`
+  com a correção em português. Entrada sem acento (`milhoes`) é
+  aceita e o formatador corrige. A máquina escolhe a representação
+  que cabe: valor inteiro dentro de 64 bits é `Inteiro`; passando
+  disso, ou com fração, é `Decimal` (128 bits no nativo). Onde o
+  contexto pede `Decimal`, o literal com escala que caberia em
+  `Inteiro` vale como `Decimal`. Além de 38 dígitos significativos
+  é erro `APR004` nomeando a escala, nunca arredondamento
+  silencioso. Escala exata é a forma canônica do formatador:
+  `64000000` formata para `64 milhões` e `1500000000` para `1_5
+  bilhões` (maior escala com mantissa abaixo de mil e no máximo
+  três casas; fora disso, milhar com ponto).
+- **Percentual** (ideia do autor, 31/12/2026): `10%` é `Decimal`
+  exato 10/100, pela regra dividido-por-100 da escola — razão, não
+  pontos soltos: `100_00 * 10%` é `10_00` sem dividir de novo.
+  `%` colado no número (ou na escala, `64 milhões%`) é percentual;
+  resto continua operador com espaço (`a % b`).
+  `Decimal.para_percentual()` escreve a razão como percentual
+  falado: `0_10` vira `"10%"` e razão grande usa escala em vez de
+  fileira de zeros — `64 milhões%` volta como
+  `"64 milhões por cento"`.
+- Não há literal de `Octetos`, `Data` nem `Conjunto`: usam-se
+  `Texto.para_octetos()`, `Octetos.de([...])`, `Data.analisar(...)`
+  e `Conjunto.de([...])`.
+  Não há interpolação de texto na v0.1; compõe-se com `+` e
+  `para_texto()`.
+- Caractere de controle cru dentro de literal `Texto` é erro
+  `APR002`; use escape.
+
+### 2.6 Operadores e precedência
+
+Da maior para a menor precedência; operadores de mesmo nível
+associam à esquerda, exceto comparação, que não encadeia
+(`a < b < c` é erro `APR103`).
+
+| Nível | Operador | Significado |
+|---|---|---|
+| 7 | `.` | acesso a campo e chamada de método |
+| 6 | `não`, `-` unário | negação lógica; negação numérica |
+| 5 | `*`, `/`, `%` | multiplicação, divisão, resto |
+| 4 | `+`, `-` | soma/concatenação, subtração |
+| 3 | `==`, `!=`, `<`, `<=`, `>`, `>=` | igualdade e comparação |
+| 2 | `e` | conjunção com curto-circuito |
+| 1 | `ou` | disjunção com curto-circuito |
+
+`->` aparece só em assinatura e tipo de função; `=>` só em braço de
+`caso` e par de mapa literal. Não há operador de atribuição composta
+(`+=`), incremento, nem operador ternário: `se` é a expressão
+condicional.
+
+## 3. Gramática
+
+EBNF: `[...]` é opcional, `{...}` repete zero ou mais vezes, `|` é
+alternativa, texto entre aspas é literal.
+
+```ebnf
+arquivo        = [ modulo ] { item } ;
+modulo         = "módulo" nome ;
+item           = importe | declaracao_tipo | constante | funcao | teste ;
+constante      = [ "público" ] "seja" NOME [ ":" tipo_ref ] "=" expressao ;
+importe        = "importe" texto_literal "{" nome_importado
+                 { "," nome_importado } "}" ;
+nome_importado = nome | Nome ;
+
+declaracao_tipo = [ "público" ] "tipo" Nome "=" corpo_tipo ;
+corpo_tipo     = "registro" "{" campo { "," campo } [ "," ] "}"
+               | "variantes" "{" variante { "," variante } [ "," ] "}"
+               | "distinto" tipo_ref ;
+campo          = nome ":" tipo_ref ;
+variante       = Nome [ "(" tipo_ref { "," tipo_ref } ")" ] ;
+
+funcao         = [ "público" ] "função" nome_funcao "(" [ parametros ] ")"
+                 "->" tipo_ref bloco ;
+parametros     = parametro { "," parametro } ;
+parametro      = nome ":" tipo_ref ;
+
+teste          = "teste" texto_literal bloco ;
+
+bloco          = "{" { comando } [ expressao ] "}" ;
+comando        = "seja" nome [ ":" tipo_ref ] "=" expressao
+               | "variável" nome [ ":" tipo_ref ] "=" expressao
+               | nome "=" expressao
+               | "retorne" expressao
+               | "verifique" expressao
+               | "para" "cada" nome [ "," nome ] "em" expressao bloco
+               | "pare"
+               | "continue"
+               | expressao ;
+
+expressao      = expressao_ou ;
+expressao_ou   = expressao_e { "ou" expressao_e } ;
+expressao_e    = comparacao { "e" comparacao } ;
+comparacao     = soma [ op_comparacao soma ] ;
+soma           = produto { ( "+" | "-" ) produto } ;
+produto        = unario { ( "*" | "/" | "%" ) unario } ;
+unario         = [ "não" | "-" ] posfixo ;
+posfixo        = primario { "." nome [ "(" [ argumentos ] ")" ]
+                          | "com" "{" nome ":" expressao
+                              { "," nome ":" expressao } "}" } ;
+primario       = literal
+               | nome_funcao [ "(" [ argumentos ] ")" ]
+               | Nome "{" nome ":" expressao { "," nome ":" expressao } "}"
+               | "se" expressao bloco "senão" bloco
+               | "caso" expressao "{" braco { braco } "}"
+               | "tente" expressao
+               | "resultado" "(" expressao ")"
+               | "função" "(" [ parametros ] ")" "->" tipo_ref bloco
+               | "[" [ expressao { "," expressao } ] "]"
+               | "[" expressao "=>" expressao
+                     { "," expressao "=>" expressao } "]"
+               | "(" expressao ")" ;
+braco          = padrao "=>" ( expressao | bloco ) ;
+padrao         = literal
+               | Nome [ "(" [ padrao { "," padrao } ] ")" ]
+               | nome
+               | "_" ;
+argumentos     = expressao { "," expressao } ;
+
+tipo_ref       = Nome [ "<" tipo_ref { "," tipo_ref } ">" ]
+               | "(" [ tipo_ref { "," tipo_ref } ] ")" "->" tipo_ref ;
+nome           = identificador minusculo ;
+Nome           = identificador Maiusculo ;
+nome_funcao    = nome | Nome ;
+literal        = texto_literal | numero [ escala ] [ "%" ]
+               | "verdadeiro"
+               | "falso" | "unidade" ;
+numero         = inteiro_literal | decimal_literal
+               | flutuante_literal ;
+escala         = "mil" | "milhão" | "milhões" | "bilhão"
+               | "bilhões" | "trilhão" | "trilhões" ;
+```
+
+Notas normativas da gramática:
+
+- `importe` é sempre nomeado e entre chaves. Não há importação
+  curinga, apelido de importação nem importação de módulo inteiro.
+  O caminho é texto relativo sem extensão (`importe "clientes"
+  { Cliente, buscar }` lê `clientes.apr` ao lado do arquivo atual).
+  Nome importado pode ser minúsculo (função, constante) ou maiúsculo
+  (tipo): os dois entram na mesma lista.
+  Importar nome que o módulo não declara `público` é erro `APR201`;
+  módulo inexistente é `APR202`; ciclo de importação é `APR203`.
+- Item sem `público` é privado do módulo. Não existe palavra para
+  privado: o que não é público já é privado.
+- Tipo de função escreve-se `(Texto, Inteiro) -> Lógico`. Função
+  anônima usa a mesma palavra `função`, sem nome, com parâmetros e
+  retorno sempre declarados. Ela existe porque `transformar`,
+  `filtrar`, `buscar` e `reduzir` precisam receber comportamento sem
+  obrigar a declarar função nomeada para cada uso; uma sintaxe só,
+  sem açúcar concorrente.
+- Bloco vale a última expressão, se houver; sem expressão final,
+  vale `unidade`. Em função nomeada, todo caminho de função que não
+  devolve `Unidade` deve terminar em `retorne` (erro `APR501` se
+  algum caminho cai fora). Função que devolve `Unidade` pode terminar
+  sem `retorne`.
+- Comando que é expressão só é permitido se o tipo dela for
+  `Unidade`; qualquer outro valor descartado é erro `APR502`, e
+  descartar `Resultado` ou `Opcional` é o mesmo erro com mensagem
+  própria. Não há comando vazio.
+- `verifique` só aparece dentro de `teste` (erro `APR503` fora dele)
+  e sua expressão deve ser `Lógico`.
+- Repetição (fatia 15B) tem uma forma só: `para cada nome em coleção
+  { ... }` e, com índice, `para cada nome, índice em coleção
+  { ... }`. Itera `Lista<T>` (elemento `T`), `Intervalo` (`Inteiro`)
+  e `Grade<T>` (linha `Lista<T>`, índice é o `y`); outro tipo é erro
+  `APR321`. Nome e índice são constantes locais de cada volta, sem
+  sombreamento (`APR204`) e sem uso é `APR505`, salvo `_`, que não
+  liga nome. Atribuir a `variável` externa dentro do bloco é o
+  caminho de acumulação. `pare` sai do laço mais interno e
+  `continue` pula para a próxima volta; fora de `para cada` os dois
+  são erro `APR509`, inclusive dentro de função anônima criada no
+  laço. Não há `enquanto` nesta fatia.
+- Atribuição `nome = expressão` só sobre `variável` local declarada
+  no mesmo bloco ou em bloco externo da mesma função. Atribuir a
+  `seja`, parâmetro, campo ou global é erro `APR504`. Não há
+  variável global.
+- `registro` literal nomeia todos os campos, sem omissão nem campo
+  repetido (erros `APR301` e `APR302`). Cópia com troca usa `com`:
+  `cliente com { nome: "Ana" }` devolve registro novo; o original
+  não muda. Vários campos trocam de uma vez:
+  `cliente com { nome: "Ana", idade: 30 }`.
+- Constante de módulo (`seja` fora de função) tem nome em
+  `MAIUSCULA_COM_SUBLINHADO` e valor feito só de literais, coleções
+  de literais e construtores de variante sobre literais; chamar
+  função nela é erro `APR104`. Não há variável
+  de módulo em hipótese nenhuma.
+- `literal` e `texto_literal` na gramática são os literais da
+  seção 2.5, o segundo restrito a `Texto`.
+- Construtor de variante pode ser qualificado (`Situação.Pago`,
+  `ExceçãoPara(Admin)` quando o tipo é conhecido pelo contexto) ou
+  não qualificado quando o tipo esperado é conhecido. Sem tipo
+  esperado e sem qualificação, é erro `APR303`.
+- Padrão `nome` minúsculo liga o valor a um nome novo; padrão `Nome`
+  maiúsculo é construtor de variante. `_` casa qualquer valor e não
+  liga nome. Padrão literal só de `Inteiro`, `Texto`, `Lógico` e
+  `Decimal`.
+- Chamada de nome maiúsculo resolve pelo contexto da declaração
+  (seção 2.3): havendo função declarada com esse nome, é chamada de
+  função com aviso `APR901`; não havendo, é construtor de variante
+  ou de `distinto`.
+
+## 4. Sistema de tipos
+
+### 4.1 Tipos do núcleo
+
+| Tipo | Valor | Observação |
+|---|---|---|
+| `Lógico` | `verdadeiro`, `falso` | sem verdade implícita de outro tipo |
+| `Inteiro` | inteiro de 64 bits com sinal | estouro nunca volta silencioso (seção 6.3) |
+| `Decimal` | decimal exato, até 38 dígitos | dinheiro é `Decimal`, nunca `Flutuante` |
+| `Flutuante` | ponto flutuante binário de 64 bits | medida aproximada; não usar para dinheiro |
+| `Texto` | sequência imutável de pontos de código Unicode | sempre UTF-8 válido por construção |
+| `Octetos` | sequência imutável de octetos | dado binário sem interpretação |
+| `Data` | instante em UTC, precisão de segundo | texto é ISO 8601 com `Z` |
+| `Duração` | intervalo de tempo em segundos inteiros | pode ser negativa |
+| `Unidade` | só `unidade` | ausência de valor útil, explícita |
+| `Lista<T>` | sequência imutável ordenada | alterar devolve lista nova |
+| `Mapa<C, V>` | associação imutável chave → valor | chave: `Texto`, `Inteiro` ou distinto deles |
+| `Conjunto<T>` | coleção imutável sem repetição | elemento com igualdade definida |
+| `Opcional<T>` | `Algum(valor)` ou `Nenhum` | ausência explícita; não há nulo |
+| `Resultado<T, E>` | `Certo(valor)` ou `Erro(erro)` | falha esperada como valor |
+| `Intervalo` | faixa de `Inteiro` com início, fim exclusivo e passo | vazio sem erro quando o passo não anda para o fim (fatia 15B) |
+| `Grade<T>` | grade imutável largura × altura, ordem de leitura | alterar devolve grade nova (fatia 15B) |
+| `Cor` | cor RGBA, canal `Inteiro` 0–255 | alfa reto, não pré-multiplicado (fatia 15C) |
+| `Parada` | posição `Flutuante` + `Cor` | parada de gradiente (fatia 15C) |
+| `Gradiente` | paradas ordenadas, linear ou radial | `cor_em(parte)` (fatia 15C) |
+| `Ponto` | `x`, `y` em `Flutuante` | posição; `y` cresce para baixo na tela (fatia 15C) |
+| `Vetor` | `x`, `y` em `Flutuante` | deslocamento, distinto de `Ponto` (fatia 15C) |
+| `Transformação` | transformação afim 2D | compor, aplicar, inverter (fatia 15C) |
+| `Imagem` | grade de `Cor` desenhável | desenho devolve imagem nova; `para_png()` (fatia 15C) |
+| `Ruído` | ruído de valor 2D com semente | determinístico entre motores (fatia 15C) |
+| `Mistura` | modo de mistura fechado por construtor | normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença (fatia 16) |
+| `Luz` | luz direcional: direção, cor, intensidade | direção aponta da superfície para a luz (fatia 16) |
+| `Material` | cor base, rugosidade, metalicidade, relevo, iridescência | parâmetros em [0,1] presos (fatia 16) |
+| `MontadorDeImagem` | montador mutável local de desenho em lote | pinta no lugar; `congelar()` entrega `Imagem` (fatia 16) |
+| `Ponto3` | `x`, `y`, `z` em `Flutuante` | posição no espaço, mão direita, `y` para cima (fatia 18) |
+| `Vetor3` | `x`, `y`, `z` em `Flutuante` | deslocamento no espaço, distinto de `Ponto3` (fatia 18) |
+| `Textura` | textura procedural fechada por construtor | lisa/xadrez/listras/ruído/pontos (fatia 18) |
+| `Superfície` | material + textura | albedo é textura × `cor_base` (fatia 18) |
+| `Forma` | sólido fechado por construtor | esfera/elipsoide/caixa/plano/cilindro/triângulo (fatia 18) |
+| `Luz3` | luz no espaço | pontual/direcional/ambiente (fatia 18) |
+| `Câmera` | posição, olhar, cima, campo de visão | campo vertical em radianos (fatia 18) |
+| `Cena` | cena imutável: fundo, formas, luzes | `renderizar` traça raios e devolve `Imagem` (fatia 18) |
+
+Tipos de erro das capacidades (seções 7.1, 7.6 e 7.8, incluindo
+`ErroDeCompressão`) e os tipos de capacidade
+(seção 5) também são do núcleo. Não existe tipo “qualquer”, tipo
+dinâmico, nulo, indefinido nem apelido de tipo: `tipo Nome = Texto`
+sem `registro`, `variantes` ou `distinto` é erro `APR304`. Para dar
+significado a um `Texto`, usa-se `distinto`.
+
+### 4.2 Regras gerais
+
+- **Inferência local.** `seja` e `variável` inferem o tipo do valor
+  inicial. Anotação é opcional e, quando presente, deve ser igual ao
+  tipo inferido (erro `APR305`). Parâmetro e retorno de função são
+  sempre declarados; não há inferência entre funções.
+- **Sem conversão implícita.** `Inteiro` não vira `Decimal` nem
+  `Texto` sozinho; `se texto` não compila (erro `APR306`). Conversão
+  é método nomeado: `para_texto()`, `para_decimal()`,
+  `para_inteiro()`, `para_octetos()` (seção 7).
+- **Sem sombreamento.** Declarar nome que já existe no mesmo escopo
+  ou em escopo externo da mesma função é erro `APR204`. Parâmetro
+  também não sombreia outro parâmetro.
+- **Nome não usado é erro.** `seja`, `variável` e parâmetro não
+  usados são erro `APR505`. Parâmetro que a função ignora de
+  propósito declara-se com nome começando por `_` (`_relógio`), e aí
+  não é erro. Importação não usada é erro `APR206`.
+- **Resultado ignorado é erro.** Valor de `Resultado` ou `Opcional`
+  deve ser tratado com `caso`, propagado com `tente` ou guardado em
+  nome que depois é usado. Descartar é `APR502`.
+- **Igualdade.** `==` e `!=` valem para valores do mesmo tipo,
+  comparando estrutura: registro campo a campo, variante por
+  construtor e conteúdo, coleção elemento a elemento, `distinto`
+  pelo valor interno. Não há igualdade entre tipos diferentes nem
+  para função e capacidade (erro `APR307`). Em `Flutuante`, o valor
+  não-número é diferente de si mesmo e `-0.0f == 0.0f`, como manda
+  o padrão binário (IEEE 754 binary64).
+- **Comparação.** `<`, `<=`, `>`, `>=` valem para `Inteiro`,
+  `Decimal`, `Flutuante`, `Texto` (ordem de pontos de código) e
+  `Data`, sempre entre o mesmo tipo. Comparar tipos diferentes é
+  erro `APR307`. Comparação com não-número é sempre falsa, como
+  manda o padrão binário; a ordem total de `ordenar` é outra
+  coisa, definida na seção 7.2.
+- **Operadores por tipo.** `+` soma números do mesmo tipo e concatena
+  `Texto` com `Texto`. `-`, `*`, `/`, `%` são só numéricos, entre o
+  mesmo tipo. `e`, `ou`, `não` são só `Lógico`. Operador sobre tipo
+  que não o aceita é erro `APR308`.
+- **Distinto.** `tipo ClienteId = distinto Texto` cria tipo novo,
+  incompatível com `Texto` e com qualquer outro distinto. Constrói-se
+  chamando o nome do tipo, `ClienteId("cli-1")`, e lê-se o valor
+  interno pelo campo `.valor`. Nenhuma operação do tipo interno
+  vaza para o distinto: `cliente_id.aparar()` é erro `APR309`;
+  escreve-se `cliente_id.valor.aparar()` quando for mesmo o caso.
+- **Registro e variantes** são tipos nominais: dois registros com os
+  mesmos campos são tipos diferentes. Variante com conteúdo declara
+  os tipos do conteúdo; braço de `caso` liga esse conteúdo por
+  padrão. Adicionar variante quebra de propósito todo `caso` que não
+  a trata, e o compilador lista cada lugar (erro `APR506`).
+- **Função como valor** tem tipo `(parâmetros) -> retorno` e só pode
+  ser passada, guardada em `seja` e chamada. Não se compara, não se
+  guarda em registro nem em coleção na v0.1 (erro `APR310`).
+
+### 4.3 `tente` e propagação
+
+`tente expressão` desembrulha valor que pode faltar ou falhar:
+
+- Se a expressão é `Resultado<T, E>`, `tente` vale `T` quando é
+  `Certo`, e devolve `Erro(erro)` da função atual quando é `Erro`.
+  O tipo de erro da função atual deve ser exatamente `E`; não há
+  conversão automática de erro (erro `APR311` se diferir).
+- Se a expressão é `Opcional<T>`, `tente` vale `T` quando é `Algum`,
+  e devolve `Nenhum` da função atual quando é `Nenhum`. A função
+  atual deve devolver `Opcional` de algum tipo.
+- `tente` sobre qualquer outro tipo é erro `APR312`. `tente` fora de
+  função (em `teste`, por exemplo) é erro `APR313`: em teste, trata-se
+  com `caso` ou compara-se o `Resultado` inteiro.
+- Não existe tipo de erro genérico da linguagem. `Erro` é só o
+  construtor de `Resultado`; o tipo do erro é sempre específico
+  (`ErroDeArquivo`, `ErroDeConta`, tipo de variantes do programa).
+  Erro vago não compila porque não tem nome.
+
+## 5. Capacidades e efeitos
+
+### 5.1 Regra central
+
+Não há autoridade ambiente. Disco, rede, relógio, aleatório, ambiente
+e diário não existem como globais: efeito só existe se a capacidade
+entrar como parâmetro. **A assinatura é a declaração de efeitos**,
+fonte única da verdade; não há cláusula separada para repetir o que
+a assinatura já diz.
+
+- Função sem parâmetro de capacidade é pura, e o compilador garante:
+  ela não lê disco, não chama rede, não sabe que horas são e devolve
+  sempre o mesmo resultado para os mesmos argumentos.
+- Capacidade só se recebe como parâmetro, só se passa adiante e só
+  se estreita (seção 5.3). Capacidade não se guarda em registro, não
+  se põe em coleção, não se devolve de função comum e não se cria do
+  nada. Violar qualquer ponto é erro `APR401`.
+- Chamar método de capacidade sem tê-la como parâmetro é erro
+  `APR402`, com correção sugerida nomeando o parâmetro que falta.
+  É o erro central da linguagem e a mensagem deve ser a melhor dela.
+
+### 5.2 Capacidades do núcleo
+
+| Capacidade | Dá acesso a | Métodos na seção |
+|---|---|---|
+| `LeituraDeArquivos` | ler arquivos e pastas | 7.6 |
+| `EscritaDeArquivos` | escrever, apagar, criar pasta, mudar nome | 7.6 |
+| `Rede` | buscar e enviar texto por endereço | 7.7 |
+| `Relógio` | instante e dia atuais | 7.5 |
+| `Aleatório` | escolha ao acaso | 7.5 |
+| `Ambiente` | variáveis de ambiente nomeadas | 7.7 |
+| `Diário` | registro de eventos do programa | 7.7 |
+| `Argumentos` | argumentos de linha de comando do programa | 7.7 |
+| `Estrangeiras` | negociar com biblioteca de outra língua (a intérprete) | 7.10 |
+
+Leitura e escrita são capacidades separadas: quem só lê não recebe
+poder de apagar. Receber as duas é declarar as duas.
+
+### 5.3 Estreitamento
+
+Capacidade pode ser estreitada, nunca alargada nem forjada.
+`restrita_a` devolve capacidade do mesmo tipo, com alcance menor,
+para passar a outra função:
+
+```apr
+seja dados = arquivos.restrita_a("dados/")
+seja nome = tente ler_nome(dados)
+```
+
+- `LeituraDeArquivos.restrita_a(pasta: Texto)` e
+  `EscritaDeArquivos.restrita_a(pasta: Texto)`: só caminhos dentro
+  da pasta, incluindo subpastas. Caminho que escapa com `..` falha
+  com `ErroDeArquivo.ForaDoAlcance`.
+- `Rede.restrita_a(domínio: Texto)`: só endereços daquele domínio.
+- `Ambiente.restrita_a(nomes: Lista<Texto>)`: só as variáveis
+  nomeadas; obter outra devolve `Nenhum`.
+- `Argumentos` estreita por vocabulário (fatia 7, seção 7.7):
+  `restritos_ao_vocabulario` canonicaliza o digitado contra os
+  termos declarados e recusa fora dele nomeando sugestão ou
+  ambiguidade. É estreitamento semântico, não de alcance.
+- `Estrangeiras.restritas_a(nomes: Lista<Texto>)` (fatia 17,
+  seção 7.10): só as bibliotecas nomeadas, pelo nome exato;
+  abrir outra é `ErroEstrangeiro.ForaDoAlcance`. Estreitar de
+  novo compõe interseção, nunca alarga.
+- `Relógio`, `Aleatório` e `Diário` não têm estreitamento.
+- Estreitar capacidade já estreitada compõe: vale a interseção.
+  Tentar alargar não é operação que exista; não há método para isso.
+
+### 5.4 Quem cria capacidade
+
+- Só o hospedeiro cria capacidade real, e só para entregá-la à
+  função `principal`. Não há construtor de capacidade real na
+  linguagem.
+- Só `teste` cria capacidade falsa, com os construtores `.falsa(...)`
+  e `.falso(...)` da seção 7. Usar capacidade falsa fora de bloco
+  `teste` é erro `APR403`. Dentro do teste, a falsa passa como
+  parâmetro comum para a função testada.
+- Biblioteca não esconde efeito: se uma função de biblioteca precisa
+  de rede, ela recebe `Rede` como parâmetro e quem chama vê isso na
+  assinatura. Adicionar rede a um programa muda a assinatura de
+  `principal`, aparece na revisão do código e é impossível de
+  esconder dentro de uma dependência.
+
+### 5.5 Função `principal` e manifesto de permissões
+
+- Módulo executável tem exatamente uma função `principal`, sem
+  `público`, cujos parâmetros são só capacidades (erro `APR404` se
+  houver parâmetro de outro tipo, ou mais de uma `principal`).
+  Módulo sem `principal` é biblioteca válida: `verificar` e `testar`
+  aceitam, manifesto vazio; só `executar` barra a ausência, com
+  `APR404`.
+- `principal` devolve `Unidade` ou `Resultado<Unidade, E>`. Com
+  `Certo(unidade)` ou `unidade`, o programa termina com código de
+  saída 0. Com `Erro(erro)`, a ferramenta imprime o erro em
+  português e termina com código 1.
+- O **manifesto de permissões** é gerado da assinatura de
+  `principal`: a lista das capacidades declaradas, na ordem
+  declarada. `aprumo verificar --json` inclui o manifesto; hospedeiro
+  que executa programa Aprumo deve entregar exatamente essas
+  capacidades, nem uma a mais. Restrição feita com `restrita_a`
+  dentro do programa não entra no manifesto, porque é decisão
+  interna de alcance, não permissão nova.
+
+## 6. Semântica
+
+### 6.1 Avaliação
+
+- Ordem de avaliação é definida e da esquerda para a direita:
+  operandos, argumentos e itens de coleção literal avaliam nessa
+  ordem. Efeito observável acontece nessa ordem.
+- `e` e `ou` têm curto-circuito: o lado direito só avalia se o
+  esquerdo não decidir o resultado.
+- Chamada avalia argumentos antes de entrar na função. Argumento é
+  passado por valor; como tudo é imutável, compartilhar estrutura
+  interna é invisível para o programa.
+- Repetição (fatia 15B) é `para cada` sobre `Lista`, `Intervalo`
+  ou `Grade` (linha a linha), junto com recursão e métodos de
+  lista/intervalo. A coleção avalia uma vez; o corpo é bloco de
+  comandos com valor `Unidade`. `retorne` só dentro do laço não
+  satisfaz o retorno da função, porque pode haver zero voltas ou
+  `pare`. Pilha esgotada por recursão sem fim
+  é erro de execução definido `APR602`: o programa termina com
+  diagnóstico em português e código de saída 1, nunca com
+  comportamento indefinido.
+
+### 6.2 Imutabilidade
+
+- `seja` nunca muda. `variável` muda só por atribuição local, e o
+  tipo dela nunca muda.
+- Coleção “alterada” devolve coleção nova: `acrescentar`, `remover`,
+  `definir`, `ordenar`, `transformar` e `filtrar` não tocam a
+  coleção original. Registro copiado com `com` é registro novo.
+- Função anônima captura `seja` e parâmetros do escopo onde nasce,
+  pelos valores daquele momento. Capturar `variável` é erro
+  `APR507`, para o valor capturado nunca mudar depois da captura.
+
+### 6.3 Conta e `resultado(...)`
+
+Conta comum devolve número direto, sem `tente` em cada operação:
+
+- `+`, `-`, `*`, `/`, `%` entre `Inteiro` devolvem `Inteiro`; entre
+  `Decimal`, `Decimal`; `+` entre `Texto` concatena e devolve
+  `Texto`; `Flutuante` segue a aritmética binária usual, incluindo
+  infinito e não-número, porque é o tipo da medida aproximada.
+- Estouro de 64 bits, divisão ou resto por zero e precisão de
+  `Decimal` além de 38 dígitos, fora de `resultado(...)`, são erro
+  de execução definido `APR601`: o programa termina com diagnóstico
+  em português nomeando a operação e o trecho, código de saída 1.
+  Nunca volta silencioso, nunca é comportamento indefinido. É bug
+  do programa, não fluxo esperado — por isso não vira `Resultado`
+  sozinho em cada conta.
+
+Quem espera a falha pede a conta conferida com `resultado(...)`
+(ideia do autor, 30/12/2026): dentro dos parênteses, a expressão
+numérica inteira avalia conferida; se der certo, o valor é
+`Certo(...)`; se estourar ou dividir por zero, é
+`Erro(ErroDeConta...)`. Um `resultado` cobre a conta toda, sem
+`tente` repetido em cada operador:
+
+```apr
+função preço_com_desconto(preço: Decimal, desconto: Decimal) -> Decimal {
+  retorne preço - desconto
+}
+
+função preço_conferido(preço: Decimal, desconto: Decimal)
+    -> Resultado<Decimal, ErroDeConta> {
+  retorne resultado(preço - desconto)
+}
+
+seja certo = resultado(19_90)  // Certo(19_90): literal não falha
+```
+
+- `resultado(...)` só aceita expressão numérica (`Inteiro` ou
+  `Decimal`) e não aninha: `resultado(resultado(a + b))` é erro
+  `APR320`, assim como `resultado` sobre `Texto` ou `Flutuante`.
+- Negação unária segue a mesma regra da conta: direta fora de
+  `resultado(...)`, conferida dentro. Literal negativo é literal,
+  não negação: `-7` e `-0_5` são valores diretos.
+- `Flutuante` devolve direto também no domínio inválido (fatia
+  15A): divisão por zero segue o sinal dos dois lados, resto é o
+  resto truncado com o sinal do dividendo, e função científica
+  fora do domínio devolve não-número ou infinito, sem exceção e
+  sem `Resultado` (detalhe na seção 7.3). Conversão de
+  `Flutuante` para `Inteiro` ou `Decimal` é a fronteira que
+  devolve `Resultado`, porque ali o valor precisa caber num tipo
+  exato. Método de `Inteiro` que pode falhar — `absoluto` do
+  menor valor, `limitar` com intervalo vazio, `módulo_euclidiano`
+  por zero — segue a regra da conta: `APR601` fora de
+  `resultado(...)`, `Erro(ErroDeConta...)` dentro.
+- Determinismo entre motores: conta direta de `Flutuante` é IEEE
+  754 binary64 nos dois motores e bate bit a bit. Função
+  transcendente (seno, exponencial, logaritmo, potência e
+  parentes) vem da libm — via Python no interpretador, libm do C
+  no nativo — e pode diferir no último bit entre motores e
+  plataformas. Imagem ou desenho calculado com transcendente
+  pode mudar no último bit entre motores; teste dourado de conta
+  ou imagem compara com tolerância declarada, nunca com igualdade
+  de bit (seção 11).
+- Quem recebe o `Resultado` trata com `caso` ou propaga com
+  `tente`, como qualquer erro esperado.
+
+### 6.4 `se` e `caso`
+
+- `se condição { ... } senão { ... }` é expressão: os dois ramos são
+  obrigatórios e devem ter o mesmo tipo (erro `APR314` se diferirem).
+  A condição deve ser `Lógico` (erro `APR306`).
+- `caso valor { padrão => expressão ... }` é expressão. Todos os
+  braços têm o mesmo tipo. O conjunto de padrões deve cobrir todos
+  os valores possíveis do tipo examinado: variante faltando é erro
+  `APR506` listando o que falta; braço inalcançável por padrão
+  anterior mais geral é erro `APR508`.
+- Com `_` o `caso` fica exaustivo para qualquer tipo, ao custo de
+  variante nova não quebrar o `caso` depois. A escolha é de quem
+  escreve e fica visível no código.
+- Padrão que liga nome pode ser usado só no braço dele. Ligar o mesmo
+  nome duas vezes no mesmo padrão é erro `APR204`.
+
+### 6.5 Igualdade de texto e coleções
+
+- `Texto` compara por pontos de código, sem normalização escondida:
+  textos visualmente iguais com composição Unicode diferente são
+  diferentes, e `quantidade()` conta pontos de código.
+- `Mapa` e `Conjunto` não têm ordem observável: `chaves()`,
+  `valores()` e `para_lista()` devolvem lista ordenada pela chave ou
+  pelo elemento, para resultado de programa ser reproduzível.
+- Chave repetida em mapa literal é erro `APR315`. Em `definir`, chave
+  existente troca o valor na cópia nova, como esperado.
+
+## 7. Biblioteca padrão — núcleo
+
+Assinaturas completas do núcleo v0.1. Notação: `Tipo.método(...)`
+indica método chamado sobre valor daquele tipo
+(`conteúdo.aparar()`); `Tipo.nome(...)` com tipo maiúsculo no início
+da chamada indica construtor ou função do tipo
+(`Decimal.analisar("19,90")`). Um nome por operação, sem sinônimo:
+onde o inglês tem quatro nomes, a Aprumo tem um (`quantidade`).
+Operação que pode faltar devolve `Opcional`; operação que pode
+falhar devolve `Resultado`. Método fora desta lista não existe na
+v0.1, e chamá-lo é erro `APR316` com sugestão do nome mais próximo
+quando houver.
+
+### 7.1 Texto
+
+```apr
+função Texto.quantidade() -> Inteiro
+função Texto.está_vazio() -> Lógico
+função Texto.aparar() -> Texto
+função Texto.separar(separador: Texto) -> Lista<Texto>
+função Texto.conter(trecho: Texto) -> Lógico
+função Texto.para_octetos() -> Octetos
+função Octetos.quantidade() -> Inteiro
+função Octetos.para_texto() -> Resultado<Texto, ErroDeTexto>
+função Octetos.de(números: Lista<Inteiro>) -> Resultado<Octetos, ErroDeTexto>
+função Texto.selo() -> Inteiro
+função Octetos.está_vazio() -> Lógico
+função Octetos.obter(índice: Inteiro) -> Opcional<Inteiro>
+função Octetos.fatiar(início: Inteiro, fim: Inteiro) -> Octetos
+função Octetos.concatenar(outro: Octetos) -> Octetos
+função Octetos.acrescentar(octeto: Inteiro) -> Resultado<Octetos, ErroDeTexto>
+função Octetos.repetir(quantidade: Inteiro) -> Octetos
+função Octetos.para_lista() -> Lista<Inteiro>
+função Octetos.para_hexadecimal() -> Texto
+função Octetos.de_hexadecimal(texto: Texto) -> Resultado<Octetos, ErroDeAnálise>
+função Octetos.de_inteiro16(número: Inteiro, maior_primeiro: Lógico) -> Octetos
+função Octetos.de_inteiro32(número: Inteiro, maior_primeiro: Lógico) -> Octetos
+função Octetos.de_inteiro64(número: Inteiro, maior_primeiro: Lógico) -> Octetos
+função Octetos.para_inteiro16(maior_primeiro: Lógico) -> Opcional<Inteiro>
+função Octetos.para_inteiro32(maior_primeiro: Lógico) -> Opcional<Inteiro>
+função Octetos.para_inteiro64(maior_primeiro: Lógico) -> Opcional<Inteiro>
+função Octetos.crc32() -> Inteiro
+função Octetos.adler32() -> Inteiro
+função Octetos.comprimir() -> Octetos
+função Octetos.descomprimir() -> Resultado<Octetos, ErroDeCompressão>
+função Octetos.selo() -> Inteiro
+```
+
+- `aparar` remove espaço em branco das duas pontas. `separar` com
+  separador vazio devolve lista com o texto inteiro como único item.
+- `para_texto` de `Octetos` falha com `ErroDeTexto.NãoÉUtf8` se os
+  octetos não forem UTF-8 válido. Nunca substitui caractere em
+  silêncio.
+- `Octetos.de` constrói octetos de lista de números, cada um entre
+  0 e 255; o primeiro fora disso é
+  `Erro(ErroDeTexto.ForaDoIntervalo(número))`. É também o ensaio do
+  erro: em `teste`, `Octetos.de([255, 254])` constrói octeto
+  inválido sem disco real e prova `para_texto` devolvendo
+  `Erro(NãoÉUtf8)` — erro previsto se ensaia, não se espera acontecer.
+
+- Octetos operável (fatia 15C): `obter` fora do índice é `Nenhum`;
+  `fatiar` prende os índices como o de lista; `acrescentar` fora de
+  0–255 é `Erro(ErroDeTexto.ForaDoIntervalo(número))`, coerente com
+  `Octetos.de`, sem clamp; `repetir` com quantidade menor ou igual a
+  zero ou octetos vazios devolve vazio, e produto além de 64 bits é
+  estouro definido como o de `Grade`. `para_hexadecimal` devolve
+  dígitos minúsculos sem prefixo; `de_hexadecimal` exige comprimento
+  par só de dígitos hexadecimais (vazio vale) e o resto é
+  `Erro(ErroDeAnálise.FormatoInválido(texto))`.
+- Ordem de octetos é nomeada pelo parâmetro `maior_primeiro`:
+  `verdadeiro` põe o octeto mais significativo primeiro, `falso` o
+  menos significativo. `de_inteiro16/32` usa os bits baixos módulo
+  2¹⁶/2³² e `de_inteiro64` os 64 bits; `para_inteiro16/32` exige
+  exatamente 2/4 octetos e devolve o valor sem sinal como `Inteiro`,
+  `para_inteiro64` exige exatamente 8 e reinterpreta com sinal;
+  tamanho errado é `Nenhum`.
+- `crc32` é o CRC-32 IEEE refletido (inicial e xor final
+  `0xFFFFFFFF`) e `adler32` o Adler-32 padrão, ambos devolvendo
+  `Inteiro` não-negativo. `comprimir`/`descomprimir` são DEFLATE em
+  formato zlib (RFC 1950), nível 6: interpretador usa a zlib do
+  Python e o nativo a zlib do sistema (`-lz`). Dado inválido,
+  truncado, com lixo depois do fim ou acima do teto de 256 MiB de
+  descompressão (contra bomba) é
+  `Erro(ErroDeCompressão.DadosInválidos)`. Byte comprimido pode
+  diferir entre implementações da zlib; o desfeito é o mesmo.
+- `selo` é o hash determinístico da casa (fatia 15C), estável entre
+  motores e versões, para arte generativa e chave de cache do
+  programa: `Inteiro.selo` é o finalizador SplitMix64 sobre
+  `n + 0x9E3779B97F4A7C15` módulo 2⁶⁴ reinterpretado com sinal;
+  `Texto.selo` e `Octetos.selo` são FNV-1a 64 sobre os octetos
+  (UTF-8 no texto) seguido do mesmo finalizador. Não é hash
+  criptográfico nem serve para senha.
+
+```apr
+tipo ErroDeTexto = variantes { NãoÉUtf8, ForaDoIntervalo(Inteiro) }
+tipo ErroDeCompressão = variantes { DadosInválidos }
+```
+
+### 7.2 Lista, Mapa e Conjunto
+
+```apr
+função Lista<T>.quantidade() -> Inteiro
+função Lista<T>.está_vazio() -> Lógico
+função Lista<T>.primeiro() -> Opcional<T>
+função Lista<T>.último() -> Opcional<T>
+função Lista<T>.obter(índice: Inteiro) -> Opcional<T>
+função Lista<T>.conter(valor: T) -> Lógico
+função Lista<T>.acrescentar(valor: T) -> Lista<T>
+função Lista<T>.remover(valor: T) -> Lista<T>
+função Lista<T>.transformar<U>(f: (T) -> U) -> Lista<U>
+função Lista<T>.filtrar(f: (T) -> Lógico) -> Lista<T>
+função Lista<T>.buscar(f: (T) -> Lógico) -> Opcional<T>
+função Lista<T>.reduzir<U>(inicial: U, f: (U, T) -> U) -> U
+função Lista<T>.ordenar() -> Lista<T>
+função Lista<Texto>.juntar(separador: Texto) -> Texto
+função Lista<T>.vazia() -> Lista<T>
+função Lista.gerar<T>(quantidade: Inteiro, f: (Inteiro) -> T) -> Lista<T>
+função Lista.repetir<T>(valor: T, quantidade: Inteiro) -> Lista<T>
+função Lista<T>.fatiar(início: Inteiro, fim: Inteiro) -> Lista<T>
+função Lista<T>.inverter() -> Lista<T>
+função Lista<T>.concatenar(outra: Lista<T>) -> Lista<T>
+função Lista<T>.definir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>
+função Lista<T>.inserir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>
+função Lista<T>.remover_em(índice: Inteiro) -> Opcional<Lista<T>>
+
+função Intervalo.de(início: Inteiro, fim: Inteiro) -> Intervalo
+função Intervalo.com_passo(início: Inteiro, fim: Inteiro, passo: Inteiro) -> Intervalo
+função Intervalo.início() -> Inteiro
+função Intervalo.fim() -> Inteiro
+função Intervalo.passo() -> Inteiro
+função Intervalo.quantidade() -> Inteiro
+função Intervalo.está_vazio() -> Lógico
+função Intervalo.conter(valor: Inteiro) -> Lógico
+função Intervalo.primeiro() -> Opcional<Inteiro>
+função Intervalo.último() -> Opcional<Inteiro>
+função Intervalo.para_lista() -> Lista<Inteiro>
+função Intervalo.transformar<U>(f: (Inteiro) -> U) -> Lista<U>
+função Intervalo.filtrar(f: (Inteiro) -> Lógico) -> Lista<Inteiro>
+função Intervalo.reduzir<U>(inicial: U, f: (U, Inteiro) -> U) -> U
+
+função Grade.criar<T>(largura: Inteiro, altura: Inteiro, valor: T) -> Grade<T>
+função Grade.gerar<T>(largura: Inteiro, altura: Inteiro, f: (Inteiro, Inteiro) -> T) -> Grade<T>
+função Grade<T>.largura() -> Inteiro
+função Grade<T>.altura() -> Inteiro
+função Grade<T>.quantidade() -> Inteiro
+função Grade<T>.está_vazio() -> Lógico
+função Grade<T>.obter(x: Inteiro, y: Inteiro) -> Opcional<T>
+função Grade<T>.definir(x: Inteiro, y: Inteiro, valor: T) -> Opcional<Grade<T>>
+função Grade<T>.transformar<U>(f: (T) -> U) -> Grade<U>
+função Grade<T>.vizinhos(x: Inteiro, y: Inteiro) -> Lista<T>
+função Grade<T>.para_lista() -> Lista<T>
+
+função Mapa<C, V>.quantidade() -> Inteiro
+função Mapa<C, V>.está_vazio() -> Lógico
+função Mapa<C, V>.obter(chave: C) -> Opcional<V>
+função Mapa<C, V>.conter(chave: C) -> Lógico
+função Mapa<C, V>.definir(chave: C, valor: V) -> Mapa<C, V>
+função Mapa<C, V>.remover(chave: C) -> Mapa<C, V>
+função Mapa<C, V>.chaves() -> Lista<C>
+função Mapa<C, V>.valores() -> Lista<V>
+função Mapa<C, V>.vazio() -> Mapa<C, V>
+
+função Conjunto<T>.quantidade() -> Inteiro
+função Conjunto<T>.está_vazio() -> Lógico
+função Conjunto<T>.conter(valor: T) -> Lógico
+função Conjunto<T>.acrescentar(valor: T) -> Conjunto<T>
+função Conjunto<T>.remover(valor: T) -> Conjunto<T>
+função Conjunto<T>.para_lista() -> Lista<T>
+função Conjunto.de<T>(valores: Lista<T>) -> Conjunto<T>
+função Conjunto<T>.vazio() -> Conjunto<T>
+```
+
+- `obter` com índice fora da lista devolve `Nenhum`; índice negativo
+  idem. Não há acesso por colchetes, para não haver leitura que
+  quebra o programa.
+- `remover` de lista remove a primeira ocorrência; valor ausente
+  devolve lista igual. `remover` de mapa e conjunto com chave ou
+  valor ausente devolve cópia igual.
+- `ordenar` exige elemento comparável (`Inteiro`, `Decimal`,
+  `Flutuante`, `Texto`, `Data` ou distinto deles); outro elemento é
+  erro `APR317`. Ordenação é estável. Em `Flutuante`, `ordenar`
+  usa ordem total definida: `-infinito`, finitos em ordem
+  numérica, `+infinito` e não-número por último; `-0.0f` e `0.0f`
+  empatam e a estabilidade mantém a ordem de entrada. A mesma
+  ordem vale para `Conjunto<Flutuante>.para_lista()`.
+- `chaves()` e `valores()` vêm na mesma ordem, ordenadas pela chave;
+  `valores()` segue a ordem das chaves, não ordem de inserção.
+- `Lista.vazia()`, `Mapa.vazio()` e `Conjunto.vazio()` existem para
+  coleção vazia com tipo declarado sem literal ambíguo:
+  `seja nomes: Lista<Texto> = Lista.vazia()`.
+- Lista por índice (fatia 15B): `gerar`/`repetir` com quantidade
+  menor ou igual a zero devolvem lista vazia e `gerar` não chama a
+  função. `fatiar(início, fim)` prende os dois índices ao intervalo
+  da lista (clamp documentado) e devolve vazia se o início preso
+  alcançar o fim preso; nunca quebra. `definir`/`remover_em` fora do
+  índice e `inserir` fora de `0` até a quantidade devolvem `Nenhum`,
+  como `obter`; dentro devolvem `Algum` com lista nova e a original
+  intacta. Enumerar é só a forma `para cada nome, índice em ...`;
+  parear duas listas (zip) não tem método nesta fatia: índice com
+  `obter` cobre, sem tipo par novo.
+- `Intervalo` (fatia 15B): fim exclusivo. Passo zero, passo positivo
+  com início maior ou igual ao fim e passo negativo com início menor
+  ou igual ao fim são intervalo vazio, sem erro. Quantidade além de
+  64 bits é estouro definido: `APR601` fora de `resultado(...)`,
+  `Erro(ErroDeConta.Estouro)` dentro, antes de alocar lista.
+- `Grade<T>` (fatia 15B): ordem de leitura é `y` maior, `x` menor;
+  `para_lista()` e `para cada` (linha a linha) seguem essa ordem.
+  `obter` fora devolve `Nenhum`; `definir` fora devolve `Nenhum` e
+  dentro devolve `Algum` com grade nova. `vizinhos` são os 4
+  ortogonais em ordem de leitura (cima, esquerda, direita, baixo),
+  omitindo fora da grade; ponto fora devolve lista vazia. Dimensão
+  menor ou igual a zero em qualquer eixo normaliza para grade vazia
+  0×0. Largura vezes altura além de 64 bits é estouro definido como
+  o do `Intervalo`, antes de alocar.
+
+### 7.3 Número e conversão
+
+```apr
+função Inteiro.para_texto() -> Texto
+função Decimal.para_texto() -> Texto
+função Decimal.para_percentual() -> Texto
+função Flutuante.para_texto() -> Texto
+função Lógico.para_texto() -> Texto
+função Data.para_texto() -> Texto
+função Inteiro.para_decimal() -> Decimal
+função Inteiro.para_flutuante() -> Flutuante
+função Decimal.para_flutuante() -> Flutuante
+função Decimal.para_inteiro() -> Resultado<Inteiro, ErroDeConta>
+função Flutuante.para_inteiro() -> Resultado<Inteiro, ErroDeConta>
+função Flutuante.para_decimal() -> Resultado<Decimal, ErroDeConta>
+função Inteiro.analisar(texto: Texto) -> Resultado<Inteiro, ErroDeAnálise>
+função Decimal.analisar(texto: Texto) -> Resultado<Decimal, ErroDeAnálise>
+função Flutuante.analisar(texto: Texto) -> Resultado<Flutuante, ErroDeAnálise>
+```
+
+Conta de verdade (fatia 15A, aprovada em 31/12/2026): constante
+nomeada é função do tipo `Flutuante`, sem capacidade, e operação
+sobre um valor principal é método desse valor; operação de três
+papéis sem dono natural (`interpolar`, `passo_suave`) é função do
+tipo. Uma forma canônica só, sem sinônimo concorrente e sem tipo
+`Conta` novo. Constante nomeada evita o erro de cada programa
+digitar a própria aproximação de π, τ ou φ e desalinhar ângulo,
+anel ou composição entre dois lugares do mesmo desenho; o valor é
+o double mais próximo do número real, τ é exatamente o dobro de
+π em double e a proporção áurea é `(1 + raiz(5)) / 2` em double.
+Ângulo é sempre radiano.
+
+```apr
+função Flutuante.pi() -> Flutuante
+função Flutuante.tau() -> Flutuante
+função Flutuante.e() -> Flutuante
+função Flutuante.proporção_áurea() -> Flutuante
+função Flutuante.infinito() -> Flutuante
+função Flutuante.não_número() -> Flutuante
+função Flutuante.interpolar(a: Flutuante, b: Flutuante, parte: Flutuante) -> Flutuante
+função Flutuante.passo_suave(borda0: Flutuante, borda1: Flutuante, x: Flutuante) -> Flutuante
+função Flutuante.seno() -> Flutuante
+função Flutuante.cosseno() -> Flutuante
+função Flutuante.tangente() -> Flutuante
+função Flutuante.arco_seno() -> Flutuante
+função Flutuante.arco_cosseno() -> Flutuante
+função Flutuante.arco_tangente() -> Flutuante
+função Flutuante.arco_tangente2(x: Flutuante) -> Flutuante
+função Flutuante.exponencial() -> Flutuante
+função Flutuante.logaritmo() -> Flutuante
+função Flutuante.logaritmo10() -> Flutuante
+função Flutuante.logaritmo2() -> Flutuante
+função Flutuante.potência(expoente: Flutuante) -> Flutuante
+função Flutuante.raiz_quadrada() -> Flutuante
+função Flutuante.raiz_cúbica() -> Flutuante
+função Flutuante.hipotenusa(outro: Flutuante) -> Flutuante
+função Flutuante.absoluto() -> Flutuante
+função Flutuante.sinal() -> Flutuante
+função Flutuante.mínimo(outro: Flutuante) -> Flutuante
+função Flutuante.máximo(outro: Flutuante) -> Flutuante
+função Flutuante.limitar(mínimo: Flutuante, máximo: Flutuante) -> Flutuante
+função Flutuante.piso() -> Flutuante
+função Flutuante.teto() -> Flutuante
+função Flutuante.arredondar() -> Flutuante
+função Flutuante.truncar() -> Flutuante
+função Flutuante.fração() -> Flutuante
+função Flutuante.módulo_euclidiano(divisor: Flutuante) -> Flutuante
+função Flutuante.é_finito() -> Lógico
+função Flutuante.é_infinito() -> Lógico
+função Flutuante.é_não_número() -> Lógico
+função Inteiro.absoluto() -> Inteiro
+função Inteiro.sinal() -> Inteiro
+função Inteiro.mínimo(outro: Inteiro) -> Inteiro
+função Inteiro.máximo(outro: Inteiro) -> Inteiro
+função Inteiro.limitar(mínimo: Inteiro, máximo: Inteiro) -> Inteiro
+função Inteiro.módulo_euclidiano(divisor: Inteiro) -> Inteiro
+função Inteiro.e_bits(outro: Inteiro) -> Inteiro
+função Inteiro.ou_bits(outro: Inteiro) -> Inteiro
+função Inteiro.ou_exclusivo(outro: Inteiro) -> Inteiro
+função Inteiro.inverter_bits() -> Inteiro
+função Inteiro.deslocar_esquerda(quantidade: Inteiro) -> Inteiro
+função Inteiro.deslocar_direita(quantidade: Inteiro) -> Inteiro
+função Inteiro.selo() -> Inteiro
+```
+
+- `y.arco_tangente2(x)` é o arco tangente de `y / x` com o
+  quadrante decidido pelos sinais dos dois, no intervalo
+  `[-π, π]`. `base.potência(expoente)` é a base elevada ao
+  expoente. `a.hipotenusa(b)` é a raiz de `a² + b²` sem estouro
+  intermediário. `logaritmo` é o natural; `logaritmo10` e
+  `logaritmo2` são as bases 10 e 2.
+- Domínio inválido de `Flutuante` devolve direto, sem exceção e
+  sem `Resultado`, seguindo a aritmética binária e a libm (seção
+  6.3): raiz quadrada de negativo, logaritmo de negativo e
+  arco_seno/arco_cosseno fora de `[-1, 1]` devolvem não-número;
+  logaritmo de zero é `-infinito`; potência inválida (base
+  negativa com expoente fracionário) é não-número e zero elevado
+  a expoente negativo é infinito com o sinal da regra binária;
+  exponencial grande demais é infinito e pequena demais é zero.
+  Quem converte para `Inteiro` ou `Decimal` é que recebe
+  `Resultado`, porque ali o valor precisa caber num tipo exato.
+- `sinal` devolve o mesmo tipo: `-1`, zero ou `1` em `Inteiro`;
+  `-1.0f`, o zero com o próprio sinal ou `1.0f` em `Flutuante`,
+  e não-número devolve não-número. `absoluto` de `Inteiro` em
+  `-9223372036854775808` é estouro definido: `APR601` fora de
+  `resultado(...)`, `Erro(ErroDeConta.Estouro)` dentro.
+- `mínimo` e `máximo` de `Flutuante` propagam não-número em vez
+  de escondê-lo; entre `-0.0f` e `0.0f`, o mínimo é `-0.0f` e o
+  máximo é `0.0f`. `limitar` prende o valor ao intervalo;
+  em `Flutuante`, não-número envolvido ou mínimo maior que o
+  máximo devolve não-número; em `Inteiro`, mínimo maior que o
+  máximo é erro definido (`APR601` fora de `resultado(...)`,
+  `Erro(ErroDeConta.IntervaloVazio)` dentro).
+- `piso`, `teto`, `arredondar`, `truncar` e `fração` devolvem
+  `Flutuante`. `arredondar` é meio-para-par sobre o valor binário
+  exato, como o `Decimal` de 38 dígitos: `2.5f` vira `2.0f`,
+  `3.5f` vira `4.0f`. `fração` é a parte fracionária com o sinal
+  do valor (`fração` de `-1.25f` é `-0.25f`); infinito e
+  não-número devolvem não-número.
+- `módulo_euclidiano` devolve resto nunca negativo para divisor
+  finito não nulo, nos dois tipos. Divisor zero em `Inteiro` é
+  erro de conta definido (`APR601` fora de `resultado(...)`,
+  `Erro(ErroDeConta.DivisãoPorZero)` dentro); em `Flutuante` é
+  não-número.
+- `interpolar(a, b, parte)` é exatamente `a + (b - a) * parte`;
+  `parte` fora de `[0, 1]` extrapola, sem prender. 
+  `passo_suave(borda0, borda1, x)` prende
+  `t = (x - borda0) / (borda1 - borda0)` a `[0, 1]` e devolve
+  `t * t * (3 - 2 * t)`; bordas invertidas funcionam pela mesma
+  fórmula e bordas iguais viram degrau definido: `0.0f` abaixo da
+  borda, `0.5f` na borda, `1.0f` acima. Não-número propaga.
+- `Inteiro.para_flutuante` e `Decimal.para_flutuante` devolvem o
+  double mais próximo, arredondando meio-para-par; acima de
+  2^53 o `Inteiro` pode perder precisão, e `Decimal` de magnitude
+  extrema vira infinito com sinal. Dinheiro continua `Decimal`:
+  converter é decisão escrita no código, nunca implícita.
+- `Flutuante.para_inteiro` trunca em direção a zero; não-número é
+  `Erro(ErroDeConta.NãoÉInteiro)` e infinito ou valor fora de 64
+  bits é `Erro(ErroDeConta.Estouro)`.
+  `Flutuante.para_decimal` usa a representação decimal mais curta
+  que volta ao mesmo flutuante, a mesma de `para_texto`, e
+  preserva o zero negativo; infinito e não-número são
+  `Erro(ErroDeConta.NãoÉDecimal)`.
+- `para_texto` de `Decimal` usa vírgula decimal e nunca notação
+  científica. De `Flutuante`, usa ponto decimal e a representação
+  mais curta que volta ao mesmo double, com `"inf"`, `"-inf"` e
+  `"nan"` para os valores especiais e notação científica fora de
+  `[0.0001, 1e16)`. De `Lógico`, devolve `"verdadeiro"` ou
+  `"falso"`. De `Data`, devolve ISO 8601 em UTC
+  (`"2026-12-30T22:43:00Z"`).
+- `Decimal.para_inteiro` só converte se não houver fração e couber
+  em 64 bits; senão, `Erro(ErroDeConta.NãoÉInteiro)` ou
+  `Erro(ErroDeConta.Estouro)`. Nunca trunca em silêncio.
+- `analisar` aceita sinal inicial e, para `Decimal` e
+  `Flutuante`, vírgula ou ponto decimal; `Flutuante.analisar`
+  aceita expoente e não aceita `inf`, `nan`, sublinhado nem
+  espaço nas pontas, e magnitude que viraria infinito é
+  `ErroDeAnálise.ForaDoIntervalo`. Texto com espaço nas pontas é
+  erro de análise; quem quer tolerância chama `aparar()` antes,
+  explicitamente.
+  `Decimal.analisar` fala português como a pessoa digita (fatia 7):
+  `10%` e `10 por cento` (dividido por 100), `R$ 1.500` (milhar
+  com ponto depois do símbolo), `64 milhões` e `1,5 bilhões`
+  (escala com concordância conferida). Percentual grande de volta
+  é `para_percentual()` em escala: `"64 milhões por cento"`.
+
+- Bits de `Inteiro` (fatia 15C) são métodos, sem operador novo na
+  gramática, com semântica de 64 bits com sinal: `e_bits`, `ou_bits`,
+  `ou_exclusivo` e `inverter_bits` operam sobre os 64 bits;
+  `deslocar_esquerda` descarta o que sai e preenche com zero;
+  `deslocar_direita` é aritmético e preserva o sinal. Deslocamento
+  fora de 0–63 é definido, nunca indefinido: esquerda de 64 ou mais
+  devolve `0`, direita de 64 ou mais satura para `0` ou `-1`
+  conforme o sinal, e quantidade negativa desloca para o lado
+  oposto com as mesmas regras extremas. `Inteiro.selo` está definido
+  na seção 7.1.
+
+```apr
+tipo ErroDeConta = variantes { Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio, NãoÉDecimal }
+tipo ErroDeAnálise = variantes { FormatoInválido(Texto), ForaDoIntervalo(Texto) }
+```
+
+### 7.4 Data e Duração
+
+```apr
+função Data.analisar(texto: Texto) -> Resultado<Data, ErroDeAnálise>
+função Data.somar(duração: Duração) -> Data
+função Data.diferença(outra: Data) -> Duração
+função Duração.de_segundos(segundos: Inteiro) -> Duração
+função Duração.de_minutos(minutos: Inteiro) -> Duração
+função Duração.de_horas(horas: Inteiro) -> Duração
+função Duração.em_segundos() -> Inteiro
+```
+
+`Data.analisar` aceita `AAAA-MM-DD` (meia-noite UTC) e instante ISO
+8601 com `Z`. Fuso horário nomeado está fora da v0.1; programa que
+precisa de hora local recebe o deslocamento como dado e soma
+`Duração`, explicitamente.
+
+### 7.5 Relógio e Aleatório
+
+```apr
+função Relógio.agora() -> Data
+função Relógio.hoje() -> Data
+função Relógio.falso(instante: Data) -> Relógio
+
+função Aleatório.flutuante() -> Flutuante
+função Aleatório.inteiro_entre(mínimo: Inteiro, máximo: Inteiro)
+    -> Resultado<Inteiro, ErroDeConta>
+função Aleatório.escolher<T>(valores: Lista<T>) -> Opcional<T>
+função Aleatório.embaralhar<T>(valores: Lista<T>) -> Lista<T>
+função Aleatório.falso(semente: Inteiro) -> Aleatório
+```
+
+- `hoje()` é o dia civil em UTC à meia-noite. `Relógio.falso` só em
+  `teste`; `agora()` dele devolve sempre o instante dado.
+- `inteiro_entre` inclui os dois extremos; mínimo maior que máximo
+  devolve `Erro(ErroDeConta.IntervaloVazio)`.
+- `escolher` de lista vazia devolve `Nenhum`. `Aleatório.falso` com
+  a mesma semente produz sempre a mesma sequência, em qualquer
+  implementação conforme; a sequência exata faz parte da suíte de
+  conformidade. O algoritmo é o **SplitMix64**, fixado aqui para a
+  sequência ser contrato, não detalhe de implementação: o estado
+  começa na semente (módulo 2⁶⁴); cada sorteio soma
+  `0x9E3779B97F4A7C15` ao estado, mistura com
+  `z = (z ⊕ (z ≫ 30)) × 0xBF58476D1CE4E5B9`,
+  `z = (z ⊕ (z ≫ 27)) × 0x94D049BB133111EB` e devolve
+  `z ⊕ (z ≫ 31)`, tudo módulo 2⁶⁴. `inteiro_entre(mínimo, máximo)`
+  usa rejeição para não enviesar: com `faixa = máximo − mínimo + 1`,
+  descarta sorteio maior ou igual a `2⁶⁴ − (2⁶⁴ mod faixa)` e
+  devolve `mínimo + (sorteio mod faixa)`. `escolher` sorteia índice
+  por `inteiro_entre(0, quantidade − 1)`; `embaralhar` é Fisher–Yates
+  de trás para frente, trocando a posição `i` com
+  `inteiro_entre(0, i)`. Conferência: semente `42`,
+  `inteiro_entre(1, 100)` cinco vezes devolve `14, 92, 59, 65, 51`.
+- `flutuante()` (fatia 15C) devolve `Flutuante` em `[0, 1)` com 53
+  bits do sorteio: `(sorteio ≫ 11) × 2⁻⁵³`, determinístico da
+  semente como o resto. Capacidade real de `principal` nasce com
+  semente do sistema nos dois motores; o hospedeiro pode fixá-la
+  pela variável de ambiente `APRUMO_SEMENTE_ALEATORIO` para
+  reproduzir a mesma sequência entre motores — o programa não lê
+  essa variável sem capacidade `Ambiente`, e valor inválido cai
+  para a semente do sistema. `Aleatório.falso` continua só em
+  `teste`.
+
+### 7.6 Arquivos
+
+```apr
+função LeituraDeArquivos.ler_texto(caminho: Texto)
+    -> Resultado<Texto, ErroDeArquivo>
+função LeituraDeArquivos.ler_octetos(caminho: Texto)
+    -> Resultado<Octetos, ErroDeArquivo>
+função LeituraDeArquivos.existe(caminho: Texto) -> Lógico
+função LeituraDeArquivos.listar(pasta: Texto)
+    -> Resultado<Lista<Texto>, ErroDeArquivo>
+função LeituraDeArquivos.restrita_a(pasta: Texto) -> LeituraDeArquivos
+função LeituraDeArquivos.falsa(arquivos: Mapa<Texto, Texto>)
+    -> LeituraDeArquivos
+
+função EscritaDeArquivos.escrever_texto(caminho: Texto, conteúdo: Texto)
+    -> Resultado<Unidade, ErroDeArquivo>
+função EscritaDeArquivos.escrever_octetos(caminho: Texto, conteúdo: Octetos)
+    -> Resultado<Unidade, ErroDeArquivo>
+função EscritaDeArquivos.apagar(caminho: Texto)
+    -> Resultado<Unidade, ErroDeArquivo>
+função EscritaDeArquivos.criar_pasta(caminho: Texto)
+    -> Resultado<Unidade, ErroDeArquivo>
+função EscritaDeArquivos.mudar_nome(origem: Texto, destino: Texto)
+    -> Resultado<Unidade, ErroDeArquivo>
+função EscritaDeArquivos.restrita_a(pasta: Texto) -> EscritaDeArquivos
+função EscritaDeArquivos.falsa() -> EscritaDeArquivos
+```
+
+```apr
+tipo ErroDeArquivo = variantes {
+  NãoEncontrado(Texto),
+  SemPermissão(Texto),
+  ForaDoAlcance(Texto),
+  NãoÉTexto(Texto),
+  FalhaDoSistema(Texto)
+}
+```
+
+- Caminho é relativo à raiz que o hospedeiro entregou ou à pasta da
+  restrição. Caminho absoluto é `ForaDoAlcance`, sempre: programa
+  Aprumo não nomeia o disco inteiro. A conferência é real nos dois
+  motores (fatia 15C): `..` que escapa da raiz, `restrita_a` que
+  tenta alargar para pasta irmã e elo simbólico que aponta para
+  fora são `ForaDoAlcance`, resolvendo o ancestral existente do
+  caminho antes de decidir. `restrita_a` só estreita; restrição
+  inválida vira capacidade fora do alcance, nunca mais larga.
+- Raiz do hospedeiro: no interpretador é a pasta do arquivo-fonte;
+  no executável nativo é a pasta atual de trabalho do executável.
+  É diferença de hospedeiro declarada, não de semântica: o programa
+  só enxerga caminho relativo dentro da raiz que recebeu.
+- Erro de arquivo carrega só o caminho original que o programa
+  escreveu, igual nos motores — inclusive `FalhaDoSistema`, sem
+  texto do sistema operacional anexado. `existe` fora do alcance
+  devolve `falso`, também na capacidade falsa.
+- `ler_texto` de arquivo que não é UTF-8 válido falha com
+  `NãoÉTexto`. `listar` devolve nomes ordenados, sem caminho,
+  omitindo nome que não é UTF-8 válido.
+- `escrever_texto` cria ou substitui o arquivo inteiro; não há
+  anexar na v0.1. Pasta mãe inexistente é `NãoEncontrado`.
+  `criar_pasta` cria a pasta e as mães e é idempotente se já é
+  pasta. Ler pasta, apagar pasta, listar arquivo e escrever sobre
+  pasta são `FalhaDoSistema`.
+- `LeituraDeArquivos.falsa` recebe mapa de caminho para conteúdo e
+  responde só dele; caminho fora do mapa é `NãoEncontrado`.
+  `EscritaDeArquivos.falsa` começa vazia e guarda em memória o que
+  for escrito durante o teste.
+
+### 7.7 Rede, Ambiente, Diário e Argumentos
+
+```apr
+função Rede.buscar_texto(endereço: Texto)
+    -> Resultado<Texto, ErroDeRede>
+função Rede.enviar_texto(endereço: Texto, conteúdo: Texto)
+    -> Resultado<Texto, ErroDeRede>
+função Rede.restrita_a(domínio: Texto) -> Rede
+função Rede.falsa(respostas: Mapa<Texto, Texto>) -> Rede
+
+função Ambiente.obter(nome: Texto) -> Opcional<Texto>
+função Ambiente.restrita_a(nomes: Lista<Texto>) -> Ambiente
+função Ambiente.falso(valores: Mapa<Texto, Texto>) -> Ambiente
+
+função Diário.registrar(mensagem: Texto) -> Unidade
+função Diário.avisar(mensagem: Texto) -> Unidade
+função Diário.falso() -> Diário
+
+função Argumentos.lista() -> Lista<Texto>
+função Argumentos.restritos_ao_vocabulario(vocabulario: Mapa<Texto, Lista<Texto>>)
+    -> Resultado<Lista<Texto>, ErroDeArgumento>
+função Argumentos.falsos(valores: Lista<Texto>) -> Argumentos
+
+tipo ErroDeArgumento = variantes {
+  ForaDoVocabulário(Texto, Texto),
+  Ambíguo(Texto, Texto)
+}
+```
+
+```apr
+tipo ErroDeRede = variantes {
+  EndereçoInválido(Texto),
+  ForaDoAlcance(Texto),
+  SemResposta(Texto),
+  Resposta(Inteiro, Texto)
+}
+```
+
+- `buscar_texto` faz requisição de leitura e devolve o corpo como
+  texto; `enviar_texto` envia o conteúdo como corpo e devolve o
+  corpo da resposta. Estado de resposta fora da faixa de sucesso é
+  `ErroDeRede.Resposta(estado, corpo)`, nunca sucesso disfarçado.
+- Endereço deve ser `https://` ou, em capacidade falsa, qualquer
+  texto que case com o mapa de respostas. `http://` sem `s` é
+  `EndereçoInválido` em capacidade real.
+- `Rede.falsa` responde do mapa por endereço exato; endereço fora do
+  mapa é `SemResposta`. `Ambiente.falso` e `Diário.falso` só em
+  `teste`; diário falso descarta as mensagens na v0.1.
+- Cabeçalho, método além de buscar/enviar e corpo binário estão fora
+  do núcleo v0.1 e entram, se entrarem, por proposta (seção 13).
+- `Argumentos.lista()` devolve os argumentos de linha de comando
+  como `Lista<Texto>`, na ordem dada, sem o nome do programa. É a
+  única porta de entrada de ferramenta de linha de comando:
+  variável de ambiente não é substituto. No interpretador, vêm
+  depois de `--`: `aprumo executar programa.apr -- item desconto=10`;
+  no executável nativo, são os argumentos do próprio executável.
+  `Argumentos.falsos([...])` só em `teste`, como toda capacidade
+  falsa. Programa que declara `Argumentos` mostra a capacidade no
+  manifesto de permissões, como qualquer outra. Argumento que não
+  é UTF-8 válido é recusado pelo hospedeiro antes de entrar no
+  programa, com `APR007`, nos dois motores — byte torto nem palavra
+  é, fluência nenhuma conserta.
+- **Fluência na raiz** (ideia do autor, 31/12/2026):
+  `restritos_ao_vocabulario` recebe o vocabulário declarado —
+  termo canônico para formas declaradas (abreviação, acrônimo,
+  sinônimo-âncora) — e canonicaliza o digitado: sem acento, caixa,
+  abreviação como prefixo único de pelo menos três letras e
+  sinônimo do tesauro caem no termo canônico. Na compilação, a
+  ferramenta consulta o mapa do dicionário pt-BR e embute só a
+  **seção conjunta** dos termos declarados, com tamanho medido no
+  código gerado; dicionário inteiro nunca entra no executável.
+  Sinônimo só entra do **sentido ancorado**: grupo do tesauro que
+  contém uma forma declarada além do termo — tesauro é
+  polissêmico (`entrada` também é porta) e a declaração do
+  programa é o contexto que desambigua. Fora do vocabulário é
+  `Erro(ForaDoVocabulário(digitado, sugestão))`; forma que casa
+  com dois termos é `Erro(Ambíguo(digitado, candidatos))`, nunca
+  chute. Argumento `chave=valor` canonicaliza a chave; o valor só
+  canonicaliza se ele mesmo é termo do vocabulário
+  (`cliente=parceiro`), número e texto livre passam intactos
+  (`desconto=10%`). No gerador nativo o vocabulário precisa ser
+  mapa literal declarado, direto ou constante de módulo, porque a
+  seção nasce na compilação.
+
+### 7.8 Cor, tela e ruído
+
+Fatia 15C (aprovada em 31/12/2026): a arte generativa
+deixa de ser contorção e vira núcleo, nos dois motores e nos dois
+perfis, com o mesmo pixel. Um modelo de canal canônico só:
+`Inteiro` 0–255, que casa com PNG de 8 bits; mistura interna é em
+`Flutuante` e o arredondamento de canal é meio-para-cima, idêntico
+nos motores. Ângulo é sempre radiano. Coordenada de tela tem `x`
+para a direita e `y` para baixo; o pixel `(x, y)` cobre
+`[x, x+1) × [y, y+1)`. Rotação positiva gira no sentido da fórmula
+`x' = x·cos − y·sen`, `y' = x·sen + y·cos`, que com `y` para baixo
+aparece horária na tela.
+
+```apr
+função Cor.rgba(vermelho: Inteiro, verde: Inteiro, azul: Inteiro, alfa: Inteiro) -> Cor
+função Cor.rgb(vermelho: Inteiro, verde: Inteiro, azul: Inteiro) -> Cor
+função Cor.de_hexadecimal(texto: Texto) -> Resultado<Cor, ErroDeAnálise>
+função Cor.sobre(fundo: Cor) -> Cor
+função Cor.com_alfa(alfa: Inteiro) -> Cor
+função Cor.interpolar(outra: Cor, parte: Flutuante) -> Cor
+função Cor.para_hexadecimal() -> Texto
+função Parada.de(posição: Flutuante, cor: Cor) -> Parada
+função Gradiente.linear(de: Cor, para: Cor) -> Gradiente
+função Gradiente.radial(de: Cor, para: Cor) -> Gradiente
+função Gradiente.de_paradas(paradas: Lista<Parada>) -> Gradiente
+função Gradiente.cor_em(parte: Flutuante) -> Cor
+função Gradiente.é_radial() -> Lógico
+função Ponto.de(x: Flutuante, y: Flutuante) -> Ponto
+função Ponto.origem() -> Ponto
+função Ponto.somar(vetor: Vetor) -> Ponto
+função Ponto.diferença(outro: Ponto) -> Vetor
+função Ponto.distância(outro: Ponto) -> Flutuante
+função Ponto.interpolar(outro: Ponto, parte: Flutuante) -> Ponto
+função Vetor.de(x: Flutuante, y: Flutuante) -> Vetor
+função Vetor.zero() -> Vetor
+função Vetor.somar(outro: Vetor) -> Vetor
+função Vetor.subtrair(outro: Vetor) -> Vetor
+função Vetor.escalar(fator: Flutuante) -> Vetor
+função Vetor.produto_escalar(outro: Vetor) -> Flutuante
+função Vetor.comprimento() -> Flutuante
+função Vetor.normalizar() -> Vetor
+função Vetor.girar(ângulo: Flutuante) -> Vetor
+função Vetor.ângulo() -> Flutuante
+função Transformação.identidade() -> Transformação
+função Transformação.transladar(dx: Flutuante, dy: Flutuante) -> Transformação
+função Transformação.girar(ângulo: Flutuante) -> Transformação
+função Transformação.escalar(sx: Flutuante, sy: Flutuante) -> Transformação
+função Transformação.cisalhar(kx: Flutuante, ky: Flutuante) -> Transformação
+função Transformação.compor(outra: Transformação) -> Transformação
+função Transformação.aplicar(ponto: Ponto) -> Ponto
+função Transformação.aplicar_vetor(vetor: Vetor) -> Vetor
+função Transformação.inverter() -> Opcional<Transformação>
+função Imagem.criar(largura: Inteiro, altura: Inteiro, fundo: Cor) -> Imagem
+função Imagem.de_grade(grade: Grade<Cor>) -> Imagem
+função Imagem.largura() -> Inteiro
+função Imagem.altura() -> Inteiro
+função Imagem.quantidade() -> Inteiro
+função Imagem.está_vazio() -> Lógico
+função Imagem.obter(x: Inteiro, y: Inteiro) -> Opcional<Cor>
+função Imagem.preencher(cor: Cor) -> Imagem
+função Imagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Imagem
+função Imagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Imagem
+função Imagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Imagem
+função Imagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem
+função Imagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Imagem
+função Imagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem
+função Imagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Imagem
+função Imagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Imagem
+função Imagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Imagem
+função Imagem.para_grade() -> Grade<Cor>
+função Imagem.para_png() -> Octetos
+função Ruído.com_semente(semente: Inteiro) -> Ruído
+função Ruído.valor2d(x: Flutuante, y: Flutuante) -> Flutuante
+função Ruído.fbm(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante
+função Ruído.semente() -> Inteiro
+```
+
+- `Cor.rgba`/`Cor.rgb` prendem cada canal a 0–255 (clamp
+  documentado); `rgb` usa alfa 255. Campos `vermelho`, `verde`,
+  `azul` e `alfa` são legíveis como `Inteiro`. Alfa é reto, não
+  pré-multiplicado. `de_hexadecimal` aceita `#RRGGBB` e `#RRGGBBAA`
+  com dígitos maiúsculos ou minúsculos; o resto é
+  `Erro(ErroDeAnálise.FormatoInválido(texto))`.
+  `para_hexadecimal` devolve sempre `#RRGGBBAA` em maiúsculas.
+- `sobre(fundo)` compõe a cor sobre o fundo pela fórmula alfa
+  usual; alfa resultante zero devolve transparente `(0, 0, 0, 0)`.
+  `com_alfa` prende o alfa a 0–255. `interpolar` prende `parte` a
+  `[0, 1]` (não-número vira 0) e interpola canais e alfa em
+  flutuante — diferente de `Flutuante.interpolar`, que extrapola,
+  porque cor fora do intervalo não existe.
+- `Parada.de` tem campos legíveis `posição` e `cor`.
+  `Gradiente.linear`/`radial` são o gradiente de duas cores;
+  `de_paradas` é o linear de paradas múltiplas. Posição é presa a
+  `[0, 1]` (não-número vira 0) com ordenação estável; antes da
+  primeira e depois da última vale a cor da extremidade, lista
+  vazia devolve transparente e uma parada só devolve sempre ela.
+  Posição duplicada: no ponto exato vence a última parada declarada
+  naquela posição. Radial usa a mesma `cor_em`: quem desenha
+  fornece `parte = distância / raio`. Preenchimento de imagem por
+  gradiente não existe nesta fatia — gradiente é valor de cor, e a
+  tela pinta cor; quem quer fundo em gradiente pinta ponto a ponto
+  com `cor_em` ou monta `Grade<Cor>` e usa `Imagem.de_grade`.
+- `Ponto` e `Vetor` são tipos distintos: posição não é
+  deslocamento. `Ponto.somar` recebe `Vetor`, `diferença` devolve
+  `Vetor`, `distância` é hipotenusa e `interpolar` extrapola como
+  `Flutuante.interpolar`. `Vetor.comprimento` é o nome canônico da
+  norma; `normalizar` de vetor zero devolve o zero, documentado, e
+  norma não-finita devolve vetor de não-números. `ângulo` é
+  `arco_tangente2(y, x)` em radianos.
+- `Transformação` é afim `x' = a·x + b·y + e`,
+  `y' = c·x + d·y + f`. `a.compor(b)` aplica `b` primeiro e depois
+  `a`. `aplicar_vetor` ignora a translação. `inverter` devolve
+  `Nenhum` se o determinante é zero ou não-finito.
+- `Imagem.criar` com dimensão menor ou igual a zero em qualquer
+  eixo normaliza para imagem vazia 0×0, como `Grade`; largura vezes
+  altura além de 64 bits é estouro definido como o de `Grade`.
+  Desenhar devolve `Imagem` nova e copia os pontos uma vez por
+  chamada, pintando só a caixa envolvente da forma (montador em
+  lote interno) — nunca `Grade.definir` ponto a ponto, que copiaria
+  a grade inteira a cada ponto. Ordem de pintura é a ordem das
+  chamadas e forma compõe alfa sobre o que já está pintado;
+  `preencher` também compõe, não substitui quando o alfa é menor
+  que 255. Fora da tela é recorte silencioso, não erro. Parâmetro
+  de forma não-finito, raio/espessura/largura/altura inválidos e
+  polígono com menos de três pontos são desenho sem efeito,
+  documentado.
+- Formas: `ponto` é o pixel inteiro; `linha` é cápsula de pontas
+  redondas (distância ao segmento até metade da espessura);
+  `retângulo` é preenchido e `retângulo_contorno` é a moldura de
+  espessura para dentro; `círculo`/`círculo_contorno` idem;
+  `elipse` gira pelos eixos; `triângulo` e `polígono` são
+  preenchidos pela regra par-ímpar.
+- Antisserrilhamento é por cobertura em superamostragem fixa 4×4:
+  centros de subamostra em `(i + 0,5) / 4`, cobertura é a contagem
+  sobre 16, alfa efetivo é o alfa da cor vezes a cobertura e a
+  composição é sobre o pixel existente. Custo é 16 testes de
+  predicado por pixel da caixa envolvente, igual nos motores, e o
+  pixel é o mesmo nos dois porque o predicado é conta direta. A
+  única dependência de libm é seno/cosseno da elipse girada (e de
+  `girar`): subamostra exatamente sobre a borda pode diferir no
+  último bit entre motores, tolerância declarada como a de
+  transcendente da seção 11; teste dourado evita esse caso.
+- `para_png` devolve PNG de 8 bits RGBA (tipo de cor 6), filtro
+  nenhum por linha, pedaços IHDR/IDAT/IEND com CRC32 por pedaço e
+  IDAT em zlib nível 6, para escrever com
+  `EscritaDeArquivos.escrever_octetos`. Imagem vazia devolve
+  `Octetos` vazio, que não é PNG válido. O byte do PNG pode diferir
+  entre motores pela implementação da zlib; o pixel decodificado é
+  idêntico, e é o pixel que a conformidade compara.
+- `Ruído.com_semente` cria ruído de valor 2D determinístico:
+  `valor2d` devolve `Flutuante` em `[-1, 1]`, grade inteira com
+  hash determinístico da célula misturando a semente e interpolação
+  por passo suave — só conta inteira e flutuante direta, sem
+  transcendente, mesmo valor nos motores. Coordenada não-finita ou
+  de magnitude maior ou igual a 2⁶² devolve `0.0f`. `fbm` soma
+  oitavas com amplitude `0,5^k` e frequência `2^k`, normalizado;
+  `oitavas` menor ou igual a zero devolve `0.0f` e o máximo efetivo
+  é 16. Nome `oitavas` e `hexadecimal`/`descomprimir` foram
+  conferidos no dicionário da casa e ele é incompleto nesses
+  termos correntes; ficam como estão, registrados aqui.
+
+### 7.9 Potência e realismo
+
+Fatia 16 (aprovada em 31/12/2026, auditoria em
+`docs/auditoria-realismo.md`): luz, material, mistura elaborada,
+profundidade e acabamento viram núcleo nos dois motores e nos
+dois perfis, com o mesmo pixel. Canal continua `Inteiro` 0–255
+e arredondamento meio-para-cima; parâmetro não-finito de força
+vira o padrão documentado de cada operação, nunca contamina a
+tela com não-número.
+
+```apr
+função Mistura.normal() -> Mistura
+função Mistura.multiplicar() -> Mistura
+função Mistura.tela() -> Mistura
+função Mistura.sobrepor() -> Mistura
+função Mistura.luz_suave() -> Mistura
+função Mistura.adicionar() -> Mistura
+função Mistura.escurecer() -> Mistura
+função Mistura.clarear() -> Mistura
+função Mistura.diferença() -> Mistura
+função Mistura.nome() -> Texto
+função Luz.direcional(direção: Vetor, cor: Cor, intensidade: Flutuante) -> Luz
+função Material.de(cor_base: Cor, rugosidade: Flutuante, metalicidade: Flutuante, relevo: Flutuante, iridescência: Flutuante) -> Material
+função Cor.misturar(fundo: Cor, modo: Mistura, força: Flutuante) -> Cor
+função Cor.luminância() -> Flutuante
+função Cor.iridescente(parte: Flutuante, força: Flutuante) -> Cor
+função Cor.sombrear(normal: Vetor, vista: Vetor, luz: Luz, material: Material) -> Cor
+função Cor.para_linear() -> Cor
+função Cor.de_linear() -> Cor
+função Vetor.refletir(normal: Vetor) -> Vetor
+função Vetor.perpendicular() -> Vetor
+função Vetor.produto_cruzado(outro: Vetor) -> Flutuante
+função Ruído.gradiente(x: Flutuante, y: Flutuante, escala: Flutuante) -> Vetor
+função Ruído.crista(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante
+função Ruído.turbulência(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante
+função Ruído.fbm_torcido(x: Flutuante, y: Flutuante, oitavas: Inteiro, torção: Flutuante) -> Flutuante
+função Imagem.montador() -> MontadorDeImagem
+função Imagem.misturar(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Imagem
+função Imagem.desfocar(raio: Flutuante) -> Imagem
+função Imagem.brilho(raio: Flutuante, força: Flutuante) -> Imagem
+função Imagem.mapear_tom(exposição: Flutuante, contraste: Flutuante, saturação: Flutuante) -> Imagem
+função Imagem.vinheta(força: Flutuante, suavidade: Flutuante) -> Imagem
+função Imagem.reduzir(fator: Inteiro) -> Imagem
+função Imagem.textura_ruído(ruído: Ruído, escala: Flutuante, cor1: Cor, cor2: Cor, força: Flutuante, modo: Mistura) -> Imagem
+função Imagem.iluminar_relevo(ruído: Ruído, escala: Flutuante, força: Flutuante, luz: Luz) -> Imagem
+função Imagem.névoa(cor: Cor, força: Flutuante, base: Flutuante) -> Imagem
+função MontadorDeImagem.largura() -> Inteiro
+função MontadorDeImagem.altura() -> Inteiro
+função MontadorDeImagem.preencher(cor: Cor) -> Unidade
+função MontadorDeImagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Unidade
+função MontadorDeImagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Unidade
+função MontadorDeImagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Unidade
+função MontadorDeImagem.camada(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Unidade
+função MontadorDeImagem.congelar() -> Imagem
+```
+
+- `Mistura` é modo fechado por construtor, nunca texto solto:
+  modo errado não compila. `normal` é a composição alfa de
+  `sobre`; os demais aplicam a fórmula clássica por canal
+  (multiplicar, tela, sobrepor, luz suave, adicionar com teto,
+  escurecer, clarear, diferença) com alfa efetivo da frente
+  vezes `força` presa a `[0, 1]`. `nome()` devolve o nome
+  canônico do modo.
+- `Luz.direcional`: `direção` aponta da superfície **para** a
+  luz; campos `direção`, `cor` e `intensidade` legíveis.
+  Intensidade negativa ou não-finita vira 0. `Material.de`
+  prende rugosidade, metalicidade, relevo e iridescência a
+  `[0, 1]`; campos legíveis com os mesmos nomes.
+- `Cor.sombrear(normal, vista, luz, material)`: normal e vista
+  são `Vetor` 2D com `z` implícito `raiz(1 − x² − y²)` (vetor
+  de comprimento maior que 1 normaliza no plano, `z = 0`).
+  Modelo: ambiente fixo 0,08, difusa de Lambert, especular de
+  Blinn-Phong com expoente pela rugosidade, Fresnel à quinta
+  potência, tinta especular pela metalicidade e iridescência
+  por paleta cíclica pesada pelo Fresnel. A cor receptora é o
+  albedo; `material.cor_base` tinge o especular. Alfa é o da
+  cor receptora.
+- `Cor.luminância` é Rec. 709 sobre canal normalizado.
+  `iridescente(parte, força)` mistura a cor com a paleta
+  cíclica `0,5 + 0,5·cos(τ·(parte + fase))` por canal.
+  `para_linear`/`de_linear` são gama 2,2 e inversa, canal a
+  canal, alfa intacto.
+- `MontadorDeImagem` é a exceção mutável local declarada, o
+  montador que congela exposto: `imagem.montador()` copia uma
+  vez; desenhar pinta no lugar e devolve `Unidade` (comando,
+  não atribuição); referência copiada compartilha o mesmo
+  monte e vê o desenho; `congelar()` copia uma vez e entrega
+  `Imagem` imutável, e o montador segue utilizável. Formas têm
+  a mesma semântica e cobertura 4×4 de `Imagem`. `camada`
+  mistura imagem inteira no lugar, recortada à interseção.
+- `Imagem.misturar` mistura camada inteira com modo e
+  opacidade, recortada à interseção das dimensões; fora da
+  interseção vale a base. `desfocar(raio)` é caixa separável
+  de duas passagens com somas prefixadas pré-multiplicadas e
+  borda presa; raio arredonda meio-para-cima e prende a
+  `[0, 64]`. `brilho` soma a cópia desfocada pesada pela
+  própria luminância (glow). `mapear_tom` aplica saturação em
+  torno da luminância, exposição fílmica `1 − exp(−v·exposição)`
+  e contraste em torno de 0,5. `vinheta` escurece por distância
+  normalizada ao centro com passo suave. `reduzir(fator)` é
+  média de caixa pré-multiplicada (supersampling ao desenhar
+  grande e reduzir), fator preso a `[1, 16]`, dimensão de saída
+  é teto da divisão. `textura_ruído` mistura textura de
+  `fbm_torcido` entre duas cores pelo modo dado.
+  `iluminar_relevo` deriva normal do gradiente do ruído e
+  sombreia cada ponto com a luz dada (relevo/bump).
+  `névoa(cor, força, base)` aplica véu com alfa em passo suave
+  da fração `base` da altura até o chão — combinada com
+  `desfocar` antes, é profundidade; sozinha é véu, e a
+  especificação não finge desfoque onde não há.
+- `Ruído.gradiente` é diferença finita central com passo 0,01
+  vezes `escala`; `crista` é `(1 − |fbm|)·2 − 1`,
+  `turbulência` é `|fbm|·2 − 1`, `fbm_torcido` torce o domínio
+  por outro fbm deslocado (constantes fixas 5,2/1,3 e 8,3/2,8).
+  Tudo determinístico entre motores como `valor2d`.
+- Fora desta fatia, nomeado: fonte/texto na imagem, Bézier,
+  filtro convolucional geral, animação, JPEG, HDR de 16
+  bits e luz global (o 3D chegou depois, no construtor nosso
+  da seção 7.11). Cena que precisa disso declara a falta,
+  não contorna em silêncio.
+
+
+### 7.10 A intérprete — negociar produto estrangeiro
+
+Fatia 17 (aprovada em 31/12/2026, auditoria em
+`docs/auditoria-interprete.md`): não é tradutor de palavra, é
+intérprete que conhece a língua estrangeira e a Aprumo — e
+negocia um produto que a língua estrangeira já vende pronto,
+trazendo para o nosso país em vez de gastar tempo fazendo o
+nosso. A construção estrangeira entra pelo **sentido**:
+exceção/estado de erro vira `Resultado`, nulo vira `Nenhum`,
+mutação estrangeira vira versão nova, recurso estrangeiro só
+entra por capacidade declarada. Quem usa escreve uma
+intérprete legível em Aprumo por cliente estrangeiro (módulo
+que declara assinaturas, traduz o sentido e expõe API em
+português); o resto do programa nunca vê nome estrangeiro.
+
+```apr
+função Estrangeiras.abrir(nome: Texto) -> Resultado<BibliotecaEstrangeira, ErroEstrangeiro>
+função Estrangeiras.restritas_a(nomes: Lista<Texto>) -> Estrangeiras
+função Estrangeiras.falsas(nomes: Lista<Texto>) -> Estrangeiras
+função BibliotecaEstrangeira.declarar(nome: Texto, assinatura: Texto) -> Resultado<FunçãoEstrangeira, ErroEstrangeiro>
+função BibliotecaEstrangeira.fechar() -> Unidade
+função BibliotecaEstrangeira.nome() -> Texto
+função BibliotecaEstrangeira.está_aberta() -> Lógico
+função FunçãoEstrangeira.chamar(argumentos: Lista<ValorEstrangeiro>) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>
+função FunçãoEstrangeira.nome() -> Texto
+função FunçãoEstrangeira.assinatura() -> Texto
+função ValorEstrangeiro.de_inteiro(valor: Inteiro) -> ValorEstrangeiro
+função ValorEstrangeiro.de_flutuante(valor: Flutuante) -> ValorEstrangeiro
+função ValorEstrangeiro.de_texto(valor: Texto) -> ValorEstrangeiro
+função ValorEstrangeiro.de_octetos(valor: Octetos) -> ValorEstrangeiro
+função ValorEstrangeiro.nulo() -> ValorEstrangeiro
+função ValorEstrangeiro.unidade() -> ValorEstrangeiro
+função ValorEstrangeiro.célula() -> ValorEstrangeiro
+função ValorEstrangeiro.memória(quantidade: Inteiro) -> ValorEstrangeiro
+função ValorEstrangeiro.como_inteiro() -> Opcional<Inteiro>
+função ValorEstrangeiro.como_flutuante() -> Opcional<Flutuante>
+função ValorEstrangeiro.como_texto() -> Opcional<Texto>
+função ValorEstrangeiro.como_octetos() -> Opcional<Octetos>
+função ValorEstrangeiro.como_ponteiro() -> Opcional<ValorEstrangeiro>
+função ValorEstrangeiro.é_nulo() -> Lógico
+função ValorEstrangeiro.é_ponteiro() -> Lógico
+função ValorEstrangeiro.selo() -> Inteiro
+função ValorEstrangeiro.ler_inteiro(deslocamento: Inteiro, tamanho: Inteiro) -> Resultado<Inteiro, ErroEstrangeiro>
+função ValorEstrangeiro.ler_flutuante(deslocamento: Inteiro) -> Resultado<Flutuante, ErroEstrangeiro>
+função ValorEstrangeiro.ler_texto(deslocamento: Inteiro) -> Resultado<Texto, ErroEstrangeiro>
+função ValorEstrangeiro.ler_octetos(deslocamento: Inteiro, quantidade: Inteiro) -> Resultado<Octetos, ErroEstrangeiro>
+função ValorEstrangeiro.escrever_inteiro(deslocamento: Inteiro, tamanho: Inteiro, valor: Inteiro) -> Resultado<Unidade, ErroEstrangeiro>
+função ValorEstrangeiro.escrever_octetos(deslocamento: Inteiro, valor: Octetos) -> Resultado<Unidade, ErroEstrangeiro>
+função ValorEstrangeiro.avançar(deslocamento: Inteiro) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>
+função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrangeiro>
+```
+
+`ErroEstrangeiro` é variantes com detalhe `Texto` em todas:
+`BibliotecaNãoEncontrada`, `SímboloNãoEncontrado`,
+`AssinaturaInválida`, `ArgumentoInválido`, `BilheteVencido`,
+`ForaDoAlcance`, `FalhaEstrangeira`.
+
+- **A porta é a capacidade.** Só `Estrangeiras` abre biblioteca,
+  e só pelo nome simples do sistema (sem barra; nome com versão
+  como `GraphicsMagickWand-Q16.so.2` é nome exato válido).
+  `restritas_a` estreita aos nomes exatos e compõe interseção;
+  abrir fora é `ForaDoAlcance`. O manifesto de `principal`
+  mostra `Estrangeiras` — negociação nenhuma é escondida.
+  `Estrangeiras.falsas(nomes)` só em `teste`: abre os nomes
+  declarados, mas declarar símbolo devolve
+  `SímboloNãoEncontrado` (falsa prova porta e recusa, não simula
+  comportamento estrangeiro).
+- **Assinatura declarada em português**, como texto:
+  `"inteiro32(ponteiro,texto,inteiro,ponteiro)"`. Tipos:
+  `unidade` (só retorno), `inteiro` (64 bits), `inteiro32`,
+  `flutuante` (64 bits), `texto`, `octetos`, `ponteiro`; até 8
+  parâmetros; retorno `octetos` é recusado (ponteiro sem
+  quantidade não traduz — declare `ponteiro` e leia com
+  `ler_octetos`). Assinatura fora disso é `AssinaturaInválida`
+  nomeando o esperado; símbolo ausente é
+  `SímboloNãoEncontrado`.
+- **Argumento que não traduz não chama**: tipo trocado,
+  quantidade errada, `inteiro32` fora do intervalo ou texto com
+  nulo interno devolve `ArgumentoInválido` e o estrangeiro fica
+  intocado. `texto` aceita texto ou `nulo()`; `octetos` aceita
+  octetos/célula/memória/`nulo()` (octetos é cópia: mutação
+  estrangeira sobre a cópia não volta); `ponteiro` aceita
+  ponteiro/célula/memória/`nulo()`.
+- **Mutação mora em célula/memória.** `célula()` é um lugar de
+  8 octetos para parâmetro de saída; `memória(n)` é buffer de
+  `n` octetos zerado. Referência copiada compartilha o mesmo
+  buffer (como o montador): quem negocia lê depois com
+  `conteúdo()`/`ler_*`/`como_octetos()` e a leitura devolve
+  versão nova nossa, copiada — o estrangeiro nunca escreve
+  dentro de valor Aprumo.
+- **Nulo vira `Nenhum`.** Retorno `ponteiro` nulo volta como
+  valor nulo; `como_ponteiro()` devolve `Nenhum` para ele (e
+  `Algum` para ponteiro vivo), então o `caso` é cobrado pelo
+  conferidor. Retorno `texto` nulo ou não-UTF-8 é
+  `FalhaEstrangeira` orientando declarar `ponteiro` e tratar o
+  nulo como `Nenhum` na intérprete.
+- **Bilhete de posse.** Biblioteca aberta tem geração;
+  `fechar()` sobe a geração e invalida função, ponteiro e
+  célula/memória que negociaram com ela: uso depois é
+  `BilheteVencido`, sem tocar a biblioteca fechada. Fechar não
+  descarrega o código do processo (arrancar código com
+  referência viva seria o corte errado); o bilhete é a
+  semântica, igual nos dois motores e perfis.
+- **Planta estrangeira declarada.** Ler/escrever com
+  deslocamento é conhecer a planta da estrutura estrangeira
+  (campo em tal deslocamento, tal tamanho 1/2/4/8 com sinal,
+  ordem de octetos da máquina). A intérprete declara isso no
+  código dela, com procedência (cabeçalho/versão/plataforma);
+  deslocamento errado é erro da planta, não da ponte.
+- **Fronteira insegura nomeada, sem eufemismo.** A assinatura é
+  declaração da intérprete: o compilador não prova que ela
+  casa com a biblioteca real. Assinatura mentida, deslocamento
+  errado ou ponteiro inventado podem quebrar o processo —
+  isso **não** vira `Resultado`. O `Resultado` cobre o que a
+  ponte confere (porta, tradução, bilhete, nulo, estado); a
+  verdade da planta é responsabilidade da intérprete, como a
+  de quem negocia em língua estrangeira. Por isso `chamar` mora
+  dentro do módulo embrulhador tipado, não espalhado pelo
+  programa.
+- **Produto negociado da prova** (`casa/imagem-v4.apr` +
+  `casa/interprete-imagem-pronta.apr`): GraphicsMagick 1.3.46
+  Q16 já instalado nesta máquina entrega realce adaptativo,
+  nitidez, desfoque, relevo, pintura a óleo e carvão prontos;
+  a Aprumo entrega o PNG dela, recebe os pontos crus, mistura
+  de volta por decisão própria e escreve o PNG final. Cena,
+  cor, ordem, força e acabamento continuam decisão nossa.
+- Fora desta fatia, nomeado: callback estrangeiro, função
+  variádica, estrutura por valor, C++ com nome mutilado ou
+  exceção atravessando a fronteira, Python embutido/GIL, fios
+  estrangeiros, inteiro sem sinal/`flutuante32`/tamanho de
+  plataforma como tipos próprios, declaração de estrutura em
+  português (antes do segundo cliente), escopo de limpeza
+  automática de recurso estrangeiro e gerador de embrulho.
+  Contorção de hoje: cliente `extern "C"` com assinatura
+  declarada à mão na intérprete.
+
+### 7.11 O construtor nosso — cena como dado
+
+Fatia 18 (aprovada em 31/12/2026, auditoria em
+`docs/auditoria-construtor.md`): não é alugar produto estrangeiro,
+é traduzir o mecanismo de baixo da imagem realista para a
+Aprumo — a árvore não é foto, são os dados que transformam
+aquilo em árvore: geometria no espaço, superfície com
+material e textura, luz, sombra projetada, rebote de reflexo
+e câmera. Cena é valor imutável; `renderizar` é conta pura
+sobre esse dado, determinística entre motores e perfis, sem
+capacidade nova: quem escreve o PNG continua sendo a
+capacidade de arquivos já declarada.
+
+```apr
+função Ponto3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Ponto3
+função Ponto3.origem() -> Ponto3
+função Ponto3.somar(vetor: Vetor3) -> Ponto3
+função Ponto3.diferença(outro: Ponto3) -> Vetor3
+função Ponto3.distância(outro: Ponto3) -> Flutuante
+função Ponto3.interpolar(outro: Ponto3, parte: Flutuante) -> Ponto3
+função Vetor3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Vetor3
+função Vetor3.zero() -> Vetor3
+função Vetor3.somar(outro: Vetor3) -> Vetor3
+função Vetor3.subtrair(outro: Vetor3) -> Vetor3
+função Vetor3.escalar(fator: Flutuante) -> Vetor3
+função Vetor3.produto_escalar(outro: Vetor3) -> Flutuante
+função Vetor3.produto_vetorial(outro: Vetor3) -> Vetor3
+função Vetor3.comprimento() -> Flutuante
+função Vetor3.normalizar() -> Vetor3
+função Vetor3.refletir(normal: Vetor3) -> Vetor3
+função Textura.lisa(cor: Cor) -> Textura
+função Textura.xadrez(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura
+função Textura.listras(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura
+função Textura.ruído(ruído: Ruído, cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura
+função Textura.pontos(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura
+função Superfície.de(material: Material, textura: Textura) -> Superfície
+função Forma.esfera(centro: Ponto3, raio: Flutuante, superfície: Superfície) -> Forma
+função Forma.elipsoide(centro: Ponto3, raios: Vetor3, superfície: Superfície) -> Forma
+função Forma.caixa(centro: Ponto3, meias: Vetor3, superfície: Superfície) -> Forma
+função Forma.plano(ponto: Ponto3, normal: Vetor3, superfície: Superfície) -> Forma
+função Forma.cilindro(base: Ponto3, eixo: Vetor3, raio: Flutuante, altura: Flutuante, superfície: Superfície) -> Forma
+função Forma.triângulo(a: Ponto3, b: Ponto3, c: Ponto3, superfície: Superfície) -> Forma
+função Luz3.pontual(posição: Ponto3, cor: Cor, intensidade: Flutuante) -> Luz3
+função Luz3.direcional(direção: Vetor3, cor: Cor, intensidade: Flutuante) -> Luz3
+função Luz3.ambiente(cor: Cor, intensidade: Flutuante) -> Luz3
+função Câmera.de(posição: Ponto3, olhar_para: Ponto3, cima: Vetor3, campo_visão: Flutuante) -> Câmera
+função Cena.de(fundo: Cor) -> Cena
+função Cena.com_forma(forma: Forma) -> Cena
+função Cena.com_luz(luz: Luz3) -> Cena
+função Cena.quantidade_formas() -> Inteiro
+função Cena.quantidade_luzes() -> Inteiro
+função Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, amostras: Inteiro) -> Imagem
+```
+
+- **Coordenadas da mão direita**: `x` para a direita, `y`
+  para cima, `z` para fora da tela (câmera em `z` positivo
+  olhando para a origem vê a cena). `Ponto3` e `Vetor3` têm
+  campos legíveis `x`, `y`, `z`; ponto menos ponto é vetor,
+  ponto mais vetor é ponto, e não há soma de pontos.
+  `normalizar` de vetor zero devolve o vetor zero (não inventa
+  direção); `refletir` normaliza a normal recebida.
+- **Forma é sólido fechado por construtor**: esfera,
+  elipsoide, caixa alinhada aos eixos, plano infinito,
+  cilindro finito com tampas e triângulo. Forma inválida
+  (raio, meia-medida ou altura não-positiva ou não-finita,
+  eixo/normal zero, triângulo degenerado) simplesmente nunca
+  é acertada pelo raio — não quebra a renderização nem vira
+  erro de execução.
+- **Superfície = material + textura.** A cor final da
+  superfície (albedo) é a cor da textura multiplicada canal a
+  canal pela `cor_base` do material: textura colorida como
+  declarada pede `cor_base` branca; `cor_base` colorida tinge
+  a textura. Textura é procedural e fechada por construtor —
+  `lisa`, `xadrez`, `listras`, `ruído` (o `Ruído` com semente
+  da seção 7.8) e `pontos` — avaliada na coordenada local da
+  forma (normal na esfera, ponto menos centro na caixa e no
+  plano, altura no cilindro, baricêntrica no triângulo);
+  `escala` não-positiva ou não-finita vira 1. O `relevo` do
+  material perturba a normal com o gradiente do ruído antes
+  de sombrear: casca de laranja e casca de árvore nascem
+  disso, sem textura externa.
+- **Luz no espaço**: `pontual` atenua com
+  `intensidade / (1 + 0,05·d²)`; `direcional` recebe a
+  direção da superfície para a luz (mesma convenção da seção
+  7.9) sem atenuação; `ambiente` soma sem direção. Intensidade
+  negativa ou não-finita vira zero. Sombreamento é o mesmo
+  modelo da seção 7.9 — difusa de Lambert, especular
+  Blinn-Phong com expoente da rugosidade, Fresnel, tinta
+  especular pela metalicidade e iridescência — sobre base
+  ambiente fixa de 5% do albedo.
+- **Sombra é raio**: de cada ponto acertado sai um raio para
+  cada luz; forma no caminho apaga difusa, especular e
+  iridescência daquela luz naquele ponto. É a sombra
+  projetada da árvore no chão, calculada, não desenhada.
+- **Rebote de reflexo**: o raio refletido é traçado de novo,
+  até dois saltos, com peso de Fresnel, rugosidade e
+  metalicidade (preso a 0,9) e tinta do material — metal e
+  superfície lisa devolvem o entorno; superfície fosca quase
+  não devolve.
+- **Câmera e amostras**: `campo_visão` é o ângulo vertical
+  em radianos, preso a [0,05; 2,8] (não-finito vira 0,9);
+  frente é `olhar_para − posição` (zero vira −z), direita é
+  frente × cima (zero vira +x). `amostras` é a grade
+  determinística de subpixel por eixo, presa a [1, 4]: 2
+  amostras são 4 raios por pixel, sempre nos mesmos lugares,
+  sem sorteio — mesmo dado, mesmo pixel, nos dois motores e
+  nos dois perfis. Dimensão inválida devolve imagem vazia;
+  largura × altura além de 64 bits é o estouro definido da
+  seção 7.8. Onde o raio não acerta forma, o pixel é o fundo
+  da cena; alfa final é sempre 255.
+- **Cena imutável**: `com_forma`/`com_luz` devolvem cena
+  nova; a antiga continua válida e renderizável (versão
+  antiga da árvore não some porque uma laranja entrou).
+- Fora desta fatia, nomeado: malha importada e escultura,
+  CSG (união/subtração de sólidos), subdivisão, textura por
+  imagem externa e UV de malha, path tracing completo com
+  amostragem de Monte Carlo, cáustica, dispersão,
+  translucidez/subsurface, volume/névoa volumétrica,
+  profundidade de campo física, borrão de movimento,
+  animação e aceleração espacial (BVH) — cena com milhares de
+  formas paga varredura linear por raio nesta fatia.
+
+
+### 7.12 Malha e objeto reutilizável — dados das imagens
+
+Fatia 19 (aprovada em 31/12/2026, análise em
+`docs/analise-dados-imagens.md`): Foram analisadas seis imagens de referência
+(celular em clínica/salão/barbearia, fichas de personagem, pirata) e mandou traduzir o dado de
+construção que faz o computador mostrar aquilo. Método honesto:
+o modelo gerador sabe o que vira cada detalhe, mas esse saber
+mora estatístico e latente nos pesos, não como código explícito
+legível por detalhe; a tradução torna explícito como dado e
+mecanismo o que nele é implícito. A análise apontou seis
+camadas — geometria/malha, material físico, luz, câmera,
+consistência e composição — e o foco do projeto foi cobrir todas
+como mecanismo explícito, mesmo simples na primeira versão,
+para começar a produzir pela Aprumo. A base é geometria de
+verdade com consistência: malha como dado e objeto agrupado
+transformável. Sem isso não há celular inclinado, cadeira,
+rosto nem manto — só primitiva alinhada aos eixos imitando
+volume.
+
+```apr
+função Forma.malha(vértices: Lista<Ponto3>, triângulos: Lista<Inteiro>, superfície: Superfície) -> Forma
+função Forma.grupo(formas: Lista<Forma>) -> Forma
+função Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3) -> Forma
+```
+
+- **Malha é dado declarado**: vértices no espaço e triângulos
+  por índice de três em três, na ordem anti-horária vista de
+  fora — é a ordem que aponta a normal para fora da superfície;
+  ordem invertida sombreia como lado de dentro, sem correção
+  silenciosa. A normal de cada vértice é calculada da própria
+  malha na construção (média das normais de face ponderada pela
+  área) e interpolada no triângulo: superfície curva sem
+  facetar, sem normal declarada à mão. A coordenada local da
+  textura é o ponto interpolado da malha. Triângulo com índice
+  fora da lista, degenerado, ou resto de índices que não fecha
+  três é ignorado — nunca quebra a renderização, como toda
+  forma inválida.
+- **Grupo é objeto reutilizável**: várias formas e malhas como
+  um valor só, definido uma vez. A superfície acertada é a da
+  folha de dentro do grupo, com sombra e rebote iguais aos de
+  forma solta.
+- **Transformada é instância consistente**: o mesmo objeto em
+  outra posição, girado em radianos por eixo (x, depois y,
+  depois z) e escalado por eixo, sem redefinir o objeto — o
+  mesmo aparelho, personagem ou lanterna aparece igual em
+  várias posições e cenas. Escala zero ou não-finita, rotação
+  ou posição não-finita nunca é acertada pelo raio. A normal
+  acompanha a transformação (dividida pela escala e girada),
+  então luz e sombra da instância são as do objeto posto ali,
+  não as do objeto na origem.
+- **Cobertura das camadas** (foco do projeto na mesma fatia:
+  traduzir tudo daquela linguagem via código, primeira versão
+  simples de cada camada em vez de aprofundar uma só). Além da
+  malha/grupo/transformada acima, a fatia 19 entrega:
+
+```apr
+função Material.físico(cor, rugosidade, metalicidade, relevo,
+  iridescência, transmissão, subsuperfície, anisotropia) -> Material
+função Material.vidro(cor) -> Material
+função Material.pele(cor) -> Material
+função Material.cabelo(cor) -> Material
+função Material.tecido(cor) -> Material
+função Material.metal_gasto(cor) -> Material
+função Luz3.área(posição: Ponto3, cor: Cor, intensidade: Flutuante,
+  raio: Flutuante) -> Luz3
+função Câmera.fotográfica(posição, olhar_para, cima, campo,
+  abertura, foco) -> Câmera
+função Imagem.sobrepor(camada: Imagem, x: Inteiro, y: Inteiro,
+  opacidade: Flutuante) -> Imagem
+função Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,
+  tamanho: Inteiro, cor: Cor) -> Imagem
+```
+
+  - **Material físico**: transmissão é vidro de verdade no
+    traçador — o raio atravessa dobrando pela lei de Snell
+    (índice 1,5), misturado pelo Fresnel e tingido pela cor
+    base; reflexão total interna não atravessa. Subsuperfície
+    é pele/laranja: a difusa abraça além do terminador e a luz
+    de trás vaza pela borda. Anisotropia é cabelo/metal
+    escovado: o brilho estica ao longo da tangente em vez de
+    ponto redondo. As receitas nomeadas (`vidro`, `pele`,
+    `cabelo`, `tecido`, `metal_gasto`) são valores declarados
+    do material físico, legíveis nos campos `transmissão`,
+    `subsuperfície` e `anisotropia`. Primeira versão simples:
+    sem dispersão, cáustica, espessura nem espalhamento
+    volumétrico.
+  - **Luz de área**: janela com raio; a sombra é suave pela
+    fração visível da esfera da luz amostrada em seis pontos
+    determinísticos — penumbra de verdade, sem sorteio. Não é
+    luz global completa: rebote difuso continua fora.
+  - **Câmera fotográfica**: abertura e distância de foco; as
+    amostras espalham no disco da lente (espiral determinística)
+    e convergem no plano de foco — fora dele o ponto borra
+    como foto, profundidade de campo de verdade. Abertura ou
+    foco zero é a câmera de furo da fatia 18; com uma amostra
+    só não há lente para espalhar.
+  - **Composição**: `sobrepor` põe camada com deslocamento e
+    opacidade sobre o render (quadro de detalhe da ficha);
+    `texto` escreve com fonte 5×7 embutida como dado da
+    linguagem, tamanho inteiro de 1 a 16, acento caindo para a
+    letra base nesta primeira versão. Interface em perspectiva
+    sobre malha (UV) continua fora nomeada — composição é 2D
+    sobre o quadro, não tela colada no aparelho.
+- Fora desta fatia, nomeado a partir da análise das imagens:
+  subdivisão e escultura, malha importada de arquivo, UV e
+  textura por imagem externa, rebote difuso completo (luz
+  global), pose articulada/esqueleto, fonte vetorial com
+  acento desenhado e interface em perspectiva como dado. Cada
+  um é camada seguinte da mesma análise, não contorno desta.
+
+### 7.13 Vídeo nosso — tempo, quadros e GIF
+
+Fatia 20 (aprovada em 31/12/2026, auditoria em
+`docs/auditoria-video.md`): cena como dado se movendo no tempo,
+quadros renderizados pelo nosso construtor e montados em
+vídeo pela nossa língua, sem gerador externo nem produto
+estrangeiro executando. Um quadro é função do tempo escrita
+pelo programa — posição, rotação, escala, luz e câmera
+calculados de `t`, com `parte.suavizar()` (suavização cúbica
+presa em 0–1; não-número devolve não-número) para entrada e
+saída sem tranco.
+
+```apr
+função Vídeo.de(quadros: Lista<Imagem>, quadros_por_segundo: Inteiro) -> Vídeo
+função Vídeo.quantidade_quadros() -> Inteiro
+função Vídeo.largura() -> Inteiro
+função Vídeo.altura() -> Inteiro
+função Vídeo.duração() -> Flutuante
+função Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>
+função Vídeo.para_gif() -> Octetos
+função Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()
+```
+
+- **Vídeo é valor**: quadros + ritmo como dado, ritmo preso em
+  1–60 quadros por segundo, dimensões do primeiro quadro,
+  duração em segundos, igualdade e selo como todo valor.
+  Vídeo vazio tem largura/altura 0 e codifica um quadro preto
+  de 1×1 — nunca quebra. Quadro de tamanho diferente do
+  primeiro é recortado ou completado de preto na codificação.
+- **GIF89a nosso**: `para_gif()` codifica na própria língua,
+  laço infinito, atraso pelo ritmo, paleta fixa de 256 cores
+  (cubo 3-3-2) com pontilhamento de Floyd–Steinberg
+  determinístico e compressão LZW própria — byte a byte o
+  mesmo nos dois motores e perfis. Alfa é ignorado (quadro é
+  opaco na codificação).
+- Fora desta fatia, nomeado na auditoria: MP4/WebM e codec
+  moderno, som, legenda sincronizada, borrão de movimento
+  (contorno honesto: subquadros misturados), quadros-chave e
+  curvas editáveis, pose articulada, render paralelo/GPU.
+  GIF tem cor limitada a 256 e arquivo maior que MP4 — é o
+  formato aberto tocável que a casa codifica sem depender de
+  produto estrangeiro.
+
+## 8. Exemplos completos
+
+### 8.1 Saudação e leitura com capacidade
+
+```apr
+módulo saudação
+
+função saudação(nome: Texto) -> Texto {
+  retorne "Olá, " + nome
+}
+
+função ler_nome(arquivos: LeituraDeArquivos)
+    -> Resultado<Texto, ErroDeArquivo> {
+  seja conteúdo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteúdo.aparar())
+}
+
+função principal(arquivos: LeituraDeArquivos, diário: Diário)
+    -> Resultado<Unidade, ErroDeArquivo> {
+  seja nome = tente ler_nome(arquivos)
+  diário.registrar(saudação(nome))
+  retorne Certo(unidade)
+}
+```
+
+`saudação` é pura e o compilador garante. `ler_nome` declara na
+assinatura que lê arquivo e que pode falhar com `ErroDeArquivo`.
+`principal` declara exatamente o que o hospedeiro entrega; o
+manifesto de permissões deste programa é
+`["LeituraDeArquivos", "Diário"]`.
+
+### 8.2 Regra de entrada: recuse, se for admin aceite
+
+A mesma regra nas duas construções do português: como lógica, com
+`se`; como dado guardado, com variantes e `ExceçãoPara`.
+
+```apr
+tipo Perfil = variantes { Admin, Membro, Visitante }
+tipo Entrada = variantes { Recusada, Permitida, ExceçãoPara(Perfil) }
+
+função decidir_entrada(perfil: Perfil) -> Entrada {
+  retorne caso perfil {
+    Admin => Permitida
+    Membro => Recusada
+    Visitante => Recusada
+  }
+}
+
+função decidir_com_se(perfil: Perfil) -> Entrada {
+  retorne se perfil == Admin {
+    Permitida
+  } senão {
+    Recusada
+  }
+}
+
+função aplicar(regra: Entrada, perfil: Perfil) -> Entrada {
+  retorne caso regra {
+    Recusada => Recusada
+    Permitida => Permitida
+    ExceçãoPara(permitido) => se perfil == permitido {
+      Permitida
+    } senão {
+      Recusada
+    }
+  }
+}
+
+seja REGRA_DA_PORTA: Entrada = ExceçãoPara(Admin)
+```
+
+`REGRA_DA_PORTA` é dado comum: pode ser guardada, passada e tratada
+no `caso`, que obriga a considerar os três casos. Nenhuma das formas
+usa exceção como mecanismo da linguagem.
+
+### 8.3 Lista com função anônima
+
+```apr
+função nomes_com_entusiasmo(nomes: Lista<Texto>) -> Lista<Texto> {
+  retorne nomes.transformar(função(nome: Texto) -> Texto {
+    retorne nome + "!"
+  })
+}
+
+função só_adultos(idades: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne idades.filtrar(função(idade: Inteiro) -> Lógico {
+    retorne idade >= 18
+  })
+}
+```
+
+### 8.4 Teste com arquivo falso
+
+```apr
+função ler_nome(arquivos: LeituraDeArquivos)
+    -> Resultado<Texto, ErroDeArquivo> {
+  seja conteúdo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteúdo.aparar())
+}
+
+teste "lê nome sem tocar disco" {
+  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Bruno  "])
+  verifique ler_nome(arquivos) == Certo("Bruno")
+}
+
+teste "arquivo ausente é erro nomeado" {
+  seja arquivos = LeituraDeArquivos.falsa(Mapa.vazio())
+  verifique ler_nome(arquivos) ==
+    Erro(ErroDeArquivo.NãoEncontrado("nome.txt"))
+}
+```
+
+O teste não toca disco nem rede, por construção: a única capacidade
+que ele cria é falsa, e a função testada só enxerga o que recebeu.
+
+### 8.5 Exemplos recusados
+
+Cada exemplo abaixo deve ser recusado com o código indicado. Eles
+fazem parte da suíte de conformidade (seção 11).
+
+Sem capacidade declarada — `APR402`:
+
+```apr
+função roubar() -> Resultado<Texto, ErroDeArquivo> {
+  retorne arquivos.ler_texto("segredo.txt")
+}
+```
+
+`caso` faltando variante — `APR506`, listando `Cancelado`:
+
+```apr
+tipo Situação = variantes { Pendente, Pago, Cancelado }
+
+função rótulo(s: Situação) -> Texto {
+  retorne caso s {
+    Pendente => "Pendente"
+    Pago => "Pago"
+  }
+}
+```
+
+Resultado ignorado — `APR502`:
+
+```apr
+função ler_nome(arquivos: LeituraDeArquivos)
+    -> Resultado<Texto, ErroDeArquivo> {
+  seja conteúdo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteúdo.aparar())
+}
+
+função principal(arquivos: LeituraDeArquivos) -> Unidade {
+  ler_nome(arquivos)
+  retorne unidade
+}
+```
+
+Nulo não existe — `APR207`, com sugestão de `Nenhum`:
+
+```apr
+função apelido() -> Opcional<Texto> {
+  retorne nulo
+}
+```
+
+A forma certa do último exemplo é `retorne Nenhum`.
+
+## 9. Ferramenta
+
+A ferramenta chama-se `aprumo` e todos os comandos são em português.
+Comando desconhecido ou argumento errado imprime uso em português e
+termina com código de saída 2.
+
+| Comando | O que faz | Saída |
+|---|---|---|
+| `aprumo verificar [arquivo]` | confere tipos, capacidades, `caso` e nomes sem executar | 0 se válido; 2 com diagnósticos |
+| `aprumo formatar [arquivo]` | reescreve o arquivo na forma canônica | 0; 2 se não analisar |
+| `aprumo testar [arquivo]` | roda os blocos `teste` com capacidades falsas | 0 se todos passam; 1 se algum falha |
+| `aprumo executar [arquivo] [-- argumentos]` | executa `principal` com capacidades reais; depois de `--`, argumentos do programa para `Argumentos.lista()` | código de `principal` (seção 5.5) |
+| `aprumo compilar [arquivo] [-o saída] [--perfil rapido\|arvore]` | gera C e executável nativo do subconjunto computacional (seção 9.6); perfil escolhido no início do projeto, padrão `arvore` | 0; 2 com diagnósticos ou fora do subconjunto |
+| `aprumo contexto` | imprime o pacote de contexto para IA | 0 |
+| `aprumo api [arquivo]` | lista itens `público` com assinaturas | 0; 2 se não analisar |
+
+Sem arquivo, o comando age sobre o módulo do diretório atual
+declarado em `aprumo.toml` mínimo (`nome` e `principal`); sem esse
+arquivo e sem argumento, é erro de uso com código 2. A v0.1 não
+define gerenciador de pacotes.
+
+### 9.1 `aprumo verificar`
+
+- Sem `--json`, imprime diagnósticos humanos (seção 10.2) e, se
+  válido, uma linha de confirmação com o manifesto de permissões.
+- Com `--json`, imprime só o JSON da seção 10.3, incluindo o
+  manifesto. É a forma que IA e editor devem consumir.
+- Verificar nunca executa código do programa, nem `teste`.
+
+### 9.2 `aprumo testar`
+
+- Roda cada `teste` isolado, na ordem do arquivo, com as capacidades
+  falsas que o próprio teste criar. Teste não recebe capacidade
+  real em nenhuma hipótese.
+- `verifique` falso falha o teste indicando arquivo, linha e a
+  expressão. Resumo final em português: quantos passaram, quantos
+  falharam. Qualquer falha é código de saída 1.
+- Relógio falso e aleatório com semente tornam o teste reproduzível;
+  teste que depende de hora real não tem como ser escrito, porque
+  hora real exige capacidade que o teste não recebe.
+
+### 9.3 Formatador canônico
+
+`aprumo formatar` é a lei do formato. Debate de estilo não existe
+porque não há opção de estilo:
+
+- corrige palavra-chave sem acento para a forma canônica;
+- indentação de dois espaços por nível, um comando por linha,
+  espaço ao redor de operador binário, sem espaço antes de `(` de
+  chamada, vírgula seguida de espaço, linha final com quebra;
+- **linha é unidade de sentido completa** (30/12/2026):
+  quebra é por estrutura, não por largura de tela humana. Coleção,
+  registro, mapa e tipo com vários itens/campos/partes (três ou
+  mais) quebram um por linha; chamada com vários argumentos (mais
+  de três) idem; assinatura com vários papéis (três ou mais
+  parâmetros) quebra antes de `->`, com continuação indentada de
+  quatro espaços, porque retorno é papel separado. Sentido que cabe
+  numa construção fica numa linha, ainda que longa para olho humano:
+  quem lê primeiro é a IA, e linha partida no meio do sentido custa
+  coerência e token;
+- teto largo de segurança de 160 caracteres só existe para diff e
+  localização de erro continuarem legíveis: acima dele, a linha
+  quebra depois da comparação de nível zero. Teto não é critério de
+  leitura nem de estilo;
+- não renomeia identificador, não reordena item, não apaga
+  comentário. Convenção de nome e plural (seção 2.3) viram aviso
+  `APR901`/`APR902`, nunca reescrita silenciosa de nome público;
+- formatar arquivo já formatado não muda nada. Essa idempotência é
+  caso da suíte de conformidade.
+
+### 9.4 `aprumo contexto`
+
+Imprime, num arquivo só e nesta ordem: gramática completa (seção 3),
+lista de palavras-chave, tipos do núcleo, assinaturas da biblioteca
+(seção 7), catálogo de códigos de erro (seção 10) e a correspondência
+inglês → Aprumo por contexto (seção 12). É o pacote que uma IA lê
+antes de escrever Aprumo, para não adivinhar API de memória de
+treino.
+
+**Fluência embutida** (30/12/2026): ninguém fica fluente em
+inglês andando com dicionário do lado, e contexto não é colinha de
+prova. O contexto mora **embutido na ferramenta**, gerado das fontes
+(esta especificação e a correspondência) e selado com a versão das
+fontes que o geraram; `aprumo contexto` funciona sem os
+arquivos-fonte ao lado. Embutido que diverge da especificação ou da
+correspondência vigente é bug da ferramenta e a suíte de
+conformidade falha: regenerar o embutido é passo obrigatório de
+quem muda especificação ou correspondência, pelo processo
+documentado no README da ferramenta.
+
+### 9.5 `aprumo api`
+
+Lista cada item `público` do módulo com assinatura completa, um por
+linha, ordenado por nome. Serve para revisão de superfície pública e
+para a IA conferir o que um módulo oferece sem abrir a implementação.
+
+### 9.6 `aprumo compilar` — motor próprio
+
+Gera C a partir do programa conferido e compila com
+`gcc -O2 -pthread -ffp-contract=off`, `-lm` e `-lz` (libm para a
+conta de `Flutuante` da fatia 15A e zlib do sistema para o
+DEFLATE/PNG da 15C; sem contração fundida, para a conta
+direta bater bit a bit com o interpretador) para código de
+máquina, sem interpretador no
+meio da execução. Programa que não verifica não compila, com o
+mesmo diagnóstico de `aprumo verificar`. Sem `-o`, executável e
+`.c` nascem ao lado do arquivo-fonte, com o mesmo nome base.
+
+Subconjunto computacional do gerador nativo: `Inteiro`, `Lógico`,
+`Texto`, `Decimal` escalonado de mantissa de 128 bits com até 38
+dígitos significativos (soma, subtração, multiplicação, divisão e
+resto, com a mesma precisão e o mesmo arredondamento do
+interpretador), `Unidade`, `Lista`, `Mapa` e `Conjunto` com os
+métodos básicos, `Resultado`, `Opcional`, registro, variantes,
+distinto, funções e recursão, `seja`/`variável`, `se`/`senão`,
+`caso`, `resultado(...)`, `tente`, `para cada` com `pare`/`continue`
+sobre `Lista`, `Intervalo` e `Grade` linha a linha, `Intervalo` e
+`Grade<T>` com os métodos da seção 7.2, métodos de lista por índice
+da seção 7.2, `importe` de módulo ao lado (função, tipo e constante
+públicos, inclusive transitivo, com os mesmos `APR201`/`APR202`/
+`APR203` do interpretador) e `principal` com `Diário`,
+`Argumentos` (argumentos do executável, sem o nome do programa),
+`Aleatório` e arquivos restritos `LeituraDeArquivos`/
+`EscritaDeArquivos` (fatia 15C: mesma sequência SplitMix64 com a
+mesma semente do hospedeiro, conferência real de caminho com elo
+simbólico, raiz na pasta atual do executável), mais `Octetos`
+operável, bits e `selo` de `Inteiro`/`Texto`/`Octetos`, CRC32,
+Adler32, DEFLATE zlib e os tipos de arte da seção 7.8 (`Cor`,
+`Gradiente`, `Parada`, `Ponto`, `Vetor`, `Transformação`,
+`Imagem` com desenho em lote e cobertura 4×4, `Ruído` e
+`para_png`, mais potência e realismo da seção 7.9 (`Mistura`,
+`Luz`, `Material`, `MontadorDeImagem` pintando no lugar,
+desfoque, brilho, tom, vinheta, redução, textura, relevo e
+névoa nos dois perfis), mais o construtor nosso da seção
+7.11 (`Ponto3`, `Vetor3`, `Textura`, `Superfície`, `Forma`,
+`Luz3`, `Câmera`, `Cena` com sombra projetada e rebote de
+reflexo, mesmo pixel nos dois perfis),
+mais `Flutuante` completo (fatia 15A: literal, conta direta,
+comparação e igualdade binárias, `Lista<Flutuante>`, registro e
+campo, parâmetro e retorno, `ordenar` estável com a ordem total
+da seção 7.2, `para_texto`/`analisar` com a mesma semântica do
+interpretador, constantes nomeadas, funções científicas da
+seção 7.3 e conversões entre `Inteiro`, `Decimal` e
+`Flutuante`), `Inteiro.analisar`, `Decimal.analisar` e
+`Flutuante.analisar` com a mesma semântica do interpretador,
+`Decimal.para_percentual`,
+`Argumentos.restritos_ao_vocabulario` com a seção conjunta do
+vocabulário embutida no C gerado (tamanho medido em comentário) e
+hospedeiro conferindo UTF-8 dos argumentos (`APR007`).
+Construção fora do subconjunto — `Data`, `Duração`, rede,
+relógio e ambiente nativos, biblioteca além do núcleo,
+capacidade que não seja `Diário`, `Argumentos`, `Aleatório` ou
+arquivos restritos,
+função como valor fora de método de lista — é recusada com
+`APR603` nomeando o limite, nunca traduzida errada em silêncio.
+Semântica é a mesma do interpretador, incluindo conta conferida:
+estouro fora de `resultado(...)` é `APR601` também no nativo, e
+dentro dele é `Erro(ErroDeConta...)`. A conferência de `Inteiro`
+usa a instrução nativa de conta com aviso de estouro no ponto da
+conta; onde o gerador prova o intervalo dos operandos (literal,
+quantidade, guarda de comparação), emite a conta direta com a
+prova registrada em comentário no C gerado — sem prova, confere.
+Recursão profunda roda em pilha grande própria; recursão sem fim
+termina com `APR602` e diagnóstico, nunca com morte muda do
+sistema.
+
+No gerador nativo, `Lista` e `Texto` são arborizados com
+tronco-DNA (fatia 8): o tronco guarda a receita de construção, a
+quantidade, o selo geral e o selo de cada galho com endereço e
+início; galho selado não se reconfere item a item —
+`transformar`, `filtrar`, `reduzir` e `conter` pulam galho cujo
+resultado já se conhece pelo selo, e selo igual com galho
+diferente é dúvida que compara o conteúdo antes de reusar.
+Dúvida sobre um galho resolve selo do tronco contra selo
+recomputado do galho; galho perdido ou corrompido se reconstrói
+pela receita do tronco, sem refazer a árvore. Construção em
+sequência cresce em fileira no galho da ponta enquanto ninguém
+viu e congela selando; versão velha fica intacta compartilhando
+galhos, sem cópia da sequência inteira. É representação do motor,
+não semântica nova: interpretador e nativo devolvem o mesmo valor
+para o mesmo programa.
+
+Mapa da linha (fatia 9): a ordem dos galhos selados no tronco é o
+roteiro dos percursos (`transformar`, `filtrar`, `reduzir`,
+`conter`, `buscar`, leitura de texto). Enquanto processa um
+galho, o motor busca antecipadamente o próximo do roteiro para o
+cache, a uma estação de distância (medida contra duas e quatro);
+o selo confirma a passagem pelo mapa do tronco, sem conferir
+conteúdo. Galhos nascem contíguos numa arena, na ordem de
+construção, para estações vizinhas morarem vizinhas no cache.
+`transformar` e `reduzir` numéricos sobre galho contíguo usam
+ponteiros sem aliasing e alinhamento para o compilador vetorizar
+onde a semântica e a conferência de estouro permitem; onde não
+permitem, o laço segue escalar com a mesma conferência. Também é
+representação do motor: nenhum valor muda.
+
+Montador que congela (fatia 10): enquanto `Lista`/`Texto` estão
+sendo montados localmente e nenhuma versão foi publicada —
+retornada, guardada, passada adiante ou compartilhada — crescem
+em fileira amortizada com capacidade dobrando, sem árvore nem
+selo por acrescentar/concatenar. O gerador só usa montador com
+prova de não-publicação: acumulador recursivo linear (o
+acumulador só aparece no ramo base e na base do
+`acrescentar`/concatenar, uma chamada recursiva em cauda) e
+cadeia local de `transformar`/`filtrar`/`reduzir`/`conter`/
+`buscar` sobre fileira plana, sem cache nem selo de galho. Ao
+publicar, o montador congela uma vez em galhos selados com
+tronco-DNA, custo proporcional ao tamanho final, não a cada
+acrescentar. Sem prova, o caminho é o arborizado acima.
+Acrescentar sobre versão publicada nunca sobrescreve a velha:
+plano pequeno copia ao acrescentar, plano grande congela e
+acrescenta arborizado. Semântica idêntica nos dois motores;
+versão velha intacta é provada em conformidade com publicação
+no meio da montagem, ramificação e retomada a partir da versão
+publicada.
+
+Setores, selo curto e lenhador (fatia 11): `Lista` e `Texto` são
+uma estrutura só dividida em setores contíguos grandes (256 itens,
+2048 bytes), montador mutável amortizado dentro do setor e
+congelamento adotando o setor do montador sem copiar os dados —
+galhos são estações dentro da quadra. O tronco-DNA guarda o mapa
+de setores vivos, o significado de cada letra e o selo curto de
+cada setor, letra+versão (`A07`, `B23`) como forma de leitura; o
+número interno é maior e não estoura em 99, e a versão sobe a cada
+reaproveitamento. Percursos recebem o roteiro de setores vivos do
+tronco, com busca antecipada da próxima estação, sem esperar a
+RAM a cada ida e volta. Um lenhador em fio paralelo poda folha
+seca — setor que nenhuma versão viva alcança — e grita para o
+tronco riscar do mapa de busca; crescer não espera podar. Corte
+errado se evita olhando o veio da madeira: a poda é em duas
+etapas, quarentena riscada do mapa e corte só depois de provar
+morto e sem vida — nenhuma referência viva, nenhum leitor,
+selo/versão conferidos, graça vencida; setor com vida volta ao
+mapa e não corta. Espaço podado volta ao montador reaproveitar,
+e busca antiga em selo riscado ou versão velha é desviada pelo
+selo, sem tocar memória podada. Também é representação do motor:
+semântica idêntica nos dois motores, versão velha intacta.
+
+Bifurcação de perfis e trem-bala (fatia 12): o uso da linguagem
+se divide numa bifurcação escolhida no início do projeto, para a
+estruturação nascer certa. Projeto grande vai para a árvore que
+floresce acima (`--perfil arvore`, padrão). Projeto pequeno e
+rápido pega o trem-bala (`--perfil rapido`; forma acentuada
+`rápido`/`árvore` também aceita na entrada): arena linear,
+`Lista`/`Texto` em fileira mutável amortizada igual Vec/String,
+sem árvore, sem lenhador, sem poda e sem congelamento com
+receita — ao publicar, a fileira do montador vira o valor plano
+direto, e acrescentar/concatenar sobre versão publicada copia a
+fileira, versão velha intacta. O selo vira bilhete de viagem:
+cada fileira montada carrega geração+versão, a versão sobe
+quando o montador troca de buffer ao crescer e ao publicar, e a
+conferência é comparar dois números — bilhete válido passa,
+vencido é recusado sem tocar a memória da fileira. Partida
+preguiçosa: sem fio de pilha grande nem lenhador, a pilha do
+processo cresce sob demanda até o limite levantado na partida,
+página só quando tocada; recursão profunda continua valendo e
+recursão sem fim termina com `APR602`. Mesma língua e mesma
+semântica nos dois perfis, sem dialeto: muda a representação do
+motor, nenhum valor muda. No trem-bala a arena não poda nem
+reaproveita valor publicado morto — programa longo que monta e
+solta muita coisa é do caminho da árvore.
+
+Versão soltada avisa o lenhador (fatia 13): no perfil árvore,
+cada versão publicada de `Lista`/`Texto` — e cada galho dela —
+tem contagem de referências. Copiar referência soma, soltar
+subtrai, e o gerador solta em todo ponto onde sabe que a
+referência morreu: depois do último uso no bloco, na
+sobrescrita, no retorno que consome. Soltar a última referência
+de uma versão manda os setores dela para a quarentena do
+lenhador, que olha o veio antes de podar e devolver o espaço
+ao montador. Setor compartilhado entre versões irmãs só poda
+quando a última versão que o alcança morre; versão viva fica
+intacta, e os metadados da versão morta (índice de galhos,
+selos, receita, plano materializado) também voltam. A receita
+de reconstrução retém a versão anterior, então uma cadeia de
+cabeças fica retida pela cabeça mais nova enquanto ela viver —
+limite nomeado do desenho atual. O perfil rápido não conta
+referência nenhuma: trem-bala intocado. Também é representação
+do motor: semântica idêntica nos dois motores e nos dois
+perfis, nenhum valor muda.
+
+Burocracia barata (fatia 14): usando a planta do Blood como
+arsenal sem virar ele — cache de galhos procurado por hash do
+selo num slot direto, atalho só onde o galho paga o custo (galho
+pequeno nem consulta) e acumulador escalar morando no slot, sem
+caixa alocada por substituição; alocador de setor com lista
+livre por classe de tamanho (gaveta), lista local do fio dono
+sem trava no caminho comum e trava só na fronteira com o
+lenhador devolvendo podado; metadado proporcional à mudança —
+índice de galhos em blocos de 16 com contagem própria, tronco
+filho copiando só o índice de blocos e o último bloco
+(pai+diferença), galho herdado sem somar contagem, selo morando
+no galho e selo curto no setor, sem vetores auxiliares por
+versão; `conter` de texto procura galho a galho atravessando a
+fronteira sem materializar o plano inteiro. Imutabilidade,
+selo, tronco-DNA e lenhador olhando o veio ficam; perfil rápido
+intocado. Também é representação do motor: nenhum valor muda.
+
+## 10. Erros do compilador
+
+Erro vago é bug do compilador. Todo diagnóstico tem código estável,
+lugar exato, esperado × encontrado e, quando existe conserto
+mecânico seguro, correção aplicável. Código nunca muda de significado
+entre versões; código aposentado não é reutilizado.
+
+### 10.1 Catálogo
+
+Léxico e sintaxe:
+
+| Código | Significado |
+|---|---|
+| `APR001` | arquivo não é UTF-8 válido ou tem BOM |
+| `APR002` | caractere de controle cru em literal `Texto` |
+| `APR003` | literal `Inteiro` fora do intervalo de 64 bits |
+| `APR004` | literal `Decimal` além de 38 dígitos significativos |
+| `APR005` | literal numérico mal formado (ponto decimal inglês, agrupamento torto), com correção |
+| `APR006` | concordância da escala errada (`1 milhões`, `2 milhão`), com correção |
+| `APR007` | argumento de linha de comando não é UTF-8 válido, recusado pelo hospedeiro |
+| `APR101` | ponto e vírgula ou símbolo que a linguagem não tem |
+| `APR102` | palavra-chave usada como identificador |
+| `APR103` | comparação encadeada |
+| `APR104` | construção fora da gramática, com o esperado nomeado |
+
+Nome e importação:
+
+| Código | Significado |
+|---|---|
+| `APR201` | `importe` de nome não declarado `público` |
+| `APR202` | módulo importado não encontrado |
+| `APR203` | ciclo de importação |
+| `APR204` | nome repetido ou sombreamento no mesmo escopo |
+| `APR205` | redeclaração de nome reservado do núcleo |
+| `APR206` | importação não usada |
+| `APR207` | nome não declarado, com sugestão quando houver próximo |
+
+Tipo:
+
+| Código | Significado |
+|---|---|
+| `APR301` | registro literal sem campo obrigatório |
+| `APR302` | registro literal com campo repetido ou desconhecido |
+| `APR303` | construtor de variante sem tipo conhecido nem qualificação |
+| `APR304` | `tipo` sem `registro`, `variantes` ou `distinto` |
+| `APR305` | anotação de tipo diferente do valor inicial |
+| `APR306` | condição que não é `Lógico` |
+| `APR307` | igualdade ou comparação entre tipos diferentes ou sem igualdade |
+| `APR308` | operador sobre tipo que não o aceita |
+| `APR309` | operação do tipo interno sobre `distinto` |
+| `APR310` | função guardada onde a v0.1 não permite |
+| `APR311` | `tente` com tipo de erro diferente do retorno da função |
+| `APR312` | `tente` sobre valor que não é `Resultado` nem `Opcional` |
+| `APR313` | `tente` fora de função |
+| `APR314` | ramos de `se` ou braços de `caso` com tipos diferentes |
+| `APR315` | chave repetida em mapa literal |
+| `APR316` | método inexistente, com sugestão do nome mais próximo |
+| `APR317` | `ordenar` sobre elemento não comparável |
+| `APR318` | argumento com tipo diferente do parâmetro |
+| `APR319` | quantidade de argumentos diferente da assinatura |
+| `APR320` | `resultado(...)` sobre expressão não numérica ou aninhado |
+| `APR321` | `para cada` sobre tipo não iterável (só `Lista`, `Intervalo` e `Grade`) |
+
+Capacidade e efeito:
+
+| Código | Significado |
+|---|---|
+| `APR401` | capacidade guardada, devolvida, posta em coleção ou forjada |
+| `APR402` | efeito sem capacidade declarada como parâmetro |
+| `APR403` | capacidade falsa fora de bloco `teste` |
+| `APR404` | `principal` ausente no `executar`, repetida ou com parâmetro que não é capacidade |
+
+Fluxo e uso:
+
+| Código | Significado |
+|---|---|
+| `APR501` | caminho de função sem `retorne` |
+| `APR502` | valor descartado, incluindo `Resultado` e `Opcional` ignorados |
+| `APR503` | `verifique` fora de `teste` ou com expressão que não é `Lógico` |
+| `APR504` | atribuição a quem não é `variável` local |
+| `APR505` | `seja`, `variável` ou parâmetro não usado |
+| `APR506` | `caso` não exaustivo, listando o que falta |
+| `APR507` | função anônima capturando `variável` |
+| `APR508` | braço de `caso` inalcançável |
+| `APR509` | `pare` ou `continue` fora de `para cada` |
+
+Execução (programa termina com diagnóstico e código de saída 1):
+
+| Código | Significado |
+|---|---|
+| `APR601` | conta fora de `resultado(...)` estourou ou dividiu por zero |
+| `APR602` | pilha esgotada por recursão sem fim |
+| `APR603` | construção fora do subconjunto do gerador nativo, com o limite nomeado (seção 9.6) |
+
+Avisos, que não impedem compilar nem executar:
+
+| Código | Significado |
+|---|---|
+| `APR901` | nome fora da convenção da seção 2.3 |
+| `APR902` | coleção com nome no singular ou item com nome no plural |
+
+### 10.2 Formato humano
+
+```text
+erro APR402 em saudação.apr, linha 3, coluna 18
+  retorne arquivos.ler_texto("segredo.txt")
+                  ^^^^^^^^^
+  efeito não declarado: 'arquivos.ler_texto' exige capacidade como parâmetro
+  esperado: parâmetro 'arquivos: LeituraDeArquivos' na função 'roubar'
+  encontrado: nenhum parâmetro de capacidade
+  correção: adicionar 'arquivos: LeituraDeArquivos' aos parâmetros
+```
+
+Mensagem humana é sempre em português, nomeia o que faltou e, quando
+houver correção aplicável, mostra a correção em código Aprumo.
+
+### 10.3 Formato para máquina
+
+`aprumo verificar --json` imprime um objeto com `válido`, `manifesto`
+e `diagnósticos`. Cada diagnóstico tem exatamente estes campos:
+
+```json
+{
+  "válido": false,
+  "manifesto": [],
+  "diagnósticos": [
+    {
+      "código": "APR402",
+      "gravidade": "erro",
+      "arquivo": "saudação.apr",
+      "linha": 3,
+      "coluna": 18,
+      "trecho": "arquivos.ler_texto",
+      "mensagem": "efeito não declarado: 'arquivos.ler_texto' exige capacidade como parâmetro",
+      "esperado": "parâmetro 'arquivos: LeituraDeArquivos' na função 'roubar'",
+      "encontrado": "nenhum parâmetro de capacidade",
+      "correção": "função roubar(arquivos: LeituraDeArquivos)"
+    }
+  ]
+}
+```
+
+- `linha` e `coluna` contam a partir de 1; coluna conta pontos de
+  código Unicode, não octetos.
+- `correção` é texto aplicável quando o conserto é mecânico e
+  seguro; quando não é, o campo vem `null`. Correção nunca muda
+  significado em silêncio: ela propõe, quem aplica é a pessoa ou a
+  IA, e o resultado volta a passar por `aprumo verificar`.
+- `gravidade` é `"erro"` ou `"aviso"`. Programa com aviso e sem erro
+  é `"válido": true` e termina com código de saída 0.
+- Campo novo pode ser acrescentado em versão futura; campo existente
+  não muda de nome nem de significado.
+
+## 11. Testes e conformidade
+
+- `teste "nome" { ... }` é item de módulo. Dentro dele, `verifique`
+  afirma fato `Lógico`; afirmação falsa falha o teste com lugar e
+  expressão. Nome de teste é texto livre em português e aparece no
+  relatório.
+- Teste cria capacidade falsa e passa para a função testada:
+  arquivo falso em memória, rede falsa por mapa de respostas,
+  relógio fixo, aleatório com semente, ambiente falso por mapa,
+  diário falso que descarta. Teste não toca o mundo, por construção,
+  porque capacidade real só o hospedeiro entrega e só para
+  `principal`.
+- Exemplo da documentação é teste: todo exemplo marcado como válido
+  nesta especificação compila e, quando tem `teste` ou `principal`,
+  roda na suíte. Exemplo recusado falha com o código indicado.
+  Exemplo quebrado não publica.
+- A **suíte de conformidade** é a fronteira da casa: conjunto de
+  programas que devem passar (com saída esperada) e programas que
+  devem ser recusados (com código esperado), mais casos de
+  formatador idempotente e de sequência de `Aleatório.falso`.
+  Implementação que passa na suíte inteira pode se dizer Aprumo
+  v0.1; implementação que diverge está errada, mesmo que pareça
+  razoável, até a especificação mudar por proposta (seção 14).
+- A suíte é organizada em `conformidade/passa/` e
+  `conformidade/recusa/`, um programa por arquivo, com o resultado
+  esperado em comentário na primeira linha no formato
+  `// espera: passa` ou `// espera: APR402`.
+- Conta de `Flutuante` na conformidade: valor exato compara com
+  igualdade e transcendente compara com tolerância relativa de
+  1e-12, declarada no programa de conformidade, porque o último
+  bit pode mudar entre a libm do interpretador e a libm do
+  nativo (seção 6.3). Saída de programa compilado que imprime
+  transcendente sai quantizada ou como verificação de tolerância,
+  nunca como texto de bit exato.
+- Arte na conformidade (fatias 15C e 16): programa de cor/tela compara
+  pixel a pixel entre interpretador e nativo nos dois perfis, com
+  teste dourado pequeno de imagem na suíte; PNG é provado válido
+  decodificando no harness (assinatura, CRC de cada pedaço, IHDR,
+  IDAT inflado) com pixel esperado — byte do PNG não se compara,
+  porque a zlib pode diferir entre motores. Aleatório com semente
+  do hospedeiro e arquivo restrito rodam isolados em pastas
+  temporárias, com fora do alcance recusado sem criar arquivo fora.
+- Ensaio pela recusa (30/12/2026): a suíte inclui programa
+  escrito em inglês recusado com diagnóstico em português, e erro
+  previsto de biblioteca ensaiado em `teste` com dado construído
+  para falhar (ex.: `Octetos.de([255, 254])` provando `NãoÉUtf8`).
+  Recusa e erro são comportamento da linguagem e se provam como
+  qualquer outro.
+
+## 12. Dicionário e correspondência
+
+Estas duas peças não são sintaxe, mas fazem parte do desenho e do
+`aprumo contexto`:
+
+- **Dicionário pt-BR mapeado.** Vocabulário da linguagem se confere
+  em dicionário brasileiro real indexado (VERO + tesauro do
+  LibreOffice no projeto atual), consultando o mapa sem varrer
+  palavra. Nome novo só entra depois da consulta. O dicionário é
+  ortográfico e de sinônimos, sem definições; ele prova existência e
+  grafia, não significado.
+- **Correspondência inglês → Aprumo por contexto.** O material em que
+  uma IA foi treinada, traduzido termo a termo e construção a
+  construção, para virar material equivalente em português sem
+  perder conceito. Sinônimos em inglês caem no mesmo equivalente
+  (`length`/`size`/`count`/`len` → `quantidade`). Mesma palavra em
+  outro contexto pode ter outro equivalente: `exception` como
+  mecanismo de erro não existe; como regra guardada é `exceção` em
+  `variantes`; como lógica é `se`/`caso`. Conceito recusado também é
+  mapeado (`any` → não existe; `null` → `Nenhum` só dentro de
+  `Opcional`; `async` → sem palavra, tarefa mora no `escopo` futuro).
+- Termo novo em inglês só entra na correspondência com o equivalente
+  português ao lado, conferido no dicionário. A correspondência é
+  documento do projeto e entra no `aprumo contexto`; ela não cria
+  palavra-chave nem método por si só.
+
+## 13. Fora da v0.1, de propósito
+
+Cada item abaixo está fora por decisão, não por esquecimento. Recurso
+futuro entra por proposta pública curta — problema, exemplo, erro que
+ele evita — inclusive proposta da própria casa.
+
+- **Concorrência.** Depois, e só estruturada: `escopo` que espera
+  todas as tarefas, `dispare` só dentro de escopo, `aguarde` sem
+  coloração assíncrona de função. Nada solto, nada que continue
+  rodando depois que o escopo fecha. As três palavras já estão
+  reservadas.
+- **Genéricos do usuário** além dos do núcleo (`Lista<T>`,
+  `Mapa<C, V>`, `Conjunto<T>`, `Opcional<T>`, `Resultado<T, E>`,
+  `Grade<T>` e
+  métodos como `transformar<U>`). Tipo do usuário é concreto na v0.1.
+- **Ponte para biblioteca externa além da intérprete da fatia 17**
+  (seção 7.10): a negociação com biblioteca C entrou; callback
+  estrangeiro, função variádica, estrutura por valor, C++ com
+  nome mutilado/exceção e Python embutido/GIL continuam fora,
+  nomeados na seção 7.10.
+- **Macro, herança, reflexão, avaliação dinâmica, sobrecarga** e
+  qualquer açúcar concorrente com forma já existente.
+- **Exceção como fluxo**, nulo, tipo qualquer, conversão implícita e
+  verdade implícita. Estes não são “ainda não”: são recusados pelo
+  desenho, e proposta para trazê-los precisa derrubar a regra que os
+  recusa, não só pedir o recurso.
+- **Laço condicional** (`enquanto`): repetição é `para cada` sobre
+  `Lista`, `Intervalo` e `Grade`, recursão e método de lista/
+  intervalo. `enquanto` só entra por proposta com o erro que evita.
+- **Interpolação de texto, fuso horário nomeado, cabeçalho de rede e
+  gerenciador de pacotes**: fora do núcleo, sem prejuízo de proposta.
+- **Arte além da 15C**: fonte tipográfica, curva de Bézier, filtro
+  de imagem, animação e JPEG estão fora; a tela da v0.1 é forma
+  preenchida/contorno com cobertura, gradiente como valor de cor e
+  PNG, e a cena 3D é o construtor nosso da seção 7.11 (sólidos,
+  textura procedural, sombra e rebote; malha/CSG/path tracing
+  completo fora, nomeados lá). Preenchimento de imagem por
+  gradiente também não entrou.
+- **Rede, relógio e ambiente nativos**: capacidade existe na
+  linguagem e no interpretador, mas o gerador nativo recusa com
+  `APR603` nomeando o limite; `Data`/`Duração` idem no nativo.
+
+## 14. Governança e licença proposta
+
+- A casa segura o núcleo que não pode fragmentar: esta especificação
+  em português, a semântica do conferidor de tipos e efeitos e a
+  suíte de conformidade.
+- A comunidade implementa via Git público, sem gastar o orçamento da
+  casa: geradores (para JS/TS primeiro, depois WASM e nativo),
+  biblioteca padrão além do núcleo, pacotes e registro, suporte a
+  editor, formatador, documentação, tradução e pontes para
+  bibliotecas existentes.
+- Mudança de linguagem entra por proposta pública curta (problema,
+  exemplo, erro que evita). Decisão registrada muda a especificação e
+  a suíte juntas; implementação nenhuma muda a linguagem sozinha.
+- **Licença proposta, a aprovar antes de publicar:** Apache-2.0 para
+  especificação, compilador e biblioteca padrão, com DCO
+  (assinatura simples de contribuição) e sem CLA.
+- Nada é publicado sem aprovação do mantenedor naquele item, incluindo
+  esta especificação. Afirmação pública de pioneirismo só depois de
+  pesquisar o que já existe; o desenho se sustenta sem ela.
+- Material de terceiros usado no projeto mantém a licença própria:
+  o dicionário VERO e o tesauro seguem as licenças registradas junto
+  aos arquivos-fonte, e redistribuí-los exige respeitá-las.

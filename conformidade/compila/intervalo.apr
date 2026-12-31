@@ -1,0 +1,18 @@
+// equivalência fatia 5: prova de intervalo (literal, quantidade, guarda)
+função limitado(n: Inteiro) -> Inteiro {
+  retorne se n < 100 {
+    n + 1
+  } senão {
+    100
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja nomes = ["Ana", "Bia", "Bruno"]
+  diário.registrar((nomes.quantidade() + 1).para_texto())
+  diário.registrar(limitado(41).para_texto())
+  diário.registrar(limitado(500).para_texto())
+  seja base = 40
+  diário.registrar((base + 2).para_texto())
+  retorne unidade
+}

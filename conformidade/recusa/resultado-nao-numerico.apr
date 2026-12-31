@@ -1,0 +1,4 @@
+// espera: APR320
+função f() -> Resultado<Texto, ErroDeConta> {
+  retorne resultado("oi")
+}

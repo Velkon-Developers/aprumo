@@ -1,0 +1,26 @@
+// espera: passa
+teste "rede, ambiente e diário falsos" {
+  seja rede = Rede.falsa([
+    "https://exemplo.com/preco" => "19,90",
+    "https://exemplo.com/enviar" => "recebido"
+  ])
+  verifique rede.buscar_texto("https://exemplo.com/preco") == Certo("19,90")
+  verifique rede.enviar_texto("https://exemplo.com/enviar", "oi") ==
+    Certo("recebido")
+  verifique rede.buscar_texto("https://exemplo.com/sumiu") ==
+    Erro(ErroDeRede.SemResposta("https://exemplo.com/sumiu"))
+  seja restrita = rede.restrita_a("exemplo.com")
+  verifique restrita.buscar_texto("https://exemplo.com/preco") ==
+    Certo("19,90")
+  verifique restrita.buscar_texto("https://outro.com/preco") ==
+    Erro(ErroDeRede.ForaDoAlcance("https://outro.com/preco"))
+  seja ambiente = Ambiente.falso(["MODO" => "teste", "SEGREDO" => "x"])
+  verifique ambiente.obter("MODO") == Algum("teste")
+  verifique ambiente.obter("AUSENTE") == Nenhum
+  seja so_modo = ambiente.restrita_a(["MODO"])
+  verifique so_modo.obter("MODO") == Algum("teste")
+  verifique so_modo.obter("SEGREDO") == Nenhum
+  seja diario = Diário.falso()
+  verifique diario.registrar("começou") == unidade
+  verifique diario.avisar("cuidado") == unidade
+}

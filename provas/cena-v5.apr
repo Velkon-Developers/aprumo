@@ -1,0 +1,222 @@
+// Cena v5 da fatia 18: o construtor nosso. Árvore, laranjas
+// e corvo como dados — geometria, superfície, textura
+// procedural, material, luz, sombra projetada, rebote e
+// câmera — renderizados pelo traçador de raios da Aprumo,
+// sem produto estrangeiro executando e sem textura externa.
+// PNG escrito pela própria Aprumo.
+função superfície(semente: Inteiro, cor1: Cor, cor2: Cor,
+    escala: Flutuante, rugosidade: Flutuante,
+    metalicidade: Flutuante, relevo: Flutuante,
+    iridescência: Flutuante) -> Superfície {
+  retorne Superfície.de(
+    Material.de(
+      Cor.rgb(255, 255, 255),
+      rugosidade,
+      metalicidade,
+      relevo,
+      iridescência
+    ),
+    Textura.ruído(Ruído.com_semente(semente), cor1, cor2, escala)
+  )
+}
+
+função principal(diário: Diário, escrita: EscritaDeArquivos)
+    -> Unidade {
+  seja branco: Cor = Cor.rgb(255, 255, 255)
+  seja para_cima: Vetor3 = Vetor3.de(0.0f, 1.0f, 0.0f)
+  seja chão: Superfície = superfície(
+    31, Cor.rgb(28, 48, 27), Cor.rgb(13, 27, 18),
+    0.55f, 0.95f, 0.0f, 0.55f, 0.0f
+  )
+  seja casca: Superfície = Superfície.de(
+    Material.de(branco, 0.92f, 0.0f, 1.0f, 0.0f),
+    Textura.listras(
+      Cor.rgb(96, 64, 38), Cor.rgb(52, 34, 20), 7.0f
+    )
+  )
+  seja folha: Superfície = superfície(
+    7, Cor.rgb(34, 96, 40), Cor.rgb(16, 56, 26),
+    2.6f, 0.8f, 0.0f, 0.8f, 0.0f
+  )
+  seja folha_clara: Superfície = superfície(
+    19, Cor.rgb(58, 122, 52), Cor.rgb(28, 80, 36),
+    3.1f, 0.75f, 0.0f, 0.8f, 0.0f
+  )
+  seja laranja: Superfície = superfície(
+    11, Cor.rgb(238, 118, 16), Cor.rgb(188, 74, 8),
+    9.0f, 0.55f, 0.0f, 0.9f, 0.0f
+  )
+  seja pena: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(10, 12, 26), 0.38f, 0.15f, 0.25f, 0.6f
+    ),
+    Textura.lisa(branco)
+  )
+  seja bico: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(18, 16, 20), 0.25f, 0.2f, 0.0f, 0.4f
+    ),
+    Textura.lisa(branco)
+  )
+  seja olho: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(240, 190, 70), 0.1f, 0.9f, 0.0f, 0.0f
+    ),
+    Textura.lisa(branco)
+  )
+  seja lua: Superfície = superfície(
+    41, Cor.rgb(205, 200, 175), Cor.rgb(150, 146, 128),
+    1.8f, 0.9f, 0.0f, 0.35f, 0.0f
+  )
+  seja pedra: Superfície = Superfície.de(
+    Material.de(branco, 0.9f, 0.0f, 0.85f, 0.0f),
+    Textura.pontos(
+      Cor.rgb(125, 120, 112), Cor.rgb(72, 70, 66), 3.5f
+    )
+  )
+  variável cena: Cena = Cena.de(Cor.rgb(14, 18, 36))
+  cena = cena.com_forma(Forma.plano(
+    Ponto3.de(0.0f, -1.7f, 0.0f), para_cima, chão
+  ))
+  cena = cena.com_forma(Forma.esfera(
+    Ponto3.de(-4.6f, 4.4f, -7.0f), 1.35f, lua
+  ))
+  // Tronco e galhos: cilindros inclinados com casca.
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(-0.15f, -1.7f, -0.6f),
+    Vetor3.de(0.14f, 1.0f, 0.0f),
+    0.34f,
+    3.6f,
+    casca
+  ))
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(0.1f, 1.2f, -0.6f),
+    Vetor3.de(-0.75f, 0.8f, 0.15f),
+    0.17f,
+    2.1f,
+    casca
+  ))
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(0.25f, 1.5f, -0.6f),
+    Vetor3.de(0.85f, 0.7f, -0.1f),
+    0.15f,
+    2.0f,
+    casca
+  ))
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(0.3f, 1.75f, -0.55f),
+    Vetor3.de(0.1f, 1.0f, 0.35f),
+    0.13f,
+    1.7f,
+    casca
+  ))
+  // Galho do corvo, saindo para a frente-direita.
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(0.35f, 0.55f, -0.2f),
+    Vetor3.de(1.0f, 0.18f, 0.55f),
+    0.11f,
+    2.6f,
+    casca
+  ))
+  // Copa: elipsoides de folha em volta do topo, posições
+  // determinísticas pelo ruído com semente.
+  seja ruído: Ruído = Ruído.com_semente(97)
+  para cada passo em Intervalo.de(0, 16) {
+    seja t: Flutuante = passo.para_flutuante()
+    seja ângulo: Flutuante = t * 2.399963f
+    seja raio_copa: Flutuante = 0.7f + ruído.valor2d(t, 3.0f) * 1.5f
+    seja x: Flutuante = ângulo.cosseno() * raio_copa
+    seja z: Flutuante = -0.6f + ângulo.seno() * raio_copa * 0.55f
+    seja y: Flutuante = 2.9f + ruído.valor2d(t, 8.0f) * 1.15f
+    seja tamanho: Flutuante = 0.75f + ruído.valor2d(t, 13.0f) * 0.55f
+    cena = cena.com_forma(Forma.elipsoide(
+      Ponto3.de(x, y, z),
+      Vetor3.de(tamanho, tamanho * 0.78f, tamanho * 0.85f),
+      se passo % 3 == 0 { folha_clara } senão { folha }
+    ))
+  }
+  // Laranjas penduradas na frente da copa.
+  para cada passo em Intervalo.de(0, 20) {
+    seja t: Flutuante = passo.para_flutuante()
+    seja ângulo: Flutuante = t * 2.399963f + 0.7f
+    seja raio_copa: Flutuante = 1.15f + ruído.valor2d(t, 21.0f) * 1.25f
+    seja x: Flutuante = ângulo.cosseno() * raio_copa
+    seja z: Flutuante = 0.35f + ruído.valor2d(t, 27.0f) * 0.5f
+    seja y: Flutuante = 2.35f + ruído.valor2d(t, 33.0f) * 1.5f
+    seja raio: Flutuante = 0.16f + ruído.valor2d(t, 39.0f) * 0.09f
+    cena = cena.com_forma(Forma.esfera(
+      Ponto3.de(x, y, z), raio, laranja
+    ))
+  }
+  // Pedras no chão.
+  para cada passo em Intervalo.de(0, 7) {
+    seja t: Flutuante = passo.para_flutuante()
+    seja x: Flutuante = -3.4f + t * 1.05f + ruído.valor2d(t, 45.0f) * 0.4f
+    seja z: Flutuante = 1.1f + ruído.valor2d(t, 51.0f) * 0.9f
+    seja tamanho: Flutuante = 0.22f + ruído.valor2d(t, 57.0f) * 0.3f
+    cena = cena.com_forma(Forma.elipsoide(
+      Ponto3.de(x, -1.72f + tamanho * 0.55f, z),
+      Vetor3.de(tamanho, tamanho * 0.6f, tamanho * 0.8f),
+      pedra
+    ))
+  }
+  // Corvo pousado no galho: corpo, cabeça, bico, asa, cauda
+  // e olho dourado — elipsoides e esferas como dado.
+  cena = cena.com_forma(Forma.elipsoide(
+    Ponto3.de(1.95f, 1.05f, 0.95f),
+    Vetor3.de(0.34f, 0.42f, 0.58f),
+    pena
+  ))
+  cena = cena.com_forma(Forma.esfera(
+    Ponto3.de(1.78f, 1.62f, 1.32f), 0.27f, pena
+  ))
+  cena = cena.com_forma(Forma.cilindro(
+    Ponto3.de(1.72f, 1.56f, 1.52f),
+    Vetor3.de(-0.75f, -0.3f, 0.65f),
+    0.085f,
+    0.42f,
+    bico
+  ))
+  cena = cena.com_forma(Forma.elipsoide(
+    Ponto3.de(2.28f, 1.08f, 0.82f),
+    Vetor3.de(0.13f, 0.34f, 0.5f),
+    pena
+  ))
+  cena = cena.com_forma(Forma.elipsoide(
+    Ponto3.de(2.02f, 0.72f, 0.32f),
+    Vetor3.de(0.16f, 0.07f, 0.55f),
+    pena
+  ))
+  cena = cena.com_forma(Forma.esfera(
+    Ponto3.de(1.58f, 1.7f, 1.5f), 0.055f, olho
+  ))
+  cena = cena.com_luz(Luz3.pontual(
+    Ponto3.de(4.5f, 5.5f, 6.0f),
+    Cor.rgb(255, 224, 178),
+    17.0f
+  ))
+  cena = cena.com_luz(Luz3.direcional(
+    Vetor3.de(-0.55f, 0.75f, 0.35f),
+    Cor.rgb(165, 190, 255),
+    0.32f
+  ))
+  cena = cena.com_luz(Luz3.ambiente(
+    Cor.rgb(95, 110, 150), 0.18f
+  ))
+  diário.registrar(cena.quantidade_formas().para_texto())
+  seja câmera: Câmera = Câmera.de(
+    Ponto3.de(0.4f, 1.5f, 9.6f),
+    Ponto3.de(0.1f, 1.35f, 0.0f),
+    para_cima,
+    0.92f
+  )
+  seja imagem: Imagem = cena.renderizar(câmera, 960, 640, 2)
+  seja acabada: Imagem = imagem.vinheta(0.35f, 0.6f)
+  caso escrita.escrever_octetos(
+    "imagem-aprumo-v5.png", acabada.para_png()
+  ) {
+    Certo(_) => diário.registrar("png certo")
+    Erro(_) => diário.registrar("png erro")
+  }
+  retorne unidade
+}

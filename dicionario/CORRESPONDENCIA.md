@@ -1,0 +1,334 @@
+# Correspondência inglês -> Aprumo
+
+Material de treino em inglês, traduzido termo a termo: cada conceito
+que a IA conhece em inglês tem exatamente um equivalente em português
+na Aprumo. Sinônimos em inglês (`length`/`size`/`count`/`len`) caem
+todos no mesmo equivalente (`quantidade`) — é assim que o repertório
+em inglês vira repertório em português sem perder conceito e sem
+inventar sinônimo novo. Fonte única: `correspondencia.json`, indexada
+no `mapa.db`; este arquivo é gerado dela, não editar na mão.
+
+Consulta: `python3 consultar.py --ingles match length` ou
+`python3 consultar.py --aprumo caso`.
+
+## palavra-chave
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| fn / function / def | função |  |
+| let / const | seja | constante; imutável por padrão |
+| var / mut | variável | só local, nunca global |
+| return | retorne |  |
+| if | se |  |
+| else | senão | obrigatório: se é expressão |
+| match / switch | caso | exaustivo, conferido pelo compilador |
+| try | tente | propagate, ? operator; propaga Resultado/Opcional, não é exceção |
+| module | módulo |  |
+| import / use | importe | sempre nomeado, sem curinga |
+| type | tipo |  |
+| struct / record / class | registro | data only; sem herança, sem método escondido |
+| enum / union / sum type | variantes |  |
+| newtype / distinct type | distinto |  |
+| public / export | público |  |
+| private | (padrão, sem palavra) | o que não é público já é privado |
+| test (contexto: palavra-chave no código) | teste |  |
+| assert | verifique |  |
+| main | principal | declara as capacidades que o hospedeiro entrega |
+| true | verdadeiro |  |
+| false | falso |  |
+| and | e |  |
+| or | ou |  |
+| not | não |  |
+| scope | escopo | concorrência estruturada, fase 2 |
+| spawn | dispare | só dentro de escopo, nada solto |
+| await | aguarde |  |
+| for each / for loop | para cada | uma forma só; com índice: para cada nome, índice em coleção |
+| break | pare | só dentro de para cada; fora é APR509 |
+| continue | continue | só dentro de para cada; fora é APR509 |
+
+## conceito
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| async | (sem palavra) | sem coloração assíncrona: tarefa mora no escopo |
+| exception / throw / raise (contexto: mecanismo de erro da linguagem) | (não existe) | tradução literal: exceção; conceito recusado, erro esperado é Resultado |
+| exception / exemption (contexto: regra guardada como dado, permissão, acesso) | exceção | tipo variantes com ExceçãoPara(Admin), tratada no caso |
+| exception / unless (contexto: regra escrita como lógica no código) | se / caso | em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção |
+| any / dynamic | (não existe) | tipo sempre declarado ou inferido com nome |
+| path | caminho |  |
+| folder / directory | pasta |  |
+| file | arquivo |  |
+| checked arithmetic (contexto: conta que pode falhar ou estourar) | resultado(...) | dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto |
+| decimal literal (contexto: literal Decimal no código) | 19_90 | sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00 |
+| scientific notation / exponent notation (contexto: magnitude de número) | número com escala (64 milhões, 1_5 bilhões) | mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7 |
+| percent / percentage (contexto: razão exata) | 10% | literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento) |
+| synonym (contexto: vocabulário declarado) | sinônimo | do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação |
+| acronym / abbreviation (contexto: vocabulário declarado) | abreviação | forma declarada ou prefixo único de pelo menos três letras |
+| generational handle / version stamp (contexto: referência a fileira montada) | bilhete | geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada |
+| pi | Flutuante.pi() | constante nomeada sem capacidade; nunca aproximação digitada |
+| tau | Flutuante.tau() | exatamente o dobro de pi em double |
+| Euler's number | Flutuante.e() | constante nomeada; e sozinho é a conjunção da língua |
+| golden ratio | Flutuante.proporção_áurea() | (1 + raiz(5)) / 2 em double |
+| infinity | Flutuante.infinito() | valor especial de Flutuante, sem capacidade |
+| NaN | Flutuante.não_número() | diferente de si mesmo; domínio inválido devolve direto |
+| enumerate | para cada nome, índice em | enumerar é a forma com índice do para cada, sem método concorrente |
+| zip | (sem método) | parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par |
+| alpha | alfa | alfa reto 0-255; sobre(fundo) compõe, com_alfa troca |
+| draw / paint / render | desenhar | métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono |
+| antialiasing / coverage / supersampling | cobertura | superamostragem fixa 4x4, alfa efetivo = alfa × cobertura |
+| outline / stroke (shape) | contorno | retângulo_contorno e círculo_contorno |
+| big-endian / byte order | maior_primeiro | maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian |
+| angle / radians | ângulo | ângulo sempre em radiano; grau não tem forma canônica |
+| bounding sphere (acceleration) | esfera envolvente | malha, grupo e transformada cortam o raio antes de testar cada triângulo |
+| frame | quadro | imagem de um instante; cena é função do tempo |
+| frame rate / fps | quadros_por_segundo | ritmo do vídeo como dado declarado |
+| animation / animate | animação por tempo | quadro calculado de t: posição, rotação, escala, luz e câmera |
+| dithering (Floyd-Steinberg) | pontilhamento | erro de cor distribuído aos vizinhos, determinístico |
+| loop (video) | laço infinito | GIF repete sem fim pelo bloco NETSCAPE |
+| motion blur | borrão de movimento | fora nomeado: contorno é subquadros misturados |
+| keyframe / timeline | quadro-chave / linha do tempo | fora nomeado nesta fatia; tempo é número do programa |
+
+## tipo
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| string / str | Texto |  |
+| int / integer | Inteiro |  |
+| float / double | Flutuante | nunca para dinheiro |
+| decimal / money | Decimal |  |
+| bool / boolean | Lógico |  |
+| bytes / bytearray | Octetos |  |
+| date / datetime | Data |  |
+| duration | Duração |  |
+| unit / void / NoneType | Unidade |  |
+| list / array / vec | Lista |  |
+| map / dict / hashmap (contexto: tipo coleção chave-valor) | Mapa |  |
+| set | Conjunto |  |
+| option / maybe / optional | Opcional |  |
+| result / either | Resultado |  |
+| range | Intervalo | Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro |
+| grid / matrix | Grade | Grade<T> largura × altura, ordem de leitura; para cada entrega linha |
+| color | Cor | canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa |
+| gradient | Gradiente | linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte) |
+| gradient stop / color stop | Parada | Parada.de(posição, cor) |
+| point | Ponto | posição x/y Flutuante; y para baixo na tela |
+| vector | Vetor | deslocamento x/y; comprimento, normalizar, girar |
+| transform / affine transform | Transformação | identidade, transladar, girar, escalar, cisalhar, compor, aplicar |
+| image / canvas / bitmap | Imagem | grade de Cor desenhável; desenho devolve imagem nova em lote |
+| noise / value noise / fbm | Ruído | Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico |
+| blend mode | Mistura | modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto |
+| light / directional light | Luz | Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz |
+| material / PBR material | Material | Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência) |
+| canvas builder / batch drawing | MontadorDeImagem | montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade |
+| video / movie | Vídeo | quadros + ritmo como dado, ritmo preso em 1-60 |
+
+## construtor
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| some | Algum |  |
+| none / null / nil / undefined | Nenhum | só dentro de Opcional; nulo solto não existe |
+| ok | Certo |  |
+| err / error value | Erro |  |
+| scene | Cena | cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova |
+| render / ray tracing | Cena.renderizar | traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas |
+| camera / field of view | Câmera.de | posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8] |
+| geometry / solid | Forma | sólido fechado por construtor; forma inválida nunca é acertada pelo raio |
+| sphere | Forma.esfera | centro, raio e superfície |
+| ellipsoid | Forma.elipsoide | centro, raios por eixo e superfície; copa e corpo nascem daqui |
+| box | Forma.caixa | caixa alinhada aos eixos: centro e meias-medidas |
+| plane / ground plane | Forma.plano | plano infinito por ponto e normal; chão da cena |
+| cylinder | Forma.cilindro | cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore |
+| triangle / mesh face | Forma.triângulo | triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado |
+| texture (procedural) | Textura | textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa |
+| surface / shader | Superfície | material + textura; albedo é cor da textura multiplicada pela cor_base do material |
+| bump mapping / normal perturbation | Material.relevo | gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore |
+| point light | Luz3.pontual | atenua com intensidade/(1+0,05·d²) |
+| directional light (3D) | Luz3.direcional | direção da superfície para a luz, sem atenuação |
+| ambient light | Luz3.ambiente | soma sem direção, além da base fixa de 5% do albedo |
+| shadow ray / cast shadow | sombra projetada | raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz |
+| reflection bounce | rebote de reflexo | raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade |
+| albedo / diffuse color | albedo | cor da textura × cor_base do material, canal a canal |
+| vector3 / point3 | Vetor3 / Ponto3 | deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor |
+| mesh | Forma.malha | vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado |
+| vertex / index buffer | vértices / triângulos | dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia |
+| smooth normal / vertex normal | normal suave | calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo |
+| winding order | ordem anti-horária de fora | é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa |
+| group / object / prefab | Forma.grupo | objeto reutilizável definido uma vez: várias formas e malhas como um valor só |
+| instance / transform (position rotation scale) | Forma.transformada | instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta |
+| latent space / weights (generative model) | saber latente nos pesos | o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo |
+| transmission / refraction (glass) | Material.vidro / transmissão | o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel |
+| subsurface scattering (skin) | Material.pele / subsuperfície | difusa abraça além do terminador e luz de trás vaza pela borda |
+| anisotropy (hair, brushed metal) | Material.cabelo / anisotropia | brilho estica ao longo da tangente, não ponto redondo |
+| fabric / cloth material | Material.tecido | fosco, relevo alto, subsuperfície leve |
+| worn metal / roughness map look | Material.metal_gasto | metal com rugosidade e relevo de desgaste |
+| physical material / PBR material | Material.físico | rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado |
+| area light / soft shadow | Luz3.área | janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos |
+| depth of field / aperture / focal distance | Câmera.fotográfica | abertura e foco: amostras no disco da lente convergem no plano de foco |
+
+## capacidade
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| filesystem read / fs read | LeituraDeArquivos |  |
+| filesystem write / fs write | EscritaDeArquivos |  |
+| network / http client | Rede |  |
+| clock / time source | Relógio |  |
+| random / rng | Aleatório |  |
+| environment variables / env | Ambiente |  |
+| logger / log | Diário | registrar/avisar no diário de eventos |
+| command line arguments / argv / args | Argumentos | Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste |
+| fake / mock / stub | falsa | capability; ex.: LeituraDeArquivos.falsa([...]) em teste |
+| capability narrowing / restrict | restrita_a |  |
+| vocabulary restriction / allowlist arguments (contexto: argumentos de linha de comando) | restritos_ao_vocabulario | canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado |
+
+## método
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| read_text / read_file | ler_texto |  |
+| write_text / write_file | escrever_texto |  |
+| trim / strip | aparar |  |
+| length / size / count / len | quantidade | um nome só para os quatro sinônimos |
+| split | separar |  |
+| join | juntar |  |
+| contains / includes | conter |  |
+| keys | chaves |  |
+| values | valores |  |
+| get | obter | map; devolve Opcional, nunca nulo |
+| parse | analisar | devolve Resultado |
+| format (contexto: valor virando texto) | para_texto | value to text |
+| map (contexto: transformar cada item da lista) | transformar | transform each |
+| filter | filtrar |  |
+| reduce / fold | reduzir |  |
+| find / search | buscar | devolve Opcional |
+| sort | ordenar |  |
+| first / head | primeiro | devolve Opcional |
+| last | último | devolve Opcional |
+| is_empty | está_vazio |  |
+| push / append / add | acrescentar | devolve coleção nova, não muta |
+| remove / delete | remover | devolve coleção nova |
+| now | agora | clock |
+| today | hoje |  |
+| choose / pick | escolher | random |
+| shuffle | embaralhar |  |
+| seed | semente | random |
+| rename | mudar_nome | file; renomear não está no dicionário; composto verbo_objeto |
+| exists | existe | file |
+| sin | seno | Flutuante, ângulo em radiano: x.seno() |
+| cos | cosseno | Flutuante, ângulo em radiano: x.cosseno() |
+| tan | tangente | Flutuante, ângulo em radiano: x.tangente() |
+| asin | arco_seno | fora de [-1, 1] devolve não-número |
+| acos | arco_cosseno | fora de [-1, 1] devolve não-número |
+| atan | arco_tangente |  |
+| atan2 | arco_tangente2 | y.arco_tangente2(x), quadrante pelos sinais |
+| exp | exponencial | grande demais devolve infinito |
+| log / ln | logaritmo | natural; log(0) é -infinito, negativo é não-número |
+| log10 | logaritmo10 |  |
+| log2 | logaritmo2 |  |
+| pow | potência | base.potência(expoente); inválida devolve não-número |
+| sqrt | raiz_quadrada | negativo devolve não-número |
+| cbrt | raiz_cúbica | aceita negativo |
+| hypot | hipotenusa | a.hipotenusa(b), sem estouro intermediário |
+| abs | absoluto | Flutuante e Inteiro; Inteiro no menor valor é estouro definido |
+| sign / signum | sinal | mesmo tipo: -1, zero ou 1 |
+| min | mínimo | dois valores; Flutuante propaga não-número |
+| max | máximo | dois valores; Flutuante propaga não-número |
+| clamp | limitar | x.limitar(mínimo, máximo) |
+| floor | piso | devolve Flutuante |
+| ceil | teto | devolve Flutuante |
+| round | arredondar | meio-para-par, documentado; devolve Flutuante |
+| trunc | truncar | em direção a zero; devolve Flutuante |
+| fract | fração | parte fracionária com o sinal do valor |
+| euclidean modulo / rem_euclid | módulo_euclidiano | resto nunca negativo; Inteiro e Flutuante |
+| lerp | interpolar | Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola |
+| smoothstep | passo_suave | Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1] |
+| is_finite | é_finito |  |
+| is_infinite | é_infinito |  |
+| is_nan | é_não_número |  |
+| to_float / as f64 | para_flutuante | Inteiro/Decimal para Flutuante: double mais próximo, escrito no código |
+| float to int conversion | para_inteiro | Flutuante para Inteiro: trunca e devolve Resultado |
+| float to decimal conversion | para_decimal | Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado |
+| slice | fatiar | índices presos ao intervalo da lista (clamp), nunca quebra |
+| reverse | inverter | devolve lista nova |
+| concat | concatenar | devolve lista nova |
+| generate | gerar | Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y) |
+| repeat | repetir | Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia |
+| insert | inserir | fora de 0 até a quantidade devolve Nenhum |
+| neighbors | vizinhos | 4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo |
+| width | largura | Grade.largura() |
+| height | altura | Grade.altura() |
+| step | passo | Intervalo.com_passo(início, fim, passo); passo zero é vazio |
+| line / stroke | linha | Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas |
+| rectangle / rect | retângulo | preenchido; retângulo_contorno é a moldura |
+| circle | círculo | preenchido; círculo_contorno é o anel |
+| ellipse | elipse | centro, raio_x, raio_y, rotação em radiano |
+| polygon | polígono | preenchido pela regra par-ímpar; triângulo é o caso de três pontos |
+| fill | preencher | compõe alfa sobre o já pintado, não substitui |
+| hash / hashCode | selo | hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico |
+| crc / crc32 / checksum | crc32 | Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem |
+| deflate / compress / zlib | comprimir | formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão |
+| inflate / decompress / unzip | descomprimir | teto de 256 MiB contra bomba de descompressão |
+| png / encode png / save png | para_png | Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos |
+| read file / readFile | ler_texto | LeituraDeArquivos.ler_texto, caminho relativo restrito |
+| write file / writeFile | escrever_texto | EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG |
+| random float / random() | flutuante | Aleatório.flutuante() em [0,1) determinístico da semente |
+| bitwise and / & | e_bits | bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits |
+| shift left / << | deslocar_esquerda | deslocar_direita é aritmético; fora de 0-63 é definido |
+| hex / to hex | para_hexadecimal | Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo |
+| length / magnitude / norm (vector) | comprimento | Vetor.comprimento(); quantidade continua sendo o tamanho de coleção |
+| blend | misturar | Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade) |
+| shade / lighting | sombrear | Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência |
+| freeze / build | congelar | MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável |
+| blur | desfocar | Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa |
+| glow / bloom | brilho | Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância |
+| tone mapping | mapear_tom | Imagem.mapear_tom(exposição, contraste, saturação) fílmico |
+| vignette | vinheta | Imagem.vinheta(força, suavidade) por distância ao centro |
+| fog / atmospheric perspective | névoa | Imagem.névoa(cor, força, base): véu em passo suave até o chão |
+| bump mapping | iluminar_relevo | Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído |
+| noise texture | textura_ruído | Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo |
+| luminance | luminância | Cor.luminância() Rec. 709 sobre canal normalizado |
+| iridescence | iridescente | Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel |
+| domain warping | fbm_torcido | Ruído.fbm_torcido(x, y, oitavas, torção) determinístico |
+| ridged noise | crista | Ruído.crista em [-1,1]; turbulência é |fbm| mapeado |
+| overlay / composite layer | Imagem.sobrepor | camada com deslocamento e opacidade sobre o render |
+| text rendering / bitmap font | Imagem.texto | fonte 5x7 embutida como dado; acento cai para a letra base nesta versão |
+| easing / ease in-out | suavizar | parte.suavizar() é suavização cúbica presa em 0-1 |
+| GIF encoding | Vídeo.para_gif | GIF89a nosso: paleta 3-3-2, pontilhamento determinístico, LZW próprio |
+
+## comando
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| check | aprumo verificar | command |
+| format (contexto: comando da ferramenta) | aprumo formatar | command |
+| test (contexto: comando da ferramenta) | aprumo testar | command |
+| run | aprumo executar | command |
+| context pack for AI | aprumo contexto | gramática + assinaturas + esta correspondência, num arquivo só |
+| api listing | aprumo api |  |
+
+## ferramenta
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| build profile / release mode (contexto: escolha no início do projeto) | --perfil rapido / --perfil arvore | bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica |
+
+## intérprete
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| foreign function interface / FFI | a intérprete | categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova) |
+| dynamic library / shared library | BibliotecaEstrangeira | aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção |
+| symbol / exported function | declarar | biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado |
+| function signature / prototype | assinatura | declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos |
+| handle | bilhete | posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada |
+| null pointer | Nenhum | retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo |
+| out parameter | célula | ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação |
+| buffer | memória | ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa |
+| struct layout / field offset | planta estrangeira | deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado |
+| calling convention / ABI | assinatura declarada | a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada |
+| callback | fora nomeado | callback estrangeiro não entrou na fatia 17; contorção é cliente extern "C" sem callback |
+| variadic function | fora nomeado | variádica não entrou; declare a forma fixa que a negociação usa |
+| exception (foreign) | Resultado | estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado |
+| wrapper / binding | intérprete | módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele |
+| enhance / sharpen / blur (image filter) | efeito pronto | produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo |

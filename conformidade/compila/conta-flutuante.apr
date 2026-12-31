@@ -1,0 +1,197 @@
+// equivalência fatia 15A: conta de verdade nos dois motores e
+// nos dois perfis. Transcendente sai quantizado em milionésimos
+// (tolerância de conformidade de 1e-12 relativo; o último bit
+// pode mudar entre libm do Python e libm do C); valor exato sai
+// em texto, idêntico nos dois motores.
+seja PI_DA_CASA = Flutuante.pi()
+
+tipo Coordenada = registro { x: Flutuante, y: Flutuante }
+tipo Medida = distinto Flutuante
+tipo Leitura = variantes { Valor(Flutuante), SemValor }
+
+função milionésimos(x: Flutuante) -> Texto {
+  retorne caso (x * 1000000.0f).arredondar().para_inteiro() {
+    Certo(n) => n.para_texto()
+    Erro(falha) => "erro"
+  }
+}
+
+função distância(p: Coordenada) -> Flutuante {
+  retorne p.x.hipotenusa(p.y)
+}
+
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Flutuante>)
+    -> Lista<Flutuante> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar((limite - atual).para_flutuante()))
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(PI_DA_CASA.para_texto())
+  diário.registrar(Flutuante.tau().para_texto())
+  diário.registrar(Flutuante.e().para_texto())
+  diário.registrar(Flutuante.proporção_áurea().para_texto())
+  diário.registrar((1.5f + 2.25f - 0.75f).para_texto())
+  diário.registrar((2.5f * 4.0f / 8.0f).para_texto())
+  diário.registrar((7.5f % 2.0f).para_texto())
+  diário.registrar((-7.5f % 2.0f).para_texto())
+  diário.registrar((1.0f / 0.0f).para_texto())
+  diário.registrar((-1.0f / 0.0f).para_texto())
+  diário.registrar((0.0f / 0.0f).para_texto())
+  diário.registrar((1.0f < 2.0f).para_texto())
+  diário.registrar((-0.0f == 0.0f).para_texto())
+  diário.registrar(milionésimos(1.0f.seno()))
+  diário.registrar(milionésimos(1.0f.cosseno()))
+  diário.registrar(milionésimos(1.0f.tangente()))
+  diário.registrar(milionésimos(0.5f.arco_seno()))
+  diário.registrar(milionésimos(0.5f.arco_cosseno()))
+  diário.registrar(milionésimos(1.0f.arco_tangente()))
+  diário.registrar(milionésimos(1.0f.arco_tangente2(2.0f)))
+  diário.registrar(milionésimos(1.0f.exponencial()))
+  diário.registrar(milionésimos(10.0f.logaritmo()))
+  diário.registrar(milionésimos(1000.0f.logaritmo10()))
+  diário.registrar(milionésimos(1024.0f.logaritmo2()))
+  diário.registrar(2.0f.potência(10.0f).para_texto())
+  diário.registrar(4.0f.raiz_quadrada().para_texto())
+  diário.registrar((-8.0f).raiz_cúbica().para_texto())
+  diário.registrar(distância(Coordenada { x: 3.0f, y: 4.0f }).para_texto())
+  diário.registrar((-2.5f).absoluto().para_texto())
+  diário.registrar((-7).absoluto().para_texto())
+  diário.registrar((-2.5f).sinal().para_texto())
+  diário.registrar((-3).sinal().para_texto())
+  diário.registrar(2.0f.mínimo(3.0f).para_texto())
+  diário.registrar(2.máximo(3).para_texto())
+  diário.registrar(5.0f.limitar(0.0f, 1.0f).para_texto())
+  diário.registrar((-5).limitar(0, 10).para_texto())
+  diário.registrar(1.9f.piso().para_texto())
+  diário.registrar(1.1f.teto().para_texto())
+  diário.registrar(2.5f.arredondar().para_texto())
+  diário.registrar(3.5f.arredondar().para_texto())
+  diário.registrar((-1.9f).truncar().para_texto())
+  diário.registrar((-1.25f).fração().para_texto())
+  diário.registrar((-7).módulo_euclidiano(3).para_texto())
+  diário.registrar((-7.0f).módulo_euclidiano(3.0f).para_texto())
+  diário.registrar(Flutuante.interpolar(0.0f, 10.0f, 0.25f).para_texto())
+  diário.registrar(Flutuante.passo_suave(0.0f, 1.0f, 0.5f).para_texto())
+  diário.registrar(1.0f.é_finito().para_texto())
+  diário.registrar(Flutuante.infinito().é_infinito().para_texto())
+  diário.registrar(Flutuante.não_número().é_não_número().para_texto())
+  diário.registrar((-1.0f).raiz_quadrada().para_texto())
+  diário.registrar(0.0f.logaritmo().para_texto())
+  diário.registrar(7.para_flutuante().para_texto())
+  diário.registrar(19_90.para_flutuante().para_texto())
+  diário.registrar(
+    caso (-1.9f).para_inteiro() {
+      Certo(n) => n.para_texto()
+      Erro(falha) => "erro"
+    }
+  )
+  diário.registrar(
+    caso Flutuante.não_número().para_inteiro() {
+      Certo(n) => n.para_texto()
+      Erro(falha) => caso falha {
+        ErroDeConta.NãoÉInteiro => "não é inteiro"
+        _ => "outro erro"
+      }
+    }
+  )
+  diário.registrar(
+    caso 0.1f.para_decimal() {
+      Certo(d) => d.para_texto()
+      Erro(falha) => "erro"
+    }
+  )
+  diário.registrar(
+    caso Flutuante.infinito().para_decimal() {
+      Certo(d) => d.para_texto()
+      Erro(falha) => caso falha {
+        ErroDeConta.NãoÉDecimal => "não é decimal"
+        _ => "outro erro"
+      }
+    }
+  )
+  diário.registrar(
+    caso resultado(5.limitar(10, 0)) {
+      Certo(n) => n.para_texto()
+      Erro(falha) => caso falha {
+        ErroDeConta.IntervaloVazio => "intervalo vazio"
+        _ => "outro erro"
+      }
+    }
+  )
+  diário.registrar(
+    caso Flutuante.analisar("1,5e2") {
+      Certo(x) => x.para_texto()
+      Erro(falha) => "erro"
+    }
+  )
+  diário.registrar(
+    caso Flutuante.analisar("inf") {
+      Certo(x) => x.para_texto()
+      Erro(falha) => "formato inválido"
+    }
+  )
+  seja textos: Lista<Texto> = [
+    Flutuante.não_número(),
+    1.0f,
+    -Flutuante.infinito(),
+    -0.0f,
+    0.0f,
+    Flutuante.infinito()
+  ].ordenar().transformar(
+    função(x: Flutuante) -> Texto {
+      retorne x.para_texto()
+    }
+  )
+  diário.registrar(textos.juntar(","))
+  seja grande = construir(0, 200, Lista.vazia()).ordenar()
+  diário.registrar(grande.quantidade().para_texto())
+  diário.registrar(
+    caso grande.primeiro() {
+      Algum(x) => x.para_texto()
+      Nenhum => "vazia"
+    }
+  )
+  diário.registrar(
+    caso grande.último() {
+      Algum(x) => x.para_texto()
+      Nenhum => "vazia"
+    }
+  )
+  seja soma = [
+    1.5f,
+    2.5f,
+    3.0f
+  ].reduzir(
+    0.0f,
+    função(acumulado: Flutuante, x: Flutuante) -> Flutuante {
+      retorne acumulado + x
+    }
+  )
+  diário.registrar(soma.para_texto())
+  seja medida = Medida(2.5f)
+  diário.registrar(medida.valor.para_texto())
+  diário.registrar(
+    caso Valor(1.25f) {
+      Valor(x) => x.para_texto()
+      SemValor => "sem valor"
+    }
+  )
+  seja medidas = Conjunto.de(
+    [
+      3.0f,
+      1.0f,
+      3.0f,
+      2.0f
+    ]
+  )
+  seja textos_das_medidas: Lista<Texto> = medidas.para_lista().transformar(
+    função(x: Flutuante) -> Texto {
+      retorne x.para_texto()
+    }
+  )
+  diário.registrar(textos_das_medidas.juntar(","))
+}

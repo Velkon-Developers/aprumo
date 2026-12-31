@@ -1,0 +1,4 @@
+// espera: APR102
+função caso() -> Unidade {
+  retorne unidade
+}

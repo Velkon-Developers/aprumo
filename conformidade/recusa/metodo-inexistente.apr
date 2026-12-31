@@ -1,0 +1,4 @@
+// espera: APR316
+função f(nome: Texto) -> Inteiro {
+  retorne nome.tamanho()
+}

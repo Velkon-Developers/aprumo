@@ -1,0 +1,40 @@
+// equivalência nativo x interpretador: variantes, caso, se, constante
+tipo Perfil = variantes { Admin, Membro, Visitante }
+tipo Entrada = variantes { Recusada, Permitida, ExceçãoPara(Perfil) }
+
+função decidir_entrada(perfil: Perfil) -> Entrada {
+  retorne caso perfil {
+    Admin => Permitida
+    Membro => Recusada
+    Visitante => Recusada
+  }
+}
+
+função aplicar(regra: Entrada, perfil: Perfil) -> Entrada {
+  retorne caso regra {
+    Recusada => Recusada
+    Permitida => Permitida
+    ExceçãoPara(permitido) => se perfil == permitido {
+      Permitida
+    } senão {
+      Recusada
+    }
+  }
+}
+
+seja REGRA_DA_PORTA: Entrada = ExceçãoPara(Admin)
+
+função nome_entrada(entrada: Entrada) -> Texto {
+  retorne caso entrada {
+    Permitida => "permitida"
+    Recusada => "recusada"
+    ExceçãoPara(perfil) => "exceção"
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(nome_entrada(decidir_entrada(Admin)))
+  diário.registrar(nome_entrada(aplicar(REGRA_DA_PORTA, Membro)))
+  diário.registrar(nome_entrada(REGRA_DA_PORTA))
+  retorne unidade
+}

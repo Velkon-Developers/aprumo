@@ -1,0 +1,17 @@
+// espera: APR901 APR902 sem bloquear
+função somarTudo(cliente: Lista<Texto>) -> Inteiro {
+  retorne cliente.quantidade()
+}
+
+teste "aviso não bloqueia nem renomeia" {
+  seja clientes: Texto = "Ana"
+  verifique somarTudo([clientes]) == 1
+}
+
+função SomarTudo(a: Inteiro, b: Inteiro) -> Inteiro {
+  retorne a + b
+}
+
+teste "nome maiúsculo pelo contexto: função, só aviso" {
+  verifique SomarTudo(2, 3) == 5
+}

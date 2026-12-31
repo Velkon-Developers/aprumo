@@ -1,0 +1,20 @@
+// equivalência: importe no nativo, função, tipo e constante públicos
+importe "../auxiliar/geometria" { Figura, area, LADO, NOMES, grade_exemplo }
+importe "../auxiliar/clientes" { Cliente, buscar, LIMITE }
+
+função principal(diário: Diário) -> Unidade {
+  seja cliente: Cliente = buscar("Bruno")
+  diário.registrar(cliente.nome)
+  diário.registrar((cliente.idade + LIMITE + LADO).para_texto())
+  diário.registrar(area(Figura.Circulo(2)).para_texto())
+  diário.registrar(area(Figura.Retangulo(3, 4)).para_texto())
+  para cada nome em NOMES {
+    diário.registrar(nome)
+  }
+  para cada linha em grade_exemplo() {
+    para cada valor em linha {
+      diário.registrar(valor.para_texto())
+    }
+  }
+  retorne unidade
+}

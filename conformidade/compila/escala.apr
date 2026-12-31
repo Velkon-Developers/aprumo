@@ -1,0 +1,13 @@
+// equivalência fatia 5: número com escala em português
+função principal(diário: Diário) -> Unidade {
+  diário.registrar((64 milhões).para_texto())
+  diário.registrar((213 milhões + 1).para_texto())
+  diário.registrar((1 milhão).para_texto())
+  diário.registrar((2 mil).para_texto())
+  seja preço: Decimal = 1_5 bilhões
+  diário.registrar(preço.para_texto())
+  seja grande = 9999999999 trilhões
+  diário.registrar(grande.para_texto())
+  diário.registrar((0_5 milhão).para_texto())
+  retorne unidade
+}

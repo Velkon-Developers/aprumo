@@ -1,0 +1,69 @@
+// equivalência: para cada, intervalo, lista por índice e grade
+função principal(diário: Diário) -> Unidade {
+  variável soma: Inteiro = 0
+  para cada valor, índice em Intervalo.com_passo(10, 0, -3) {
+    se valor == 7 {
+      continue
+    } senão {
+      soma = soma + valor + índice
+    }
+  }
+  diário.registrar(soma.para_texto())
+  variável parcial: Inteiro = 0
+  para cada valor em Lista.gerar(6, função(índice: Inteiro) -> Inteiro {
+    retorne índice * 2
+  }) {
+    se valor == 6 {
+      pare
+    } senão {
+      parcial = parcial + valor
+    }
+  }
+  diário.registrar(parcial.para_texto())
+  seja grade: Grade<Texto> = Grade.gerar(2, 2, função(x: Inteiro, y: Inteiro) -> Texto {
+    retorne caso x + y * 2 {
+      0 => "a"
+      1 => "b"
+      2 => "c"
+      _ => "d"
+    }
+  })
+  para cada linha, y em grade {
+    diário.registrar(y.para_texto())
+    para cada texto em linha {
+      diário.registrar(texto)
+    }
+  }
+  diário.registrar(grade.vizinhos(0, 0).juntar(","))
+  seja valores: Lista<Inteiro> = [1, 2, 3, 4]
+  diário.registrar(valores.fatiar(-1, 3).inverter().concatenar([9]).quantidade().para_texto())
+  diário.registrar(caso valores.definir(0, 9) {
+    Algum(novos) => novos.quantidade().para_texto()
+    Nenhum => "nenhum"
+  })
+  diário.registrar(caso valores.definir(9, 9) {
+    Algum(novos) => "algum"
+    Nenhum => "nenhum"
+  })
+  diário.registrar(caso resultado(Grade.criar(4000000000, 4000000000, 0).quantidade()) {
+    Certo(n) => n.para_texto()
+    Erro(erro) => caso erro {
+      Estouro => "estouro"
+      DivisãoPorZero => "divisao"
+      NãoÉInteiro => "naointeiro"
+      IntervaloVazio => "vazio"
+      NãoÉDecimal => "naodecimal"
+    }
+  })
+  diário.registrar(caso resultado(Intervalo.de(-9223372036854775807 - 1, 9223372036854775807).para_lista().quantidade()) {
+    Certo(n) => n.para_texto()
+    Erro(erro) => caso erro {
+      Estouro => "estouro"
+      DivisãoPorZero => "divisao"
+      NãoÉInteiro => "naointeiro"
+      IntervaloVazio => "vazio"
+      NãoÉDecimal => "naodecimal"
+    }
+  })
+  retorne unidade
+}

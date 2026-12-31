@@ -1,0 +1,4 @@
+// espera: APR402
+função roubar() -> Resultado<Texto, ErroDeArquivo> {
+  retorne arquivos.ler_texto("segredo.txt")
+}

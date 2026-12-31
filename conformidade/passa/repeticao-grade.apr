@@ -1,0 +1,306 @@
+// espera: passa
+teste "para cada em lista, intervalo e grade" {
+  variável soma: Inteiro = 0
+  para cada valor, índice em [
+    10,
+    20,
+    30
+  ] {
+    soma = soma + valor + índice
+  }
+  verifique soma == 63
+  variável conta: Inteiro = 0
+  para cada _ em Intervalo.de(0, 4) {
+    conta = conta + 1
+  }
+  verifique conta == 4
+  variável texto: Texto = ""
+  para cada valor, _ em Intervalo.com_passo(10, 0, -3) {
+    se valor == 7 {
+      continue
+    } senão {
+      texto = texto + valor.para_texto()
+    }
+  }
+  verifique texto == "1041"
+  variável parcial: Inteiro = 0
+  para cada valor em Intervalo.de(0, 10) {
+    se valor == 3 {
+      pare
+    } senão {
+      parcial = parcial + valor
+    }
+  }
+  verifique parcial == 3
+  seja grade: Grade<Inteiro> = Grade.gerar(
+    3,
+    2,
+    função(x: Inteiro, y: Inteiro) -> Inteiro {
+      retorne x + y * 10
+    }
+  )
+  variável linhas: Inteiro = 0
+  variável total: Inteiro = 0
+  para cada linha, y em grade {
+    linhas = linhas + y
+    para cada valor em linha {
+      total = total + valor
+    }
+  }
+  verifique linhas == 1 e total == 36
+}
+
+teste "intervalo" {
+  seja faixa: Intervalo = Intervalo.com_passo(0, 10, 3)
+  verifique faixa.início() == 0 e faixa.fim() == 10 e faixa.passo() == 3
+  verifique faixa.quantidade() == 4 e faixa.está_vazio() == falso
+  verifique faixa.conter(6) e faixa.conter(7) == falso
+  verifique faixa.para_lista() == [
+    0,
+    3,
+    6,
+    9
+  ]
+  verifique caso faixa.primeiro() {
+    Algum(valor) => valor == 0
+    Nenhum => falso
+  }
+  verifique caso faixa.último() {
+    Algum(valor) => valor == 9
+    Nenhum => falso
+  }
+  verifique faixa.transformar(
+    função(valor: Inteiro) -> Inteiro {
+      retorne valor + 1
+    }
+  ) == [
+    1,
+    4,
+    7,
+    10
+  ]
+  verifique faixa.filtrar(
+    função(valor: Inteiro) -> Lógico {
+      retorne valor > 3
+    }
+  ) == [6, 9]
+  verifique faixa.reduzir(
+    0,
+    função(total: Inteiro, valor: Inteiro) -> Inteiro {
+      retorne total + valor
+    }
+  ) == 18
+  verifique Intervalo.de(5, 5).está_vazio()
+  verifique Intervalo.com_passo(0, 10, 0).quantidade() == 0
+  verifique Intervalo.com_passo(0, 10, -1).para_lista() == []
+  verifique Intervalo.com_passo(10, 0, -3).para_lista() == [
+    10,
+    7,
+    4,
+    1
+  ]
+  verifique caso resultado(Intervalo.de(-9.223.372.036.854.775.807 - 1, 9.223.372.036.854.775.807).quantidade()) {
+    Certo(n) => falso
+    Erro(erro) => caso erro {
+      Estouro => verdadeiro
+      DivisãoPorZero => falso
+      NãoÉInteiro => falso
+      IntervaloVazio => falso
+      NãoÉDecimal => falso
+    }
+  }
+}
+
+teste "lista por índice" {
+  verifique Lista.gerar(
+    4,
+    função(índice: Inteiro) -> Inteiro {
+      retorne índice * índice
+    }
+  ) == [
+    0,
+    1,
+    4,
+    9
+  ]
+  verifique Lista.gerar(
+    0,
+    função(índice: Inteiro) -> Inteiro {
+      retorne índice
+    }
+  ) == []
+  verifique Lista.repetir("oi", 2) == ["oi", "oi"]
+  verifique Lista.repetir("oi", -1) == []
+  seja valores: Lista<Inteiro> = [
+    1,
+    2,
+    3,
+    4
+  ]
+  verifique valores.fatiar(1, 3) == [2, 3]
+  verifique valores.fatiar(-10, 99) == [
+    1,
+    2,
+    3,
+    4
+  ]
+  verifique valores.fatiar(3, 1) == []
+  verifique valores.inverter() == [
+    4,
+    3,
+    2,
+    1
+  ]
+  verifique valores.concatenar([5]) == [
+    1,
+    2,
+    3,
+    4,
+    5
+  ]
+  verifique caso valores.definir(0, 9) {
+    Algum(novos) => novos == [
+      9,
+      2,
+      3,
+      4
+    ]
+    Nenhum => falso
+  }
+  verifique caso valores.definir(4, 9) {
+    Algum(novos) => falso
+    Nenhum => verdadeiro
+  }
+  verifique caso valores.inserir(4, 5) {
+    Algum(novos) => novos == [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+    Nenhum => falso
+  }
+  verifique caso valores.inserir(5, 5) {
+    Algum(novos) => falso
+    Nenhum => verdadeiro
+  }
+  verifique caso valores.remover_em(1) {
+    Algum(novos) => novos == [
+      1,
+      3,
+      4
+    ]
+    Nenhum => falso
+  }
+  verifique caso valores.remover_em(-1) {
+    Algum(novos) => falso
+    Nenhum => verdadeiro
+  }
+  verifique valores == [
+    1,
+    2,
+    3,
+    4
+  ]
+}
+
+teste "grade" {
+  seja grade: Grade<Inteiro> = Grade.criar(2, 2, 7)
+  verifique grade.largura() == 2 e grade.altura() == 2
+  verifique grade.quantidade() == 4 e grade.está_vazio() == falso
+  verifique grade.para_lista() == [
+    7,
+    7,
+    7,
+    7
+  ]
+  seja mapa: Grade<Inteiro> = Grade.gerar(
+    3,
+    3,
+    função(x: Inteiro, y: Inteiro) -> Inteiro {
+      retorne x + y * 10
+    }
+  )
+  verifique mapa.para_lista() == [
+    0,
+    1,
+    2,
+    10,
+    11,
+    12,
+    20,
+    21,
+    22
+  ]
+  verifique caso mapa.obter(1, 1) {
+    Algum(valor) => valor == 11
+    Nenhum => falso
+  }
+  verifique caso mapa.obter(3, 1) {
+    Algum(valor) => falso
+    Nenhum => verdadeiro
+  }
+  verifique mapa.vizinhos(1, 1) == [
+    1,
+    10,
+    12,
+    21
+  ]
+  verifique mapa.vizinhos(0, 0) == [1, 10]
+  verifique mapa.vizinhos(9, 9) == []
+  verifique caso mapa.definir(1, 1, 99) {
+    Algum(nova) => nova.para_lista() == [
+      0,
+      1,
+      2,
+      10,
+      99,
+      12,
+      20,
+      21,
+      22
+    ]
+    Nenhum => falso
+  }
+  verifique caso mapa.definir(3, 1, 99) {
+    Algum(nova) => falso
+    Nenhum => verdadeiro
+  }
+  verifique mapa.transformar(
+    função(valor: Inteiro) -> Inteiro {
+      retorne valor + 1
+    }
+  ).para_lista() == [
+    1,
+    2,
+    3,
+    11,
+    12,
+    13,
+    21,
+    22,
+    23
+  ]
+  verifique mapa == Grade.gerar(
+    3,
+    3,
+    função(x: Inteiro, y: Inteiro) -> Inteiro {
+      retorne x + y * 10
+    }
+  )
+  seja vazia: Grade<Texto> = Grade.criar(0, 3, "x")
+  verifique vazia.largura() == 0 e vazia.altura() == 0
+  verifique vazia.quantidade() == 0 e vazia.está_vazio()
+  verifique vazia.para_lista() == []
+  verifique caso resultado(Grade.criar(4 bilhões, 4 bilhões, 0).quantidade()) {
+    Certo(n) => falso
+    Erro(erro) => caso erro {
+      Estouro => verdadeiro
+      DivisãoPorZero => falso
+      NãoÉInteiro => falso
+      IntervaloVazio => falso
+      NãoÉDecimal => falso
+    }
+  }
+}

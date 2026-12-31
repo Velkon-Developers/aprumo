@@ -1,0 +1,136 @@
+// equivalência fatia 18: construtor nosso — cena como dado,
+// geometria, textura procedural, luz, sombra e rebote nos
+// dois motores e perfis, mesmo pixel
+função mostra_pixel(diário: Diário, img: Imagem, x: Inteiro, y: Inteiro)
+    -> Unidade {
+  caso img.obter(x, y) {
+    Algum(cor) => diário.registrar(cor.para_hexadecimal())
+    Nenhum => diário.registrar("sem")
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja origem: Ponto3 = Ponto3.origem()
+  seja alto: Ponto3 = origem.somar(Vetor3.de(0.0f, 2.0f, 0.0f))
+  diário.registrar(alto.y.para_texto())
+  diário.registrar(origem.distância(alto).para_texto())
+  seja deslocamento: Vetor3 = alto.diferença(origem)
+  diário.registrar(deslocamento.comprimento().para_texto())
+  seja eixo_x: Vetor3 = Vetor3.de(1.0f, 0.0f, 0.0f)
+  seja eixo_y: Vetor3 = Vetor3.de(0.0f, 1.0f, 0.0f)
+  seja eixo_z: Vetor3 = eixo_x.produto_vetorial(eixo_y)
+  diário.registrar(eixo_z.z.para_texto())
+  diário.registrar(eixo_x.produto_escalar(eixo_y).para_texto())
+  seja refletido: Vetor3 = Vetor3.de(1.0f, -1.0f, 0.0f).refletir(eixo_y)
+  diário.registrar(refletido.y.para_texto())
+  diário.registrar(Vetor3.zero().normalizar().x.para_texto())
+  diário.registrar(
+    origem.interpolar(alto, 0.5f).y.para_texto()
+  )
+  seja branco: Cor = Cor.rgb(255, 255, 255)
+  seja fosco: Material = Material.de(
+    branco, 0.85f, 0.0f, 0.0f, 0.0f
+  )
+  seja metal: Material = Material.de(
+    Cor.rgb(230, 190, 90), 0.15f, 0.9f, 0.0f, 0.3f
+  )
+  seja casca: Material = Material.de(
+    branco, 0.6f, 0.0f, 0.9f, 0.0f
+  )
+  seja chão: Superfície = Superfície.de(
+    fosco,
+    Textura.xadrez(
+      Cor.rgb(70, 90, 60), Cor.rgb(40, 55, 35), 1.5f
+    )
+  )
+  seja laranja: Superfície = Superfície.de(
+    casca,
+    Textura.ruído(
+      Ruído.com_semente(11),
+      Cor.rgb(245, 130, 20),
+      Cor.rgb(200, 85, 10),
+      6.0f
+    )
+  )
+  seja folha: Superfície = Superfície.de(
+    fosco,
+    Textura.listras(
+      Cor.rgb(40, 110, 45), Cor.rgb(25, 75, 30), 3.0f
+    )
+  )
+  seja dourado: Superfície = Superfície.de(
+    metal, Textura.lisa(branco)
+  )
+  seja pedra: Superfície = Superfície.de(
+    casca,
+    Textura.pontos(
+      Cor.rgb(120, 115, 110), Cor.rgb(70, 68, 65), 4.0f
+    )
+  )
+  seja cena0: Cena = Cena.de(Cor.rgb(18, 22, 38))
+  seja cena1: Cena = cena0.com_forma(Forma.plano(
+    Ponto3.de(0.0f, -1.0f, 0.0f), eixo_y, chão
+  ))
+  seja cena2: Cena = cena1.com_forma(Forma.esfera(
+    Ponto3.de(-0.9f, -0.1f, 0.0f), 0.9f, laranja
+  ))
+  seja cena3: Cena = cena2.com_forma(Forma.elipsoide(
+    Ponto3.de(1.1f, 0.7f, -0.6f),
+    Vetor3.de(1.2f, 0.8f, 0.9f),
+    folha
+  ))
+  seja cena4: Cena = cena3.com_forma(Forma.cilindro(
+    Ponto3.de(1.0f, -1.0f, -0.6f),
+    eixo_y,
+    0.22f,
+    1.4f,
+    pedra
+  ))
+  seja cena5: Cena = cena4.com_forma(Forma.caixa(
+    Ponto3.de(0.2f, -0.7f, 0.9f),
+    Vetor3.de(0.45f, 0.3f, 0.45f),
+    dourado
+  ))
+  seja cena6: Cena = cena5.com_forma(Forma.triângulo(
+    Ponto3.de(-1.9f, -1.0f, -1.2f),
+    Ponto3.de(-0.7f, -1.0f, -1.2f),
+    Ponto3.de(-1.3f, 0.6f, -1.2f),
+    pedra
+  ))
+  seja cena7: Cena = cena6.com_forma(Forma.esfera(
+    Ponto3.de(0.0f, 0.0f, 0.0f), -1.0f, laranja
+  ))
+  seja cena8: Cena = cena7.com_luz(Luz3.pontual(
+    Ponto3.de(3.0f, 4.0f, 4.0f),
+    Cor.rgb(255, 225, 180),
+    14.0f
+  ))
+  seja cena9: Cena = cena8.com_luz(Luz3.direcional(
+    Vetor3.de(-0.4f, 0.8f, 0.45f),
+    Cor.rgb(160, 190, 255),
+    0.35f
+  ))
+  seja cena: Cena = cena9.com_luz(Luz3.ambiente(
+    Cor.rgb(90, 100, 130), 0.25f
+  ))
+  diário.registrar(cena.quantidade_formas().para_texto())
+  diário.registrar(cena.quantidade_luzes().para_texto())
+  diário.registrar(cena0.quantidade_formas().para_texto())
+  seja câmera: Câmera = Câmera.de(
+    Ponto3.de(0.0f, 0.6f, 5.2f),
+    Ponto3.de(0.0f, 0.0f, 0.0f),
+    eixo_y,
+    0.95f
+  )
+  seja imagem: Imagem = cena.renderizar(câmera, 48, 36, 2)
+  mostra_pixel(diário, imagem, 24, 18)
+  mostra_pixel(diário, imagem, 12, 20)
+  mostra_pixel(diário, imagem, 36, 10)
+  mostra_pixel(diário, imagem, 24, 33)
+  mostra_pixel(diário, imagem, 2, 2)
+  mostra_pixel(diário, imagem, 30, 26)
+  seja vazia: Imagem = cena.renderizar(câmera, 0, 10, 1)
+  diário.registrar(vazia.largura().para_texto())
+  retorne unidade
+}

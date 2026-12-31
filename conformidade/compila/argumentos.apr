@@ -1,0 +1,15 @@
+módulo argumentos
+
+função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
+  diário.registrar(argumentos.lista().juntar("|"))
+  diário.registrar(caso Decimal.analisar("1.234,56") {
+    Certo(valor) => valor.para_texto()
+    Erro(falha) => "erro"
+  })
+  retorne unidade
+}
+
+teste "argumentos falsos" {
+  seja argumentos = Argumentos.falsos(["site"])
+  verifique argumentos.lista() == ["site"]
+}

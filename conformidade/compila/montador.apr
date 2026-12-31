@@ -1,0 +1,83 @@
+// equivalência fatia 10: montador que congela. Acumulador linear
+// monta em fileira amortizada e congela ao publicar; versão
+// publicada no meio fica intacta ao estender, ramificar e retomar
+// a montagem a partir dela. Sem prova de não-publicação, caminho
+// arborizado atual, mesma semântica.
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar(atual))
+  }
+}
+
+função montar(restante: Inteiro, acumulado: Texto) -> Texto {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    montar(restante - 1, acumulado + "aprumo ")
+  }
+}
+
+função nomes(restante: Inteiro, acumulados: Lista<Texto>) -> Lista<Texto> {
+  retorne se restante <= 0 {
+    acumulados
+  } senão {
+    nomes(restante - 1, acumulados.acrescentar("nome"))
+  }
+}
+
+função sem_prova(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    sem_prova(atual + 1, limite, numeros.acrescentar(numeros.quantidade()))
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja parcial = construir(0, 50, [])
+  seja publicada = parcial
+  seja estendida = parcial.acrescentar(999)
+  seja outra = parcial.acrescentar(111)
+  seja retomada = construir(50, 80, parcial)
+  diário.registrar(publicada.quantidade().para_texto())
+  diário.registrar(caso publicada.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  diário.registrar(estendida.quantidade().para_texto())
+  diário.registrar(caso outra.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  diário.registrar(retomada.quantidade().para_texto())
+  diário.registrar(caso retomada.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  seja cadeia = construir(0, 100, []).transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * 2
+  }).filtrar(função(n: Inteiro) -> Lógico {
+    retorne n % 4 == 0
+  }).reduzir(0, função(total: Inteiro, n: Inteiro) -> Inteiro {
+    retorne total + n
+  })
+  diário.registrar(cadeia.para_texto())
+  seja lista_nomes = nomes(40, [])
+  diário.registrar(lista_nomes.quantidade().para_texto())
+  diário.registrar(lista_nomes.juntar(",").quantidade().para_texto())
+  seja texto_parcial = montar(50, "")
+  seja texto_publicado = texto_parcial
+  seja texto_estendido = texto_parcial + "fim"
+  seja texto_retomado = montar(10, texto_parcial)
+  diário.registrar(texto_publicado.quantidade().para_texto())
+  diário.registrar(texto_publicado.conter("fim").para_texto())
+  diário.registrar(texto_estendido.conter("fim").para_texto())
+  diário.registrar(texto_retomado.quantidade().para_texto())
+  seja velha_sem_prova = sem_prova(0, 40, [])
+  seja nova_sem_prova = velha_sem_prova.acrescentar(999)
+  diário.registrar(velha_sem_prova.quantidade().para_texto())
+  diário.registrar(nova_sem_prova.quantidade().para_texto())
+  retorne unidade
+}

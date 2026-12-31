@@ -1,0 +1,4 @@
+// espera: APR404
+função principal(_nome: Texto) -> Unidade {
+  retorne unidade
+}

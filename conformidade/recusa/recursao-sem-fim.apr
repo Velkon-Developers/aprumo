@@ -1,0 +1,9 @@
+// espera: APR602
+função gira(n: Inteiro) -> Inteiro {
+  retorne gira(n + 1)
+}
+
+função principal(diario: Diário) -> Unidade {
+  diario.registrar(gira(0).para_texto())
+  retorne unidade
+}

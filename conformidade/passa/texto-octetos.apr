@@ -1,0 +1,25 @@
+// espera: passa
+teste "texto e octetos" {
+  verifique "Bruno".quantidade() == 5
+  verifique "".está_vazio() == verdadeiro
+  verifique "Bruno".está_vazio() == falso
+  verifique "  Bruno  ".aparar() == "Bruno"
+  verifique "a,b,c".separar(",") == ["a", "b", "c"]
+  verifique "abc".separar("") == ["abc"]
+  verifique "Bruno Silva".conter("Silva") == verdadeiro
+  verifique "Bruno".conter("x") == falso
+  seja octetos = "ç".para_octetos()
+  verifique octetos.quantidade() == 2
+  verifique octetos.para_texto() == Certo("ç")
+  verifique "Olá".para_octetos().para_texto() == Certo("Olá")
+}
+
+teste "ensaio do erro: octeto inválido construído em teste" {
+  verifique Octetos.de([65, 66]) == Certo("AB".para_octetos())
+  verifique Octetos.de([256]) == Erro(ErroDeTexto.ForaDoIntervalo(256))
+  verifique Octetos.de([-1]) == Erro(ErroDeTexto.ForaDoIntervalo(-1))
+  verifique caso Octetos.de([255, 254]) {
+    Certo(octetos) => octetos.para_texto() == Erro(ErroDeTexto.NãoÉUtf8)
+    Erro(_) => falso
+  }
+}

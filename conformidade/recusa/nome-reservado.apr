@@ -1,0 +1,2 @@
+// espera: APR205
+tipo Texto = registro { valor: Texto }

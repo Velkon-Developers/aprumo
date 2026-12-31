@@ -1,0 +1,42 @@
+// Fatia 13: versões irmãs compartilham setores; soltar uma não
+// pode tocar a outra nem a base, nos dois perfis.
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar(atual))
+  }
+}
+
+função ramificar(atual: Inteiro, limite: Inteiro, base: Lista<Inteiro>, versoes: Lista<Lista<Inteiro>>) -> Lista<Lista<Inteiro>> {
+  retorne se atual >= limite {
+    versoes
+  } senão {
+    ramificar(atual + 1, limite, base, versoes.acrescentar(base.acrescentar(10000 + atual)))
+  }
+}
+
+função ciclo(restante: Inteiro, base: Lista<Inteiro>, texto: Texto, acumulado: Inteiro) -> Inteiro {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    seja versoes = ramificar(0, 20, base, [])
+    seja soma = versoes.reduzir(0, função(total: Inteiro, versao: Lista<Inteiro>) -> Inteiro {
+      retorne total + versao.reduzir(0, função(s: Inteiro, n: Inteiro) -> Inteiro {
+        retorne s + n
+      }) % 1000003
+    })
+    seja irma_a = texto + " a"
+    seja irma_b = texto + " b"
+    ciclo(restante - 1, base.acrescentar(restante), texto + "x", acumulado + soma % 1000003 + irma_a.quantidade() + irma_b.quantidade())
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja base = construir(0, 600, [])
+  seja irma_a = base.acrescentar(1000)
+  seja irma_b = base.acrescentar(2000)
+  diário.registrar((base.quantidade() + irma_a.quantidade() + irma_b.quantidade()).para_texto())
+  diário.registrar(ciclo(30, base, "aprumo", 0).para_texto())
+  retorne unidade
+}

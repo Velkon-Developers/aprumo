@@ -1,0 +1,121 @@
+// equivalência fatia 15C: cor/tela/ruído/octetos/bits nos dois
+// motores e nos dois perfis, pixel a pixel
+seja OURO: Cor = Cor.rgb(212, 175, 55)
+
+função mostra_pixel(diário: Diário, img: Imagem, x: Inteiro, y: Inteiro)
+    -> Unidade {
+  caso img.obter(x, y) {
+    Algum(cor) => diário.registrar(cor.para_hexadecimal())
+    Nenhum => diário.registrar("sem")
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja cor: Cor = Cor.rgba(
+    300,
+    -5,
+    128,
+    200
+  )
+  diário.registrar(cor.para_hexadecimal())
+  diário.registrar(OURO.sobre(Cor.rgb(0, 0, 0)).para_hexadecimal())
+  seja base: Imagem = Imagem.criar(8, 8, Cor.rgb(0, 0, 0)).círculo(Ponto.de(4.0f, 4.0f), 3.0f, Cor.rgb(255, 0, 0))
+  seja img: Imagem = base.linha(
+    Ponto.de(0.0f, 0.0f),
+    Ponto.de(7.0f, 7.0f),
+    1.0f,
+    Cor.rgba(
+      0,
+      255,
+      0,
+      128
+    )
+  ).elipse(
+    Ponto.de(4.0f, 4.0f),
+    3.5f,
+    1.5f,
+    0.5f,
+    Cor.rgba(
+      0,
+      0,
+      255,
+      100
+    )
+  ).polígono(
+    [
+      Ponto.de(0.0f, 8.0f),
+      Ponto.de(3.0f, 8.0f),
+      Ponto.de(0.0f, 5.0f)
+    ],
+    Cor.rgba(
+      255,
+      255,
+      0,
+      200
+    )
+  )
+  mostra_pixel(
+    diário,
+    img,
+    4,
+    4
+  )
+  mostra_pixel(
+    diário,
+    img,
+    0,
+    7
+  )
+  mostra_pixel(
+    diário,
+    img,
+    7,
+    0
+  )
+  mostra_pixel(
+    diário,
+    img,
+    2,
+    6
+  )
+  mostra_pixel(
+    diário,
+    img,
+    9,
+    9
+  )
+  diário.registrar(img.para_png().quantidade().para_texto())
+  diário.registrar((img.para_grade().obter(4, 4) == img.obter(4, 4)).para_texto())
+  seja gradiente: Gradiente = Gradiente.de_paradas(
+    [
+      Parada.de(0.0f, Cor.rgb(0, 0, 0)),
+      Parada.de(0.5f, Cor.rgb(255, 0, 0)),
+      Parada.de(1.0f, Cor.rgb(255, 255, 255))
+    ]
+  )
+  diário.registrar(gradiente.cor_em(0.25f).para_hexadecimal())
+  diário.registrar(gradiente.cor_em(0.75f).para_hexadecimal())
+  seja ruido: Ruído = Ruído.com_semente(42)
+  diário.registrar(ruido.valor2d(1.5f, 2.5f).para_texto())
+  diário.registrar(ruido.fbm(0.5f, 0.5f, 4).para_texto())
+  seja oct: Octetos = "abcabcabc".para_octetos()
+  diário.registrar(oct.crc32().para_texto())
+  diário.registrar(oct.adler32().para_texto())
+  caso oct.comprimir().descomprimir() {
+    Certo(volta) => diário.registrar(volta.para_hexadecimal())
+    Erro(_) => diário.registrar("erro")
+  }
+  diário.registrar(Octetos.de_inteiro64(-2, falso).para_hexadecimal())
+  diário.registrar(255.e_bits(15).para_texto())
+  diário.registrar(1.deslocar_esquerda(10).para_texto())
+  diário.registrar((-8).deslocar_direita(2).para_texto())
+  diário.registrar(42.selo().para_texto())
+  diário.registrar("aprumo".selo().para_texto())
+  seja p: Ponto = Transformação.transladar(1.0f, 2.0f).compor(Transformação.escalar(2.0f, 3.0f)).aplicar(Ponto.de(1.0f, 1.0f))
+  diário.registrar(p.x.para_texto())
+  diário.registrar(p.y.para_texto())
+  diário.registrar(Vetor.de(3.0f, 4.0f).comprimento().para_texto())
+  diário.registrar(Vetor.de(1.0f, 0.0f).girar(Flutuante.pi() / 2.0f).y.para_texto())
+  retorne unidade
+}

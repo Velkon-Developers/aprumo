@@ -1,0 +1,5 @@
+// espera: APR303
+tipo A = variantes { Mesmo }
+tipo B = variantes { Mesmo }
+
+seja VALOR = Mesmo

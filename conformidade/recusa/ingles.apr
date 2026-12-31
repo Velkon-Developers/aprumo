@@ -1,0 +1,4 @@
+// espera: APR104
+fn main() -> int {
+  return 42
+}

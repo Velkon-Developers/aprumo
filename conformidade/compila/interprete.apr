@@ -1,0 +1,119 @@
+// equivalência fatia 17: a intérprete negociando com a
+// biblioteca C e a de matemática do sistema nos dois motores
+// e perfis — tradução, nulo virando Nenhum, mutação em
+// memória virando versão nova, bilhete vencido, restrição,
+// assinatura inválida, símbolo ausente e argumento que não
+// traduz (estrangeiro intocado).
+função nome_do_erro(erro: ErroEstrangeiro) -> Texto {
+  retorne caso erro {
+    BibliotecaNãoEncontrada(_) => "BibliotecaNãoEncontrada"
+    SímboloNãoEncontrado(_) => "SímboloNãoEncontrado"
+    AssinaturaInválida(_) => "AssinaturaInválida"
+    ArgumentoInválido(_) => "ArgumentoInválido"
+    BilheteVencido(_) => "BilheteVencido"
+    ForaDoAlcance(_) => "ForaDoAlcance"
+    FalhaEstrangeira(_) => "FalhaEstrangeira"
+  }
+}
+
+função principal(diário: Diário, estrangeiras: Estrangeiras) -> Unidade {
+  seja porta = estrangeiras.restritas_a(["c", "m"])
+  caso porta.abrir("freetype") {
+    Certo(_) => diário.registrar("abriu fora da restrição")
+    Erro(falha) => diário.registrar(nome_do_erro(falha))
+  }
+  caso porta.abrir("c") {
+    Certo(biblioteca) => {
+      diário.registrar(biblioteca.nome())
+      caso biblioteca.declarar("strlen", "inteiro(texto)") {
+        Certo(comprimento) => {
+          diário.registrar(comprimento.nome() + " " + comprimento.assinatura())
+          caso comprimento.chamar([ValorEstrangeiro.de_texto("aprumo")]) {
+            Certo(valor) => caso valor.como_inteiro() {
+              Algum(n) => diário.registrar(n.para_texto())
+              Nenhum => diário.registrar("sem inteiro")
+            }
+            Erro(falha) => diário.registrar(nome_do_erro(falha))
+          }
+          caso comprimento.chamar([ValorEstrangeiro.de_inteiro(3)]) {
+            Certo(_) => diário.registrar("argumento errado passou")
+            Erro(falha) => diário.registrar(nome_do_erro(falha))
+          }
+        }
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+      caso biblioteca.declarar("simbolo_que_nao_existe", "inteiro()") {
+        Certo(_) => diário.registrar("símbolo fantasma")
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+      caso biblioteca.declarar("strlen", "banana(texto)") {
+        Certo(_) => diário.registrar("assinatura fantasma")
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+      // Mutação estrangeira mora em memória: memcpy escreve,
+      // a leitura devolve versão nova nossa.
+      caso biblioteca.declarar("memcpy", "ponteiro(ponteiro,octetos,inteiro)") {
+        Certo(copiar) => {
+          seja memória = ValorEstrangeiro.memória(8)
+          caso copiar.chamar(
+            [
+              memória,
+              ValorEstrangeiro.de_octetos("ABCD".para_octetos()),
+              ValorEstrangeiro.de_inteiro(4)
+            ]
+          ) {
+            Certo(destino) => {
+              caso destino.ler_octetos(0, 4) {
+                Certo(pontos) => diário.registrar(pontos.para_lista().quantidade().para_texto())
+                Erro(falha) => diário.registrar(nome_do_erro(falha))
+              }
+              caso memória.como_octetos() {
+                Algum(pontos) => caso pontos.obter(1) {
+                  Algum(canal) => diário.registrar(canal.para_texto())
+                  Nenhum => diário.registrar("sem canal")
+                }
+                Nenhum => diário.registrar("sem octetos")
+              }
+            }
+            Erro(falha) => diário.registrar(nome_do_erro(falha))
+          }
+        }
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+      biblioteca.fechar()
+      diário.registrar(
+        se biblioteca.está_aberta() {
+          "aberta"
+        } senão {
+          "fechada"
+        }
+      )
+      caso biblioteca.declarar("strlen", "inteiro(texto)") {
+        Certo(_) => diário.registrar("declarou fechada")
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+    }
+    Erro(falha) => diário.registrar(nome_do_erro(falha))
+  }
+  caso porta.abrir("m") {
+    Certo(matematica) => {
+      caso matematica.declarar("sqrt", "flutuante(flutuante)") {
+        Certo(raiz) => caso raiz.chamar([ValorEstrangeiro.de_flutuante(144.0f)]) {
+          Certo(valor) => caso valor.como_flutuante() {
+            Algum(n) => diário.registrar(n.para_texto())
+            Nenhum => diário.registrar("sem flutuante")
+          }
+          Erro(falha) => diário.registrar(nome_do_erro(falha))
+        }
+        Erro(falha) => diário.registrar(nome_do_erro(falha))
+      }
+      matematica.fechar()
+    }
+    Erro(falha) => diário.registrar(nome_do_erro(falha))
+  }
+  caso ValorEstrangeiro.nulo().como_ponteiro() {
+    Algum(_) => diário.registrar("nulo virou ponteiro")
+    Nenhum => diário.registrar("nulo virou Nenhum")
+  }
+  retorne unidade
+}

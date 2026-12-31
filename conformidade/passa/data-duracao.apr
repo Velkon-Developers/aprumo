@@ -1,0 +1,26 @@
+// espera: passa
+função data(texto: Texto) -> Data {
+  retorne caso Data.analisar(texto) {
+    Certo(d) => d
+    Erro(_) => data("2026-01-01")
+  }
+}
+
+teste "data e duração" {
+  verifique Data.analisar("2026-12-30") ==
+    Certo(data("2026-12-30T00:00:00Z"))
+  verifique Data.analisar("30/12/2026") ==
+    Erro(ErroDeAnálise.FormatoInválido("30/12/2026"))
+  seja inicio = data("2026-12-30T22:00:00Z")
+  verifique inicio.somar(Duração.de_horas(2)).para_texto() ==
+    "2026-12-31T00:00:00Z"
+  verifique inicio.somar(Duração.de_minutos(30)).para_texto() ==
+    "2026-12-30T22:30:00Z"
+  verifique inicio.somar(Duração.de_segundos(90)).para_texto() ==
+    "2026-12-30T22:01:30Z"
+  seja diferenca = data("2026-12-31T00:00:00Z").diferença(inicio)
+  verifique diferenca.em_segundos() == 7200
+  verifique Duração.de_horas(1).em_segundos() == 3600
+  verifique Duração.de_minutos(2).em_segundos() == 120
+  verifique Duração.de_segundos(-5).em_segundos() == -5
+}

@@ -1,0 +1,13 @@
+público tipo Coordenada = registro { x: Inteiro, y: Inteiro }
+
+tipo Medida = distinto Inteiro
+
+público seja ORIGEM_X: Inteiro = 10
+
+função aplicar(medida: Medida) -> Inteiro {
+  retorne medida.valor + 1
+}
+
+público função ponto(x: Inteiro, y: Inteiro) -> Coordenada {
+  retorne Coordenada { x: aplicar(Medida(x)), y: y }
+}

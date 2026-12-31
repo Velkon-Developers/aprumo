@@ -1,0 +1,5 @@
+// espera: APR403
+função f() -> Resultado<Texto, ErroDeArquivo> {
+  seja arquivos = LeituraDeArquivos.falsa(Mapa.vazio())
+  retorne arquivos.ler_texto("nome.txt")
+}

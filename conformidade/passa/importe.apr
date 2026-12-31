@@ -1,0 +1,8 @@
+// espera: passa
+importe "../auxiliar/clientes" { Cliente, buscar, LIMITE }
+
+teste "importe maiúsculo e minúsculo" {
+  seja cliente: Cliente = buscar("Bruno")
+  verifique cliente.nome == "Bruno"
+  verifique cliente.idade >= LIMITE
+}

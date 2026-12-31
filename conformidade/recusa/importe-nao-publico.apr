@@ -1,0 +1,6 @@
+// espera: APR201
+importe "../auxiliar/privado" { Secreto }
+
+teste "x" {
+  verifique verdadeiro
+}

@@ -1,0 +1,15 @@
+// espera: passa
+tipo ClienteId = distinto Texto
+tipo Cliente = registro { id: ClienteId, nome: Texto, idade: Inteiro }
+
+função maioridade(cliente: Cliente) -> Lógico {
+  retorne cliente.idade >= 18
+}
+
+teste "registro, distinto e com" {
+  seja ana = Cliente { id: ClienteId("cli-1"), nome: "Ana", idade: 17 }
+  seja ana_adulta = ana com { idade: 18 }
+  verifique maioridade(ana) == falso
+  verifique maioridade(ana_adulta) == verdadeiro
+  verifique ana.id.valor == "cli-1"
+}

@@ -1,0 +1,25 @@
+// equivalência fatia 5: Mapa e Conjunto nativos
+função principal(diário: Diário) -> Unidade {
+  seja idades = ["Bruno" => 29, "Ana" => 31]
+  seja idades2 = idades.definir("Bia", 25).definir("Ana", 32)
+  diário.registrar(idades.quantidade().para_texto())
+  diário.registrar(idades2.quantidade().para_texto())
+  diário.registrar(caso idades2.obter("Ana") {
+    Algum(idade) => idade.para_texto()
+    Nenhum => "nada"
+  })
+  diário.registrar(idades2.chaves().juntar(","))
+  diário.registrar(idades2.valores().quantidade().para_texto())
+  diário.registrar(idades2.remover("Bruno").conter("Bruno").para_texto())
+  seja mapas_vazios: Mapa<Texto, Inteiro> = Mapa.vazio()
+  diário.registrar(mapas_vazios.está_vazio().para_texto())
+  seja conjuntos = Conjunto.de([3, 1, 3, 2, 1])
+  seja conjuntos2 = conjuntos.acrescentar(4).acrescentar(2).remover(1)
+  diário.registrar(conjuntos.quantidade().para_texto())
+  diário.registrar(conjuntos2.para_lista().quantidade().para_texto())
+  diário.registrar(conjuntos2.conter(4).para_texto())
+  seja nomes = Conjunto.de(["bia", "ana", "bia"])
+  seja lista_nomes: Lista<Texto> = nomes.para_lista()
+  diário.registrar(lista_nomes.juntar(","))
+  retorne unidade
+}

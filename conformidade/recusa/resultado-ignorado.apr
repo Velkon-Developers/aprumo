@@ -1,0 +1,11 @@
+// espera: APR502
+função ler_nome(arquivos: LeituraDeArquivos)
+    -> Resultado<Texto, ErroDeArquivo> {
+  seja conteúdo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteúdo.aparar())
+}
+
+função principal(arquivos: LeituraDeArquivos) -> Unidade {
+  ler_nome(arquivos)
+  retorne unidade
+}

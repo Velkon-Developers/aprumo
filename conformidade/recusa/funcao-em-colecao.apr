@@ -1,0 +1,7 @@
+// espera: APR310
+função f() -> Inteiro {
+  seja funcoes = [função(n: Inteiro) -> Inteiro {
+    retorne n
+  }]
+  retorne funcoes.quantidade()
+}

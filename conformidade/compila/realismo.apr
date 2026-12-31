@@ -1,0 +1,115 @@
+// equivalência fatia 16: mistura, luz, material, montador,
+// desfoque, tom, relevo e névoa nos dois motores e perfis
+função mostra_pixel(diário: Diário, img: Imagem, x: Inteiro, y: Inteiro)
+    -> Unidade {
+  caso img.obter(x, y) {
+    Algum(cor) => diário.registrar(cor.para_hexadecimal())
+    Nenhum => diário.registrar("sem")
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja luz: Luz = Luz.direcional(
+    Vetor.de(-0.5f, -0.5f),
+    Cor.rgb(255, 220, 160),
+    1.2f
+  )
+  seja material: Material = Material.de(
+    Cor.rgb(90, 60, 140),
+    0.25f,
+    0.4f,
+    0.8f,
+    0.9f
+  )
+  diário.registrar(luz.intensidade.para_texto())
+  diário.registrar(material.rugosidade.para_texto())
+  seja sombreada: Cor = Cor.rgb(30, 30, 60).sombrear(
+    Vetor.de(0.2f, -0.3f),
+    Vetor.de(0.0f, 0.0f),
+    luz,
+    material
+  )
+  diário.registrar(sombreada.para_hexadecimal())
+  para cada modo em [
+    Mistura.normal(),
+    Mistura.multiplicar(),
+    Mistura.tela(),
+    Mistura.sobrepor(),
+    Mistura.luz_suave(),
+    Mistura.adicionar(),
+    Mistura.escurecer(),
+    Mistura.clarear(),
+    Mistura.diferença()
+  ] {
+    diário.registrar(
+      modo.nome() + " " + sombreada.misturar(
+        Cor.rgb(80, 40, 20),
+        modo,
+        0.7f
+      ).para_hexadecimal()
+    )
+  }
+  diário.registrar(sombreada.luminância().para_texto())
+  diário.registrar(sombreada.iridescente(0.3f, 0.8f).para_hexadecimal())
+  diário.registrar(sombreada.para_linear().de_linear().para_hexadecimal())
+  diário.registrar(Vetor.de(1.0f, -1.0f).refletir(Vetor.de(0.0f, 1.0f)).y.para_texto())
+  diário.registrar(Vetor.de(2.0f, 3.0f).perpendicular().x.para_texto())
+  diário.registrar(Vetor.de(1.0f, 0.0f).produto_cruzado(Vetor.de(0.0f, 1.0f)).para_texto())
+  seja ruído: Ruído = Ruído.com_semente(7)
+  diário.registrar(ruído.gradiente(1.5f, 2.5f, 1.0f).x.para_texto())
+  diário.registrar(ruído.crista(1.5f, 2.5f, 4).para_texto())
+  diário.registrar(ruído.turbulência(1.5f, 2.5f, 4).para_texto())
+  diário.registrar(ruído.fbm_torcido(1.5f, 2.5f, 4, 1.6f).para_texto())
+  variável montador: MontadorDeImagem = Imagem.criar(
+    16,
+    16,
+    Cor.rgb(5, 5, 15)
+  ).montador()
+  seja mesmo_montador: MontadorDeImagem = montador
+  para cada i em Intervalo.de(0, 40) {
+    montador.círculo(
+      Ponto.de(8.0f, 8.0f),
+      2.0f + i.para_flutuante() * 0.1f,
+      Cor.rgba(200, 150, 60, 40)
+    )
+  }
+  mesmo_montador.linha(
+    Ponto.de(0.0f, 15.0f),
+    Ponto.de(15.0f, 0.0f),
+    2.0f,
+    sombreada
+  )
+  montador.camada(
+    Imagem.criar(16, 16, Cor.rgba(40, 60, 120, 90)),
+    Mistura.tela(),
+    0.6f
+  )
+  seja base: Imagem = montador.congelar()
+  montador.ponto(0, 0, Cor.rgb(255, 255, 255))
+  mostra_pixel(diário, base, 0, 0)
+  mostra_pixel(diário, montador.congelar(), 0, 0)
+  seja tratada: Imagem = base.textura_ruído(
+    ruído,
+    6.0f,
+    Cor.rgb(20, 10, 30),
+    Cor.rgb(220, 180, 90),
+    0.5f,
+    Mistura.luz_suave()
+  ).iluminar_relevo(ruído, 6.0f, 2.0f, luz).desfocar(1.0f).brilho(
+    2.0f,
+    0.6f
+  ).névoa(Cor.rgba(160, 170, 210, 200), 0.5f, 0.4f).mapear_tom(
+    1.1f,
+    1.05f,
+    1.1f
+  ).vinheta(0.4f, 0.6f)
+  mostra_pixel(diário, tratada, 8, 8)
+  mostra_pixel(diário, tratada, 2, 13)
+  mostra_pixel(diário, tratada, 15, 15)
+  seja reduzida: Imagem = tratada.reduzir(2)
+  diário.registrar(reduzida.largura().para_texto())
+  mostra_pixel(diário, reduzida, 4, 4)
+  diário.registrar(tratada.para_png().quantidade().para_texto())
+  retorne unidade
+}

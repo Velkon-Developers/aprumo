@@ -1,0 +1,6 @@
+// espera: APR317
+tipo Cliente = registro { nome: Texto }
+
+função f(clientes: Lista<Cliente>) -> Lista<Cliente> {
+  retorne clientes.ordenar()
+}

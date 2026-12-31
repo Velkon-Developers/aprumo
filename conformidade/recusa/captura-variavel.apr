@@ -1,0 +1,8 @@
+// espera: APR507
+função f() -> Lista<Inteiro> {
+  variável fator = 2
+  seja numeros = [1, 2]
+  retorne numeros.transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * fator
+  })
+}

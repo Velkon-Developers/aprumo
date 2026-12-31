@@ -1,0 +1,5 @@
+// espera: APR311
+função ler(arquivos: LeituraDeArquivos) -> Resultado<Texto, ErroDeConta> {
+  seja conteudo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteudo)
+}

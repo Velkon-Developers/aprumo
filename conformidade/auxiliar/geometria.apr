@@ -1,0 +1,27 @@
+importe "base-geometria" { Coordenada, ponto, ORIGEM_X }
+
+público tipo Figura = variantes { Circulo(Inteiro), Retangulo(Inteiro, Inteiro) }
+
+tipo Medida = distinto Inteiro
+
+público seja LADO: Inteiro = 3
+
+público seja NOMES: Lista<Texto> = ["circulo", "retangulo"]
+
+função dobrar(medida: Medida) -> Inteiro {
+  retorne medida.valor * 2
+}
+
+público função area(figura: Figura) -> Inteiro {
+  retorne caso figura {
+    Circulo(raio) => dobrar(Medida(raio)) + ORIGEM_X
+    Retangulo(largura, altura) => largura * altura
+  }
+}
+
+público função grade_exemplo() -> Grade<Inteiro> {
+  seja centro: Coordenada = ponto(1, 2)
+  retorne Grade.gerar(LADO, 2, função(x: Inteiro, y: Inteiro) -> Inteiro {
+    retorne centro.x + centro.y + x + y * 10
+  })
+}

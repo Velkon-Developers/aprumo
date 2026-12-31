@@ -1,0 +1,5 @@
+// espera: APR505
+função f() -> Inteiro {
+  seja esquecido = 1
+  retorne 2
+}

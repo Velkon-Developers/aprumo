@@ -1,0 +1,6 @@
+// espera: APR203
+importe "../auxiliar/ciclo-a" { de_a }
+
+função f() -> Texto {
+  retorne de_a()
+}

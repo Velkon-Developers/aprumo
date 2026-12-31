@@ -1,0 +1,8 @@
+// espera: APR505
+função f() -> Inteiro {
+  variável soma: Inteiro = 0
+  para cada valor em [1, 2] {
+    soma = soma + 1
+  }
+  retorne soma
+}

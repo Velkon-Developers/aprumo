@@ -1,0 +1,44 @@
+// espera: passa
+teste "percentual é razão exata dividido por cem" {
+  verifique 10% == 0_10
+  verifique 19_90% == 0_1990
+  verifique 100_00 * 10% == 10_00
+  verifique (10%).para_percentual() == "10%"
+  verifique (64 milhões%).para_percentual() == "64 milhões por cento"
+}
+
+teste "analisar fala português" {
+  verifique Decimal.analisar("10%") == Certo(10%)
+  verifique Decimal.analisar("10 por cento") == Certo(10%)
+  verifique Decimal.analisar("R$ 1.500") == Certo(1500_00)
+  verifique Decimal.analisar("64 milhões") == Certo(64 milhões)
+  verifique Decimal.analisar("1,5 bilhões") == Certo(1_5 bilhões)
+}
+
+teste "vocabulário canonicaliza e recusa nomeando" {
+  seja termos: Mapa<Texto, Lista<Texto>> = [
+    "manutenção" => ["manut"],
+    "desconto" => ["abatimento", "desc"],
+    "entrada" => ["corte"],
+    "saída" => ["corte"]
+  ]
+  seja argumentos = Argumentos.falsos(
+    ["manut", "dedução=10%", "desc=5%"]
+  )
+  verifique argumentos.restritos_ao_vocabulario(termos) ==
+    Certo(["manutenção", "desconto=10%", "desconto=5%"])
+  verifique caso Argumentos.falsos(["descontooo"]).restritos_ao_vocabulario(termos) {
+    Certo(lista) => falso
+    Erro(falha) => caso falha {
+      ForaDoVocabulário(digitado, sugestao) => sugestao == "desconto"
+      Ambíguo(digitado, candidatos) => falso
+    }
+  }
+  verifique caso Argumentos.falsos(["corte"]).restritos_ao_vocabulario(termos) {
+    Certo(lista) => falso
+    Erro(falha) => caso falha {
+      ForaDoVocabulário(digitado, sugestao) => falso
+      Ambíguo(digitado, candidatos) => candidatos.conter("entrada")
+    }
+  }
+}

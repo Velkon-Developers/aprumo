@@ -1,0 +1,83 @@
+// equivalência fatia 15C: aleatório com semente do hospedeiro e
+// arquivo restrito escrevendo PNG pela própria Aprumo. O harness
+// roda em pastas temporárias isoladas (raiz do interpretador é a
+// pasta do fonte; a do nativo é a pasta atual do executável).
+função principal(diário: Diário, aleatório: Aleatório, leitura: LeituraDeArquivos, escrita: EscritaDeArquivos)
+    -> Unidade {
+  diário.registrar(aleatório.flutuante().para_texto())
+  caso aleatório.inteiro_entre(1, 100) {
+    Certo(n) => diário.registrar(n.para_texto())
+    Erro(_) => diário.registrar("erro")
+  }
+  diário.registrar(
+    aleatório.embaralhar(
+      [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    ).quantidade().para_texto()
+  )
+  caso aleatório.escolher(
+    [
+      "a",
+      "b",
+      "c"
+    ]
+  ) {
+    Algum(letra) => diário.registrar(letra)
+    Nenhum => diário.registrar("sem")
+  }
+  seja img: Imagem = Imagem.criar(4, 3, Cor.rgb(10, 20, 30)).retângulo(
+    1.0f,
+    1.0f,
+    2.0f,
+    1.0f,
+    Cor.rgb(200, 100, 50)
+  )
+  caso escrita.escrever_octetos("arte.png", img.para_png()) {
+    Certo(_) => diário.registrar("png certo")
+    Erro(_) => diário.registrar("png erro")
+  }
+  caso escrita.criar_pasta("sub/pasta") {
+    Certo(_) => diário.registrar("pasta certa")
+    Erro(_) => diário.registrar("pasta erro")
+  }
+  caso escrita.restrita_a("sub").escrever_texto("ola.txt", "olá aprumo") {
+    Certo(_) => diário.registrar("texto certo")
+    Erro(_) => diário.registrar("texto erro")
+  }
+  caso leitura.restrita_a("sub").ler_texto("ola.txt") {
+    Certo(texto) => diário.registrar(texto)
+    Erro(_) => diário.registrar("leitura erro")
+  }
+  caso leitura.listar("sub") {
+    Certo(nomes) => diário.registrar(nomes.juntar(","))
+    Erro(_) => diário.registrar("listar erro")
+  }
+  caso escrita.escrever_texto("../fora.txt", "x") {
+    Certo(_) => diário.registrar("ESCAPOU")
+    Erro(_) => diário.registrar("fora recusado")
+  }
+  caso escrita.escrever_texto("/tmp/absoluto-aprumo.txt", "x") {
+    Certo(_) => diário.registrar("ESCAPOU ABS")
+    Erro(_) => diário.registrar("absoluto recusado")
+  }
+  caso leitura.ler_texto("nao-existe.txt") {
+    Certo(_) => diário.registrar("achou?!")
+    Erro(_) => diário.registrar("não achou")
+  }
+  diário.registrar(leitura.existe("arte.png").para_texto())
+  diário.registrar(leitura.existe("../fora.txt").para_texto())
+  caso escrita.mudar_nome("sub/ola.txt", "sub/renomeado.txt") {
+    Certo(_) => diário.registrar("renomeou")
+    Erro(_) => diário.registrar("renomear erro")
+  }
+  caso escrita.apagar("sub/renomeado.txt") {
+    Certo(_) => diário.registrar("apagou")
+    Erro(_) => diário.registrar("apagar erro")
+  }
+  retorne unidade
+}

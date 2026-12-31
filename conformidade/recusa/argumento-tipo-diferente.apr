@@ -1,0 +1,8 @@
+// espera: APR318
+função dobro(n: Inteiro) -> Inteiro {
+  retorne n * 2
+}
+
+função f() -> Inteiro {
+  retorne dobro("dois")
+}

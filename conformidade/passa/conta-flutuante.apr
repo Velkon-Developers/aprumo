@@ -1,0 +1,196 @@
+// espera: passa
+// fatia 15A: conta de verdade — Flutuante, constantes nomeadas,
+// funções científicas, conversões e domínio inválido direto.
+// Transcendente compara com tolerância relativa de 1e-12 (o
+// último bit pode mudar entre motores); valor exato compara com
+// igualdade.
+função perto(a: Flutuante, b: Flutuante) -> Lógico {
+  retorne (a - b).absoluto() <= 1e-12 * (1.0f + b.absoluto())
+}
+
+tipo Coordenada = registro { x: Flutuante, y: Flutuante }
+
+função distância(p: Coordenada) -> Flutuante {
+  retorne p.x.hipotenusa(p.y)
+}
+
+teste "constantes nomeadas sem capacidade" {
+  verifique perto(Flutuante.pi(), 3.141592653589793f)
+  verifique Flutuante.tau() == 2.0f * Flutuante.pi()
+  verifique perto(Flutuante.e(), 2.718281828459045f)
+  verifique perto(Flutuante.proporção_áurea(), 1.618033988749895f)
+  verifique perto(Flutuante.proporção_áurea().potência(2.0f), Flutuante.proporção_áurea() + 1.0f)
+  verifique Flutuante.infinito().é_infinito()
+  verifique (-Flutuante.infinito()).é_infinito()
+  verifique Flutuante.não_número().é_não_número()
+  verifique Flutuante.não_número() != Flutuante.não_número()
+  verifique 1.0f.é_finito()
+  verifique não Flutuante.infinito().é_finito()
+}
+
+teste "conta direta, comparação e sinal do zero" {
+  verifique 1.5f + 2.25f == 3.75f
+  verifique 5.0f - 8.0f == -3.0f
+  verifique 2.5f * 4.0f == 10.0f
+  verifique 7.0f / 2.0f == 3.5f
+  verifique 7.5f % 2.0f == 1.5f
+  verifique -7.5f % 2.0f == -1.5f
+  verifique 1000.0f == 1000.0f
+  verifique -0.0f == 0.0f
+  verifique 1.0f < 2.0f e 2.0f >= 2.0f
+  verifique 1.0f / 0.0f == Flutuante.infinito()
+  verifique -1.0f / 0.0f == -Flutuante.infinito()
+  verifique 1.0f / -0.0f == -Flutuante.infinito()
+  verifique (0.0f / 0.0f).é_não_número()
+  verifique (1.0f % 0.0f).é_não_número()
+  verifique (Flutuante.infinito() % 2.0f).é_não_número()
+}
+
+teste "conversões entre Inteiro, Decimal e Flutuante" {
+  verifique 7.para_flutuante() == 7.0f
+  verifique 9.007.199.254.740.993.para_flutuante() == 9007199254740992.0f
+  verifique 19_90.para_flutuante() == 19.9f
+  verifique 1.9f.para_inteiro() == Certo(1)
+  verifique (-1.9f).para_inteiro() == Certo(-1)
+  verifique (-9.223372036854776e+18).para_inteiro() == Certo(-9.223.372.036.854.775.807 - 1)
+  verifique 9.223372036854776e+18.para_inteiro() == Erro(ErroDeConta.Estouro)
+  verifique Flutuante.infinito().para_inteiro() == Erro(ErroDeConta.Estouro)
+  verifique Flutuante.não_número().para_inteiro() == Erro(ErroDeConta.NãoÉInteiro)
+  verifique 1.5f.para_decimal() == Certo(1_5)
+  verifique 0.1f.para_decimal() == Certo(0_1)
+  verifique Flutuante.infinito().para_decimal() == Erro(ErroDeConta.NãoÉDecimal)
+  verifique Flutuante.não_número().para_decimal() == Erro(ErroDeConta.NãoÉDecimal)
+}
+
+teste "trigonometria em radiano e domínio inválido" {
+  verifique 0.0f.seno() == 0.0f
+  verifique 0.0f.cosseno() == 1.0f
+  verifique 0.0f.tangente() == 0.0f
+  verifique perto((Flutuante.pi() / 2.0f).seno(), 1.0f)
+  verifique perto(1.0f.arco_seno(), Flutuante.pi() / 2.0f)
+  verifique 1.0f.arco_cosseno() == 0.0f
+  verifique perto(1.0f.arco_tangente(), Flutuante.pi() / 4.0f)
+  verifique perto(1.0f.arco_tangente2(1.0f), Flutuante.pi() / 4.0f)
+  verifique 0.0f.arco_tangente2(-1.0f) == Flutuante.pi()
+  verifique 2.0f.arco_seno().é_não_número()
+  verifique (-2.0f).arco_cosseno().é_não_número()
+  verifique Flutuante.infinito().seno().é_não_número()
+}
+
+teste "exponencial, logaritmo, potência e raízes" {
+  verifique 0.0f.exponencial() == 1.0f
+  verifique perto(1.0f.exponencial(), Flutuante.e())
+  verifique perto(Flutuante.e().logaritmo(), 1.0f)
+  verifique 1000.0f.logaritmo10() == 3.0f
+  verifique 8.0f.logaritmo2() == 3.0f
+  verifique 0.0f.logaritmo() == -Flutuante.infinito()
+  verifique (-1.0f).logaritmo().é_não_número()
+  verifique 1000.0f.exponencial() == Flutuante.infinito()
+  verifique 2.0f.potência(10.0f) == 1024.0f
+  verifique 0.0f.potência(-1.0f) == Flutuante.infinito()
+  verifique (-8.0f).potência(0.3333333333333333f).é_não_número()
+  verifique 4.0f.raiz_quadrada() == 2.0f
+  verifique (-1.0f).raiz_quadrada().é_não_número()
+  verifique (-8.0f).raiz_cúbica() == -2.0f
+  verifique 3.0f.hipotenusa(4.0f) == 5.0f
+  verifique 1e+308.hipotenusa(1e+308).é_finito()
+  verifique distância(Coordenada { x: 3.0f, y: 4.0f }) == 5.0f
+}
+
+teste "absoluto, sinal, mínimo, máximo e limitar" {
+  verifique (-2.5f).absoluto() == 2.5f
+  verifique (-7).absoluto() == 7
+  verifique resultado((-9.223.372.036.854.775.807 - 1).absoluto()) == Erro(ErroDeConta.Estouro)
+  verifique (-2.5f).sinal() == -1.0f
+  verifique 0.0f.sinal() == 0.0f
+  verifique (-0.0f).sinal().para_texto() == "-0.0"
+  verifique Flutuante.não_número().sinal().é_não_número()
+  verifique (-3).sinal() == -1
+  verifique 0.sinal() == 0
+  verifique 2.0f.mínimo(3.0f) == 2.0f
+  verifique 2.0f.máximo(3.0f) == 3.0f
+  verifique 2.mínimo(3) == 2
+  verifique 2.máximo(3) == 3
+  verifique 1.0f.mínimo(Flutuante.não_número()).é_não_número()
+  verifique (-0.0f).mínimo(0.0f).para_texto() == "-0.0"
+  verifique (-0.0f).máximo(0.0f).para_texto() == "0.0"
+  verifique 5.0f.limitar(0.0f, 1.0f) == 1.0f
+  verifique (-5).limitar(0, 10) == 0
+  verifique 5.0f.limitar(1.0f, 0.0f).é_não_número()
+  verifique resultado(5.limitar(10, 0)) == Erro(ErroDeConta.IntervaloVazio)
+}
+
+teste "piso, teto, arredondar meio-para-par, truncar e fração" {
+  verifique 1.9f.piso() == 1.0f
+  verifique (-1.1f).piso() == -2.0f
+  verifique 1.1f.teto() == 2.0f
+  verifique (-1.9f).teto() == -1.0f
+  verifique 0.5f.arredondar() == 0.0f
+  verifique 1.5f.arredondar() == 2.0f
+  verifique 2.5f.arredondar() == 2.0f
+  verifique 3.5f.arredondar() == 4.0f
+  verifique (-0.5f).arredondar().para_texto() == "-0.0"
+  verifique (-1.9f).truncar() == -1.0f
+  verifique (-0.5f).truncar().para_texto() == "-0.0"
+  verifique 1.25f.fração() == 0.25f
+  verifique (-1.25f).fração() == -0.25f
+  verifique Flutuante.infinito().fração().é_não_número()
+  verifique Flutuante.infinito().piso() == Flutuante.infinito()
+}
+
+teste "módulo euclidiano, interpolar e passo suave" {
+  verifique (-7).módulo_euclidiano(3) == 2
+  verifique 7.módulo_euclidiano(-3) == 1
+  verifique resultado(7.módulo_euclidiano(0)) == Erro(ErroDeConta.DivisãoPorZero)
+  verifique (-7.0f).módulo_euclidiano(3.0f) == 2.0f
+  verifique 7.5f.módulo_euclidiano(-2.0f) == 1.5f
+  verifique 7.0f.módulo_euclidiano(0.0f).é_não_número()
+  verifique Flutuante.interpolar(0.0f, 10.0f, 0.25f) == 2.5f
+  verifique Flutuante.interpolar(0.0f, 10.0f, 2.0f) == 20.0f
+  verifique Flutuante.passo_suave(0.0f, 1.0f, 0.0f) == 0.0f
+  verifique Flutuante.passo_suave(0.0f, 1.0f, 0.5f) == 0.5f
+  verifique Flutuante.passo_suave(0.0f, 1.0f, 2.0f) == 1.0f
+  verifique Flutuante.passo_suave(1.0f, 0.0f, 0.5f) == 0.5f
+  verifique Flutuante.passo_suave(1.0f, 1.0f, 0.5f) == 0.0f
+  verifique Flutuante.passo_suave(1.0f, 1.0f, 1.0f) == 0.5f
+  verifique Flutuante.passo_suave(1.0f, 1.0f, 2.0f) == 1.0f
+}
+
+teste "lista, ordenar total e texto" {
+  seja textos: Lista<Texto> = [
+    Flutuante.não_número(),
+    1.0f,
+    -Flutuante.infinito(),
+    -0.0f,
+    0.0f,
+    Flutuante.infinito()
+  ].ordenar().transformar(
+    função(x: Flutuante) -> Texto {
+      retorne x.para_texto()
+    }
+  )
+  verifique textos.juntar(",") == "-inf,-0.0,0.0,1.0,inf,nan"
+  verifique [1.5f, 2.5f].reduzir(
+    0.0f,
+    função(soma: Flutuante, x: Flutuante) -> Flutuante {
+      retorne soma + x
+    }
+  ) == 4.0f
+  verifique 1.5f.para_texto() == "1.5"
+  verifique (-0.0f).para_texto() == "-0.0"
+  verifique 1e+16.para_texto() == "1e+16"
+  verifique 1e-05.para_texto() == "1e-05"
+  verifique 0.0001f.para_texto() == "0.0001"
+  verifique Flutuante.infinito().para_texto() == "inf"
+  verifique Flutuante.não_número().para_texto() == "nan"
+}
+
+teste "analisar com a mesma gramática" {
+  verifique Flutuante.analisar("1,5") == Certo(1.5f)
+  verifique Flutuante.analisar("1.5e2") == Certo(150.0f)
+  verifique Flutuante.analisar(".5") == Certo(0.5f)
+  verifique Flutuante.analisar("1.") == Certo(1.0f)
+  verifique Flutuante.analisar("inf") == Erro(ErroDeAnálise.FormatoInválido("inf"))
+  verifique Flutuante.analisar(" 1.5") == Erro(ErroDeAnálise.FormatoInválido(" 1.5"))
+  verifique Flutuante.analisar("1e999") == Erro(ErroDeAnálise.ForaDoIntervalo("1e999"))
+}

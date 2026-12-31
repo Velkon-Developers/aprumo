@@ -1,0 +1,4 @@
+// espera: APR401
+função f(arquivos: LeituraDeArquivos) -> LeituraDeArquivos {
+  retorne arquivos
+}

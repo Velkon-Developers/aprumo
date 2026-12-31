@@ -1,0 +1,35 @@
+// equivalência: Decimal escalonado, resultado(...), tente, recursão
+função preço_com_desconto(preço: Decimal, desconto: Decimal) -> Decimal {
+  retorne preço - desconto
+}
+
+função preço_conferido(preço: Decimal, desconto: Decimal)
+    -> Resultado<Decimal, ErroDeConta> {
+  retorne resultado(preço - desconto)
+}
+
+função fatorial(n: Inteiro) -> Inteiro {
+  retorne se n <= 1 {
+    1
+  } senão {
+    n * fatorial(n - 1)
+  }
+}
+
+função total() -> Resultado<Decimal, ErroDeConta> {
+  seja preço = tente preço_conferido(19_90, 9_90)
+  retorne Certo(preço)
+}
+
+função principal(diário: Diário) -> Resultado<Unidade, ErroDeConta> {
+  seja preço = tente total()
+  diário.registrar(preço.para_texto())
+  diário.registrar(preço_com_desconto(1.000_00, 0_01).para_texto())
+  diário.registrar(fatorial(10).para_texto())
+  seja estouro = resultado(9223372036854775807 + 1)
+  diário.registrar(caso estouro {
+    Certo(valor) => "certo"
+    Erro(erro) => "erro"
+  })
+  retorne Certo(unidade)
+}

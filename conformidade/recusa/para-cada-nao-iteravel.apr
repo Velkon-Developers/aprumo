@@ -1,0 +1,8 @@
+// espera: APR321
+função f() -> Inteiro {
+  variável soma: Inteiro = 0
+  para cada valor em 42 {
+    soma = soma + valor
+  }
+  retorne soma
+}

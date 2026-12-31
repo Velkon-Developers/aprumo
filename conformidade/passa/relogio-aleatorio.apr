@@ -1,0 +1,27 @@
+// espera: passa
+função data(texto: Texto) -> Data {
+  retorne caso Data.analisar(texto) {
+    Certo(d) => d
+    Erro(_) => data("2026-01-01")
+  }
+}
+
+teste "relógio falso e aleatório com semente" {
+  seja relogio = Relógio.falso(data("2026-12-30T22:43:00Z"))
+  verifique relogio.agora().para_texto() == "2026-12-30T22:43:00Z"
+  verifique relogio.hoje().para_texto() == "2026-12-30T00:00:00Z"
+  seja aleatorio = Aleatório.falso(42)
+  verifique aleatorio.inteiro_entre(1, 100) == Certo(14)
+  verifique aleatorio.inteiro_entre(1, 100) == Certo(92)
+  verifique aleatorio.inteiro_entre(1, 100) == Certo(59)
+  verifique aleatorio.inteiro_entre(1, 100) == Certo(65)
+  verifique aleatorio.inteiro_entre(1, 100) == Certo(51)
+  verifique aleatorio.inteiro_entre(10, 1) ==
+    Erro(ErroDeConta.IntervaloVazio)
+  seja outro = Aleatório.falso(42)
+  verifique outro.escolher(["a", "b", "c", "d"]) == Algum("b")
+  seja vazio: Lista<Texto> = Lista.vazia()
+  verifique outro.escolher(vazio) == Nenhum
+  seja embaralhador = Aleatório.falso(42)
+  verifique embaralhador.embaralhar([1, 2, 3, 4, 5]) == [2, 3, 1, 5, 4]
+}

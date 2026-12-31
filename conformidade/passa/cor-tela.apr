@@ -1,0 +1,246 @@
+// espera: passa
+// fatia 15C: cor, gradiente, ponto/vetor/transformação, imagem
+// com cobertura 4x4, ruído com semente, octetos/bits/CRC/DEFLATE
+// e PNG. Canal canônico Inteiro 0-255 com clamp; ângulo em
+// radiano; y para baixo; fora da tela é recorte silencioso.
+seja OURO: Cor = Cor.rgb(212, 175, 55)
+
+seja CENTRO: Ponto = Ponto.de(2.0f, 1.5f)
+
+teste "cor: clamp, hexadecimal e campos" {
+  seja cor: Cor = Cor.rgba(
+    300,
+    -5,
+    128,
+    200
+  )
+  verifique cor.vermelho == 255
+  verifique cor.verde == 0
+  verifique cor.azul == 128
+  verifique cor.alfa == 200
+  verifique cor.para_hexadecimal() == "#FF0080C8"
+  verifique OURO.para_hexadecimal() == "#D4AF37FF"
+  verifique Cor.de_hexadecimal("#d4af37") == Certo(OURO)
+  verifique Cor.de_hexadecimal("#D4AF3780") == Certo(OURO.com_alfa(128))
+  verifique Cor.de_hexadecimal("ouro") == Erro(ErroDeAnálise.FormatoInválido("ouro"))
+  verifique Cor.de_hexadecimal("#12345") == Erro(ErroDeAnálise.FormatoInválido("#12345"))
+  verifique Cor.rgb(10, 20, 30).alfa == 255
+}
+
+teste "cor: alfa sobre fundo e interpolação" {
+  seja metade: Cor = Cor.rgba(
+    255,
+    0,
+    0,
+    128
+  ).sobre(Cor.rgb(0, 0, 255))
+  verifique metade == Cor.rgba(
+    128,
+    0,
+    127,
+    255
+  )
+  verifique Cor.rgba(
+    0,
+    0,
+    0,
+    0
+  ).sobre(
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ) == Cor.rgba(
+    0,
+    0,
+    0,
+    0
+  )
+  verifique Cor.rgb(0, 0, 0).interpolar(Cor.rgb(255, 255, 255), 0.5f) == Cor.rgb(128, 128, 128)
+  verifique Cor.rgb(0, 0, 0).interpolar(Cor.rgb(255, 255, 255), 2.0f) == Cor.rgb(255, 255, 255)
+  verifique Cor.rgb(0, 0, 0).interpolar(Cor.rgb(255, 255, 255), -1.0f) == Cor.rgb(0, 0, 0)
+}
+
+teste "gradiente linear, radial e paradas múltiplas" {
+  seja linear: Gradiente = Gradiente.linear(Cor.rgb(0, 0, 0), Cor.rgb(255, 255, 255))
+  verifique linear.cor_em(0.0f) == Cor.rgb(0, 0, 0)
+  verifique linear.cor_em(0.5f) == Cor.rgb(128, 128, 128)
+  verifique linear.cor_em(1.0f) == Cor.rgb(255, 255, 255)
+  verifique linear.é_radial() == falso
+  seja radial: Gradiente = Gradiente.radial(Cor.rgb(255, 0, 0), Cor.rgb(0, 0, 255))
+  verifique radial.é_radial() == verdadeiro
+  verifique radial.cor_em(0.5f) == Cor.rgb(128, 0, 128)
+  seja gradiente: Gradiente = Gradiente.de_paradas(
+    [
+      Parada.de(0.0f, Cor.rgb(0, 0, 0)),
+      Parada.de(0.5f, Cor.rgb(255, 0, 0)),
+      Parada.de(1.0f, Cor.rgb(255, 255, 255))
+    ]
+  )
+  verifique gradiente.cor_em(0.25f) == Cor.rgb(128, 0, 0)
+  verifique gradiente.cor_em(0.75f) == Cor.rgb(255, 128, 128)
+  verifique Gradiente.de_paradas([]).cor_em(0.5f) == Cor.rgba(
+    0,
+    0,
+    0,
+    0
+  )
+}
+
+teste "ponto, vetor e transformação afim" {
+  seja p: Ponto = Ponto.de(1.0f, 2.0f).somar(Vetor.de(3.0f, 4.0f))
+  verifique p == Ponto.de(4.0f, 6.0f)
+  verifique p.diferença(Ponto.origem()) == Vetor.de(4.0f, 6.0f)
+  verifique Ponto.origem().distância(Ponto.de(3.0f, 4.0f)) == 5.0f
+  verifique Vetor.de(3.0f, 4.0f).comprimento() == 5.0f
+  verifique Vetor.zero().normalizar() == Vetor.zero()
+  verifique Vetor.de(0.0f, 5.0f).normalizar() == Vetor.de(0.0f, 1.0f)
+  verifique Vetor.de(1.0f, 0.0f).ângulo() == 0.0f
+  verifique Vetor.de(1.0f, 2.0f).escalar(3.0f) == Vetor.de(3.0f, 6.0f)
+  verifique Vetor.de(1.0f, 2.0f).produto_escalar(Vetor.de(3.0f, 4.0f)) == 11.0f
+  seja t: Transformação = Transformação.transladar(1.0f, 2.0f).compor(Transformação.escalar(2.0f, 3.0f))
+  verifique t.aplicar(Ponto.de(1.0f, 1.0f)) == Ponto.de(3.0f, 5.0f)
+  verifique t.aplicar_vetor(Vetor.de(1.0f, 1.0f)) == Vetor.de(2.0f, 3.0f)
+  verifique Transformação.identidade().aplicar(CENTRO) == CENTRO
+  seja dobrar: Transformação = Transformação.transladar(2.0f, 4.0f).compor(Transformação.escalar(2.0f, 2.0f))
+  verifique caso dobrar.inverter() {
+    Algum(inversa) => inversa.aplicar(dobrar.aplicar(Ponto.de(1.0f, 1.0f))) == Ponto.de(1.0f, 1.0f)
+    Nenhum => falso
+  }
+  verifique Transformação.escalar(0.0f, 1.0f).inverter() == Nenhum
+}
+
+teste "imagem: formas, cobertura e recorte" {
+  seja img: Imagem = Imagem.criar(4, 3, Cor.rgb(10, 20, 30)).retângulo(
+    1.0f,
+    1.0f,
+    2.0f,
+    1.0f,
+    Cor.rgb(200, 100, 50)
+  )
+  verifique img.largura() == 4
+  verifique img.altura() == 3
+  verifique img.quantidade() == 12
+  verifique img.obter(0, 0) == Algum(Cor.rgb(10, 20, 30))
+  verifique img.obter(1, 1) == Algum(Cor.rgb(200, 100, 50))
+  verifique img.obter(2, 1) == Algum(Cor.rgb(200, 100, 50))
+  verifique img.obter(3, 1) == Algum(Cor.rgb(10, 20, 30))
+  verifique img.obter(4, 0) == Nenhum
+  verifique img.obter(-1, 0) == Nenhum
+  seja circulo: Imagem = Imagem.criar(8, 8, Cor.rgb(0, 0, 0)).círculo(Ponto.de(4.0f, 4.0f), 3.0f, Cor.rgb(255, 0, 0))
+  verifique circulo.obter(4, 4) == Algum(Cor.rgb(255, 0, 0))
+  verifique circulo.obter(0, 0) == Algum(Cor.rgb(0, 0, 0))
+  seja fora: Imagem = img.círculo(Ponto.de(-50.0f, -50.0f), 3.0f, Cor.rgb(255, 255, 255))
+  verifique fora == img
+  seja vazio: Imagem = Imagem.criar(0, 5, Cor.rgb(0, 0, 0))
+  verifique vazio.está_vazio() == verdadeiro
+  verifique vazio.para_png().está_vazio() == verdadeiro
+}
+
+teste "imagem: polígono, linha, elipse e grade" {
+  seja tri: Imagem = Imagem.criar(6, 6, Cor.rgb(0, 0, 0)).triângulo(
+    Ponto.de(0.0f, 0.0f),
+    Ponto.de(6.0f, 0.0f),
+    Ponto.de(0.0f, 6.0f),
+    Cor.rgb(0, 255, 0)
+  )
+  verifique tri.obter(0, 0) == Algum(Cor.rgb(0, 255, 0))
+  verifique tri.obter(5, 5) == Algum(Cor.rgb(0, 0, 0))
+  seja poli: Imagem = Imagem.criar(4, 4, Cor.rgb(0, 0, 0)).polígono(
+    [
+      Ponto.de(0.0f, 0.0f),
+      Ponto.de(4.0f, 0.0f),
+      Ponto.de(4.0f, 4.0f),
+      Ponto.de(0.0f, 4.0f)
+    ],
+    Cor.rgb(0, 0, 255)
+  )
+  verifique poli.obter(2, 2) == Algum(Cor.rgb(0, 0, 255))
+  seja grade: Grade<Cor> = poli.para_grade()
+  verifique grade.obter(2, 2) == Algum(Cor.rgb(0, 0, 255))
+  verifique Imagem.de_grade(grade) == poli
+  seja linha: Imagem = Imagem.criar(5, 5, Cor.rgb(0, 0, 0)).linha(
+    Ponto.de(0.0f, 2.0f),
+    Ponto.de(4.0f, 2.0f),
+    1.0f,
+    Cor.rgb(255, 255, 255)
+  )
+  verifique linha.obter(2, 2) == Algum(Cor.rgb(128, 128, 128))
+  verifique linha.obter(2, 0) == Algum(Cor.rgb(0, 0, 0))
+  seja elipse: Imagem = Imagem.criar(8, 4, Cor.rgb(0, 0, 0)).elipse(
+    Ponto.de(4.0f, 2.0f),
+    3.0f,
+    1.0f,
+    0.0f,
+    Cor.rgb(255, 255, 0)
+  )
+  verifique elipse.obter(4, 2) == Algum(Cor.rgb(255, 255, 0))
+  verifique elipse.obter(0, 0) == Algum(Cor.rgb(0, 0, 0))
+}
+
+teste "png: assinatura e pedaços" {
+  seja png: Octetos = Imagem.criar(2, 2, OURO).para_png()
+  verifique png.quantidade() > 50
+  verifique png.fatiar(0, 8).para_hexadecimal() == "89504e470d0a1a0a"
+  verifique png.fatiar(12, 16).para_texto() == Certo("IHDR")
+}
+
+teste "ruído e selo determinísticos" {
+  seja ruido: Ruído = Ruído.com_semente(42)
+  verifique ruido.semente() == 42
+  verifique ruido.valor2d(1.5f, 2.5f) == ruido.valor2d(1.5f, 2.5f)
+  verifique ruido.valor2d(1.5f, 2.5f) >= -1.0f e ruido.valor2d(1.5f, 2.5f) <= 1.0f
+  verifique ruido.fbm(0.5f, 0.5f, 0) == 0.0f
+  verifique ruido.fbm(0.5f, 0.5f, 4) >= -1.0f e ruido.fbm(0.5f, 0.5f, 4) <= 1.0f
+  verifique 42.selo() == 42.selo()
+  verifique 42.selo() != 43.selo()
+  verifique "aprumo".selo() == "aprumo".para_octetos().selo()
+}
+
+teste "octetos operável, bits e ordem" {
+  seja oct: Octetos = "abc".para_octetos()
+  verifique oct.obter(0) == Algum(97)
+  verifique oct.obter(3) == Nenhum
+  verifique oct.fatiar(1, 99).para_texto() == Certo("bc")
+  verifique oct.concatenar("d".para_octetos()).para_texto() == Certo("abcd")
+  verifique oct.acrescentar(100) == Certo("abcd".para_octetos())
+  verifique oct.acrescentar(256) == Erro(ErroDeTexto.ForaDoIntervalo(256))
+  verifique oct.repetir(2).para_texto() == Certo("abcabc")
+  verifique oct.repetir(0).está_vazio() == verdadeiro
+  verifique oct.para_lista() == [
+    97,
+    98,
+    99
+  ]
+  verifique oct.para_hexadecimal() == "616263"
+  verifique Octetos.de_hexadecimal("616263") == Certo(oct)
+  verifique Octetos.de_hexadecimal("61626") == Erro(ErroDeAnálise.FormatoInválido("61626"))
+  verifique Octetos.de_inteiro32(16.909.060, verdadeiro).para_hexadecimal() == "01020304"
+  verifique Octetos.de_inteiro32(16.909.060, falso).para_hexadecimal() == "04030201"
+  verifique Octetos.de_inteiro32(-1, verdadeiro).para_inteiro32(verdadeiro) == Algum(4.294.967.295)
+  verifique Octetos.de_inteiro64(-2, falso).para_inteiro64(falso) == Algum(-2)
+  verifique Octetos.de_inteiro16(258, verdadeiro).para_inteiro16(verdadeiro) == Algum(258)
+  verifique oct.para_inteiro32(verdadeiro) == Nenhum
+  verifique 255.e_bits(15) == 15
+  verifique 240.ou_bits(15) == 255
+  verifique 255.ou_exclusivo(15) == 240
+  verifique 0.inverter_bits() == -1
+  verifique 1.deslocar_esquerda(10) == 1_024 mil
+  verifique (-8).deslocar_direita(2) == -2
+  verifique 1.deslocar_esquerda(64) == 0
+  verifique (-1).deslocar_direita(64) == -1
+  verifique 256.deslocar_direita(-2) == 1_024 mil
+}
+
+teste "crc, adler e deflate ida-e-volta" {
+  seja oct: Octetos = "abc".para_octetos()
+  verifique oct.crc32() == 891.568.578
+  verifique oct.adler32() == 38.600.999
+  verifique "abcabcabcabc".para_octetos().comprimir().descomprimir() == Certo("abcabcabcabc".para_octetos())
+  verifique caso "lixo".para_octetos().descomprimir() {
+    Certo(_) => falso
+    Erro(erro) => erro == ErroDeCompressão.DadosInválidos
+  }
+}

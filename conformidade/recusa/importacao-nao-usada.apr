@@ -1,0 +1,6 @@
+// espera: APR206
+importe "../auxiliar/clientes" { buscar }
+
+teste "x" {
+  verifique verdadeiro
+}

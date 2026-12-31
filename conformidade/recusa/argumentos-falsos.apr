@@ -1,0 +1,6 @@
+// espera: APR403
+função principal(diário: Diário) -> Unidade {
+  seja argumentos = Argumentos.falsos(["site"])
+  diário.registrar(argumentos.lista().juntar("|"))
+  retorne unidade
+}

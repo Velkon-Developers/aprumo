@@ -1,0 +1,31 @@
+módulo vocabulario
+
+seja VOCABULARIO: Mapa<Texto, Lista<Texto>> = [
+  "site" => ["página"],
+  "manutenção" => ["manut", "suporte"],
+  "desconto" => ["abatimento", "desc"]
+]
+
+função principal(argumentos: Argumentos, diário: Diário) -> Resultado<Unidade, Texto> {
+  retorne caso argumentos.restritos_ao_vocabulario(VOCABULARIO) {
+    Certo(lista) => {
+      diário.registrar(lista.juntar("|"))
+      diário.registrar((64 milhões%).para_percentual())
+      diário.registrar(caso Decimal.analisar("R$ 1.500") {
+        Certo(valor) => valor.para_texto()
+        Erro(falha) => "erro"
+      })
+      Certo(unidade)
+    }
+    Erro(falha) => Erro(caso falha {
+      ForaDoVocabulário(digitado, sugestao) => "fora: " + digitado + " -> " + sugestao
+      Ambíguo(digitado, candidatos) => "ambíguo: " + digitado + " -> " + candidatos
+    })
+  }
+}
+
+teste "vocabulário falso" {
+  seja argumentos = Argumentos.falsos(["manut"])
+  verifique argumentos.restritos_ao_vocabulario(VOCABULARIO) ==
+    Certo(["manutenção"])
+}

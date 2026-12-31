@@ -1,0 +1,5 @@
+// espera: APR305
+função f() -> Inteiro {
+  seja nome: Texto = 42
+  retorne nome.quantidade()
+}

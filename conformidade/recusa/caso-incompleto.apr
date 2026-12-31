@@ -1,0 +1,9 @@
+// espera: APR506
+tipo Situação = variantes { Pendente, Pago, Cancelado }
+
+função rótulo(s: Situação) -> Texto {
+  retorne caso s {
+    Pendente => "Pendente"
+    Pago => "Pago"
+  }
+}

@@ -1,0 +1,42 @@
+// espera: passa
+teste "leitura falsa completa" {
+  seja arquivos = LeituraDeArquivos.falsa([
+    "nome.txt" => "Bruno",
+    "dados/preco.txt" => "19,90",
+    "dados/outro.txt" => "x"
+  ])
+  verifique arquivos.ler_texto("nome.txt") == Certo("Bruno")
+  verifique arquivos.ler_octetos("nome.txt") ==
+    Certo("Bruno".para_octetos())
+  verifique arquivos.existe("nome.txt") == verdadeiro
+  verifique arquivos.existe("sumiu.txt") == falso
+  verifique arquivos.listar("dados") == Certo(["outro.txt", "preco.txt"])
+  verifique arquivos.ler_texto("sumiu.txt") ==
+    Erro(ErroDeArquivo.NãoEncontrado("sumiu.txt"))
+  verifique arquivos.ler_texto("../segredo.txt") ==
+    Erro(ErroDeArquivo.ForaDoAlcance("../segredo.txt"))
+  seja dados = arquivos.restrita_a("dados")
+  verifique dados.ler_texto("preco.txt") == Certo("19,90")
+  verifique dados.ler_texto("../nome.txt") ==
+    Erro(ErroDeArquivo.ForaDoAlcance("../nome.txt"))
+}
+
+teste "escrita falsa completa" {
+  seja escrita = EscritaDeArquivos.falsa()
+  verifique escrita.criar_pasta("dados") == Certo(unidade)
+  verifique escrita.escrever_texto("dados/nome.txt", "Bruno") ==
+    Certo(unidade)
+  verifique escrita.escrever_octetos("dados/binario", "ç".para_octetos()) ==
+    Certo(unidade)
+  verifique escrita.mudar_nome("dados/nome.txt", "dados/apelido.txt") ==
+    Certo(unidade)
+  verifique escrita.mudar_nome("dados/sumiu.txt", "dados/x.txt") ==
+    Erro(ErroDeArquivo.NãoEncontrado("dados/sumiu.txt"))
+  verifique escrita.apagar("dados/apelido.txt") == Certo(unidade)
+  verifique escrita.apagar("dados/apelido.txt") ==
+    Erro(ErroDeArquivo.NãoEncontrado("dados/apelido.txt"))
+  seja restrita = escrita.restrita_a("dados")
+  verifique restrita.escrever_texto("ok.txt", "ok") == Certo(unidade)
+  verifique restrita.escrever_texto("../fora.txt", "não") ==
+    Erro(ErroDeArquivo.ForaDoAlcance("../fora.txt"))
+}

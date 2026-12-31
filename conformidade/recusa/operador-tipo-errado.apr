@@ -1,0 +1,4 @@
+// espera: APR308
+função f() -> Texto {
+  retorne "a" - "b"
+}

@@ -1,0 +1,6 @@
+// espera: APR006
+função principal(diário: Diário) -> Unidade {
+  seja total = 1 milhões
+  diário.registrar(total.para_texto())
+  retorne unidade
+}

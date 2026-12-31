@@ -1,0 +1,33 @@
+// espera: passa
+função data(texto: Texto) -> Data {
+  retorne caso Data.analisar(texto) {
+    Certo(d) => d
+    Erro(_) => data("2026-01-01")
+  }
+}
+
+teste "número e conversão" {
+  verifique 42.para_texto() == "42"
+  verifique 19_90.para_texto() == "19,90"
+  verifique 1.5f.para_texto() == "1.5"
+  verifique verdadeiro.para_texto() == "verdadeiro"
+  verifique falso.para_texto() == "falso"
+  verifique data("2026-12-30T22:43:00Z").para_texto() ==
+    "2026-12-30T22:43:00Z"
+  verifique 7.para_decimal() == 7_00
+  verifique 19_00.para_inteiro() == Certo(19)
+  verifique 19_90.para_inteiro() == Erro(ErroDeConta.NãoÉInteiro)
+  verifique Inteiro.analisar("-42") == Certo(-42)
+  verifique Inteiro.analisar("4a") ==
+    Erro(ErroDeAnálise.FormatoInválido("4a"))
+  verifique Inteiro.analisar("9999999999999999999") ==
+    Erro(ErroDeAnálise.ForaDoIntervalo("9999999999999999999"))
+  verifique Decimal.analisar("19,90") == Certo(19_90)
+  verifique Decimal.analisar("19.90") == Certo(19_90)
+  verifique Decimal.analisar("1.000,00") == Certo(1.000_00)
+  verifique Decimal.analisar(" 19,90") ==
+    Erro(ErroDeAnálise.FormatoInválido(" 19,90"))
+  verifique Flutuante.analisar("1,5") == Certo(1.5f)
+  verifique Flutuante.analisar("abc") ==
+    Erro(ErroDeAnálise.FormatoInválido("abc"))
+}

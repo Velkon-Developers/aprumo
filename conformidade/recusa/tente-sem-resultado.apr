@@ -1,0 +1,4 @@
+// espera: APR312
+função f() -> Inteiro {
+  retorne tente 42
+}

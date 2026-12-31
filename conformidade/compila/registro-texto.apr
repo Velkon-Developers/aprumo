@@ -1,0 +1,22 @@
+// equivalência: registro, distinto, com, Texto
+tipo ClienteId = distinto Texto
+tipo Cliente = registro { id: ClienteId, nome: Texto, idade: Inteiro }
+
+função maioridade(cliente: Cliente) -> Lógico {
+  retorne cliente.idade >= 18
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja ana = Cliente { id: ClienteId("cli-1"), nome: "  Ana  ", idade: 17 }
+  seja ana_adulta = ana com { idade: 18 }
+  diário.registrar(ana.nome.aparar() + " " + ana.id.valor)
+  diário.registrar(maioridade(ana).para_texto())
+  diário.registrar(maioridade(ana_adulta).para_texto())
+  seja saudação = "Olá, " + ana.nome.aparar()
+  diário.registrar(saudação)
+  diário.registrar(saudação.quantidade().para_texto())
+  diário.registrar(saudação.conter("Ana").para_texto())
+  seja partes = "um,dois,três".separar(",")
+  diário.registrar(partes.juntar(" | "))
+  retorne unidade
+}

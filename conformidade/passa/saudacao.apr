@@ -1,0 +1,30 @@
+// espera: passa
+módulo saudação
+
+função saudação(nome: Texto) -> Texto {
+  retorne "Olá, " + nome
+}
+
+função ler_nome(arquivos: LeituraDeArquivos)
+    -> Resultado<Texto, ErroDeArquivo> {
+  seja conteúdo = tente arquivos.ler_texto("nome.txt")
+  retorne Certo(conteúdo.aparar())
+}
+
+função principal(arquivos: LeituraDeArquivos, diário: Diário)
+    -> Resultado<Unidade, ErroDeArquivo> {
+  seja nome = tente ler_nome(arquivos)
+  diário.registrar(saudação(nome))
+  retorne Certo(unidade)
+}
+
+teste "lê nome sem tocar disco" {
+  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Bruno  "])
+  verifique ler_nome(arquivos) == Certo("Bruno")
+}
+
+teste "arquivo ausente é erro nomeado" {
+  seja arquivos = LeituraDeArquivos.falsa(Mapa.vazio())
+  verifique ler_nome(arquivos) ==
+    Erro(ErroDeArquivo.NãoEncontrado("nome.txt"))
+}

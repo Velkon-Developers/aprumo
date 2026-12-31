@@ -1,0 +1,356 @@
+// Cena v6 da fatia 19: dados das imagens de referência traduzidos
+// para dado explícito nosso, exercitando o conjunto das
+// camadas. Malha de revolução (vaso, xícara, lanterna) com
+// normal suave, objeto lanterna definido uma vez e
+// instanciado transformado três vezes, corvo como grupo,
+// material físico (vidro, laranja com subsuperfície, pena
+// com anisotropia, latão gasto, tecido), janela de luz de
+// área com sombra suave, câmera fotográfica com foco e
+// composição com legenda e quadro de detalhe sobrepostos.
+// Sem produto estrangeiro executando, sem textura externa.
+// PNG escrito pela própria Aprumo.
+função revolução(pontos: Lista<Vetor>, segmentos: Inteiro, superfície: Superfície)
+    -> Forma {
+  variável vértices: Lista<Ponto3> = Lista.vazia()
+  variável triângulos: Lista<Inteiro> = Lista.vazia()
+  para cada ponto em pontos {
+    para cada passo em Intervalo.de(0, segmentos) {
+      seja ângulo: Flutuante = passo.para_flutuante() * Flutuante.tau() / segmentos.para_flutuante()
+      vértices = vértices.acrescentar(Ponto3.de(ponto.x * ângulo.cosseno(), ponto.y, ponto.x * ângulo.seno()))
+    }
+  }
+  para cada anel em Intervalo.de(0, pontos.quantidade() - 1) {
+    para cada passo em Intervalo.de(0, segmentos) {
+      seja próximo: Inteiro = (passo + 1) % segmentos
+      seja a: Inteiro = anel * segmentos + passo
+      seja b: Inteiro = anel * segmentos + próximo
+      seja c: Inteiro = (anel + 1) * segmentos + próximo
+      seja d: Inteiro = (anel + 1) * segmentos + passo
+      triângulos = triângulos.acrescentar(a)
+      triângulos = triângulos.acrescentar(d)
+      triângulos = triângulos.acrescentar(b)
+      triângulos = triângulos.acrescentar(b)
+      triângulos = triângulos.acrescentar(d)
+      triângulos = triângulos.acrescentar(c)
+    }
+  }
+  retorne Forma.malha(vértices, triângulos, superfície)
+}
+
+função principal(diário: Diário, escrita: EscritaDeArquivos) -> Unidade {
+  seja branco: Cor = Cor.rgb(255, 255, 255)
+  seja para_cima: Vetor3 = Vetor3.de(0.0f, 1.0f, 0.0f)
+  seja mesa: Superfície = Superfície.de(
+    Material.de(
+      branco,
+      0.55f,
+      0.0f,
+      0.5f,
+      0.0f
+    ),
+    Textura.listras(Cor.rgb(104, 68, 40), Cor.rgb(70, 44, 26), 5.0f)
+  )
+  seja parede: Superfície = Superfície.de(
+    Material.de(
+      branco,
+      0.95f,
+      0.0f,
+      0.3f,
+      0.0f
+    ),
+    Textura.ruído(
+      Ruído.com_semente(5),
+      Cor.rgb(148, 130, 106),
+      Cor.rgb(116, 100, 80),
+      0.7f
+    )
+  )
+  seja cerâmica: Superfície = Superfície.de(
+    Material.de(
+      branco,
+      0.28f,
+      0.0f,
+      0.35f,
+      0.0f
+    ),
+    Textura.ruído(
+      Ruído.com_semente(23),
+      Cor.rgb(38, 105, 110),
+      Cor.rgb(22, 72, 80),
+      2.6f
+    )
+  )
+  seja porcelana: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(242, 236, 226),
+      0.18f,
+      0.0f,
+      0.0f,
+      0.0f
+    ),
+    Textura.lisa(branco)
+  )
+  seja café: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(62, 36, 20),
+      0.12f,
+      0.0f,
+      0.0f,
+      0.0f
+    ),
+    Textura.lisa(branco)
+  )
+  seja latão: Superfície = Superfície.de(Material.metal_gasto(Cor.rgb(205, 160, 78)), Textura.lisa(branco))
+  seja vidro_luz: Superfície = Superfície.de(
+    Material.físico(
+      Cor.rgb(255, 220, 150),
+      0.08f,
+      0.0f,
+      0.0f,
+      0.4f,
+      0.55f,
+      0.25f,
+      0.0f
+    ),
+    Textura.lisa(branco)
+  )
+  seja tecido: Superfície = Superfície.de(Material.tecido(Cor.rgb(122, 38, 52)), Textura.listras(Cor.rgb(245, 232, 210), Cor.rgb(190, 160, 130), 3.0f))
+  seja laranja: Superfície = Superfície.de(
+    Material.físico(
+      branco,
+      0.5f,
+      0.0f,
+      0.9f,
+      0.0f,
+      0.0f,
+      0.7f,
+      0.0f
+    ),
+    Textura.ruído(
+      Ruído.com_semente(11),
+      Cor.rgb(240, 122, 18),
+      Cor.rgb(190, 76, 8),
+      8.0f
+    )
+  )
+  seja folha: Superfície = Superfície.de(
+    Material.de(
+      branco,
+      0.8f,
+      0.0f,
+      0.8f,
+      0.0f
+    ),
+    Textura.ruído(
+      Ruído.com_semente(7),
+      Cor.rgb(42, 105, 46),
+      Cor.rgb(20, 64, 30),
+      3.0f
+    )
+  )
+  seja pena: Superfície = Superfície.de(Material.cabelo(Cor.rgb(16, 18, 34)), Textura.lisa(branco))
+  seja olho: Superfície = Superfície.de(
+    Material.de(
+      Cor.rgb(245, 195, 75),
+      0.1f,
+      0.9f,
+      0.0f,
+      0.0f
+    ),
+    Textura.lisa(branco)
+  )
+  // Objeto definido uma vez: lanterna de malha + sólidos
+  seja lanterna: Forma = Forma.grupo(
+    [
+      revolução(
+        [
+          Vetor.de(0.01f, 0.0f),
+          Vetor.de(0.34f, 0.0f),
+          Vetor.de(0.36f, 0.08f),
+          Vetor.de(0.16f, 0.18f),
+          Vetor.de(0.13f, 0.42f)
+        ],
+        20,
+        latão
+      ),
+      Forma.cilindro(
+        Ponto3.de(0.0f, 0.42f, 0.0f),
+        para_cima,
+        0.045f,
+        0.55f,
+        latão
+      ),
+      Forma.esfera(Ponto3.de(0.0f, 1.18f, 0.0f), 0.24f, vidro_luz),
+      revolução(
+        [
+          Vetor.de(0.42f, 1.38f),
+          Vetor.de(0.3f, 1.52f),
+          Vetor.de(0.1f, 1.66f),
+          Vetor.de(0.02f, 1.78f)
+        ],
+        20,
+        latão
+      )
+    ]
+  )
+  // Corvo como objeto: grupo reutilizável de elipsoides
+  seja corvo: Forma = Forma.grupo(
+    [
+      Forma.elipsoide(Ponto3.de(0.0f, 0.42f, 0.0f), Vetor3.de(0.3f, 0.38f, 0.52f), pena),
+      Forma.esfera(Ponto3.de(-0.1f, 0.92f, 0.34f), 0.24f, pena),
+      Forma.cilindro(
+        Ponto3.de(-0.14f, 0.88f, 0.52f),
+        Vetor3.de(-0.55f, -0.25f, 0.8f),
+        0.07f,
+        0.4f,
+        pena
+      ),
+      Forma.elipsoide(Ponto3.de(0.28f, 0.45f, -0.08f), Vetor3.de(0.11f, 0.3f, 0.44f), pena),
+      Forma.elipsoide(Ponto3.de(0.04f, 0.16f, -0.52f), Vetor3.de(0.14f, 0.06f, 0.48f), pena),
+      Forma.esfera(Ponto3.de(-0.26f, 0.98f, 0.48f), 0.05f, olho)
+    ]
+  )
+  variável cena: Cena = Cena.de(Cor.rgb(52, 44, 38))
+  cena = cena.com_forma(Forma.plano(Ponto3.de(0.0f, 0.0f, 0.0f), para_cima, mesa))
+  cena = cena.com_forma(Forma.plano(Ponto3.de(0.0f, 0.0f, -3.4f), Vetor3.de(0.0f, 0.0f, 1.0f), parede))
+  // Vaso de malha de revolução com laranjas e folhas
+  seja vaso: Forma = revolução(
+    [
+      Vetor.de(0.01f, 0.0f),
+      Vetor.de(0.42f, 0.0f),
+      Vetor.de(0.58f, 0.14f),
+      Vetor.de(0.66f, 0.5f),
+      Vetor.de(0.55f, 0.92f),
+      Vetor.de(0.34f, 1.18f),
+      Vetor.de(0.38f, 1.34f),
+      Vetor.de(0.46f, 1.42f)
+    ],
+    24,
+    cerâmica
+  )
+  cena = cena.com_forma(vaso.transformada(Ponto3.de(-1.55f, 0.0f, -0.7f), Vetor3.de(0.0f, 0.4f, 0.0f), Vetor3.de(1.0f, 1.0f, 1.0f)))
+  seja ruído: Ruído = Ruído.com_semente(97)
+  para cada passo em Intervalo.de(0, 9) {
+    seja t: Flutuante = passo.para_flutuante()
+    seja ângulo: Flutuante = t * 2.399963f
+    seja raio_copa: Flutuante = 0.35f + ruído.valor2d(t, 3.0f) * 0.75f
+    cena = cena.com_forma(
+      Forma.esfera(
+        Ponto3.de(-1.55f + ângulo.cosseno() * raio_copa, 1.72f + ruído.valor2d(t, 8.0f) * 0.65f, -0.7f + ângulo.seno() * raio_copa * 0.6f),
+        0.21f + ruído.valor2d(t, 13.0f) * 0.08f,
+        laranja
+      )
+    )
+    cena = cena.com_forma(
+      Forma.elipsoide(
+        Ponto3.de(-1.55f + (ângulo + 0.8f).cosseno() * raio_copa, 1.78f + ruído.valor2d(t, 18.0f) * 0.38f, -0.85f + (ângulo + 0.8f).seno() * raio_copa * 0.55f),
+        Vetor3.de(0.19f, 0.07f, 0.13f),
+        folha
+      )
+    )
+  }
+  cena = cena.com_forma(Forma.caixa(Ponto3.de(0.75f, 0.025f, 0.85f), Vetor3.de(0.95f, 0.025f, 0.7f), tecido))
+  // Xícara de malha de revolução com café
+  seja xícara: Forma = Forma.grupo(
+    [
+      revolução(
+        [
+          Vetor.de(0.01f, 0.0f),
+          Vetor.de(0.3f, 0.0f),
+          Vetor.de(0.42f, 0.06f),
+          Vetor.de(0.5f, 0.3f),
+          Vetor.de(0.54f, 0.52f)
+        ],
+        24,
+        porcelana
+      ),
+      Forma.cilindro(
+        Ponto3.de(0.0f, 0.44f, 0.0f),
+        para_cima,
+        0.48f,
+        0.03f,
+        café
+      )
+    ]
+  )
+  cena = cena.com_forma(xícara.transformada(Ponto3.de(0.75f, 0.05f, 0.85f), Vetor3.zero(), Vetor3.de(1.0f, 1.0f, 1.0f)))
+  // A mesma lanterna, três instâncias consistentes
+  cena = cena.com_forma(lanterna.transformada(Ponto3.de(2.15f, 0.0f, -1.15f), Vetor3.de(0.0f, 0.3f, 0.0f), Vetor3.de(1.15f, 1.15f, 1.15f)))
+  cena = cena.com_forma(lanterna.transformada(Ponto3.de(3.15f, 0.0f, 0.35f), Vetor3.de(0.0f, -0.7f, 0.0f), Vetor3.de(0.8f, 0.8f, 0.8f)))
+  cena = cena.com_forma(lanterna.transformada(Ponto3.de(-3.2f, 0.0f, 0.55f), Vetor3.de(0.0f, 1.2f, 0.0f), Vetor3.de(0.65f, 0.65f, 0.65f)))
+  // Corvo pousado na mesa, instância do objeto
+  cena = cena.com_forma(corvo.transformada(Ponto3.de(-0.35f, 0.02f, 1.05f), Vetor3.de(0.0f, 0.55f, 0.0f), Vetor3.de(0.9f, 0.9f, 0.9f)))
+  cena = cena.com_luz(
+    Luz3.área(
+      Ponto3.de(3.8f, 4.6f, 4.2f),
+      Cor.rgb(255, 226, 182),
+      5.0f,
+      1.6f
+    )
+  )
+  cena = cena.com_luz(Luz3.pontual(Ponto3.de(2.15f, 1.45f, -0.9f), Cor.rgb(255, 196, 110), 1.6f))
+  cena = cena.com_luz(Luz3.direcional(Vetor3.de(-0.5f, 0.8f, 0.4f), Cor.rgb(190, 205, 235), 0.08f))
+  cena = cena.com_luz(Luz3.ambiente(Cor.rgb(120, 112, 98), 0.07f))
+  diário.registrar(cena.quantidade_formas().para_texto())
+  seja câmera: Câmera = Câmera.fotográfica(
+    Ponto3.de(0.35f, 2.15f, 7.4f),
+    Ponto3.de(0.0f, 1.05f, -0.3f),
+    para_cima,
+    0.88f,
+    0.05f,
+    7.6f
+  )
+  seja imagem: Imagem = cena.renderizar(
+    câmera,
+    960,
+    640,
+    2
+  )
+  seja quadro: Imagem = Imagem.criar(
+    252,
+    76,
+    Cor.rgba(
+      16,
+      18,
+      28,
+      208
+    )
+  )
+  seja detalhe: Imagem = quadro.retângulo_contorno(
+    0.0f,
+    0.0f,
+    252.0f,
+    76.0f,
+    2.0f,
+    Cor.rgb(212, 175, 95)
+  ).texto(
+    "LANTERNA x3",
+    14,
+    12,
+    2,
+    Cor.rgb(240, 220, 170)
+  ).texto(
+    "mesmo objeto, tres instancias",
+    14,
+    38,
+    1,
+    Cor.rgb(225, 218, 200)
+  )
+  seja acabada: Imagem = imagem.vinheta(0.32f, 0.62f).sobrepor(
+    detalhe,
+    676,
+    532,
+    0.94f
+  ).texto(
+    "Aprumo — cena v6",
+    26,
+    26,
+    2,
+    Cor.rgb(248, 240, 222)
+  )
+  caso escrita.escrever_octetos("imagem-aprumo-v6.png", acabada.para_png()) {
+    Certo(_) => diário.registrar("png certo")
+    Erro(_) => diário.registrar("png erro")
+  }
+  retorne unidade
+}

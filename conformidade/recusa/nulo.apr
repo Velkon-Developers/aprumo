@@ -1,0 +1,4 @@
+// espera: APR207
+função apelido() -> Opcional<Texto> {
+  retorne nulo
+}

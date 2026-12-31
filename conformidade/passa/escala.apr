@@ -1,0 +1,13 @@
+// espera: passa
+teste "número com escala em português" {
+  verifique 64 milhões == 64000000
+  verifique 213 milhões == 213000000
+  verifique 1 milhão == 1000000
+  verifique 2 mil == 2000
+  verifique 1_5 bilhões == 1500000000
+  seja preço: Decimal = 1_5 bilhões
+  verifique preço == 1500000000_0
+  seja grande = 9999999999 trilhões
+  verifique grande.para_texto() == "9999999999000000000000"
+  verifique 0_5 milhão == 500000
+}

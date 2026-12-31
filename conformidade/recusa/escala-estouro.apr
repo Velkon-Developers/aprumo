@@ -1,0 +1,6 @@
+// espera: APR004
+função principal(diário: Diário) -> Unidade {
+  seja total = 123456789012345678901234567890123456789 trilhões
+  diário.registrar(total.para_texto())
+  retorne unidade
+}

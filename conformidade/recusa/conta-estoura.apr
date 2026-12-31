@@ -1,0 +1,6 @@
+// espera: APR601
+função principal(diario: Diário) -> Unidade {
+  seja grande = 9223372036854775807 + 1
+  diario.registrar(grande.para_texto())
+  retorne unidade
+}

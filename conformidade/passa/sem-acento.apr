@@ -1,0 +1,8 @@
+// espera: passa
+funcao saudacao(nome: Texto) -> Texto {
+  retorne "Ola, " + nome
+}
+
+teste "entrada sem acento" {
+  verifique saudacao("Bruno") == "Ola, Bruno"
+}

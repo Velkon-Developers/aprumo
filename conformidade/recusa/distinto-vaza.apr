@@ -1,0 +1,6 @@
+// espera: APR309
+tipo ClienteId = distinto Texto
+
+função f(id: ClienteId) -> Texto {
+  retorne id.aparar()
+}

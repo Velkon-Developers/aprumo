@@ -1,0 +1,16 @@
+função nomes_com_entusiasmo(nomes: Lista<Texto>) -> Lista<Texto> {
+  retorne nomes.transformar(função(nome: Texto) -> Texto {
+    retorne nome + "!"
+  })
+}
+
+função só_adultos(idades: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne idades.filtrar(função(idade: Inteiro) -> Lógico {
+    retorne idade >= 18
+  })
+}
+
+teste "transformar e filtrar" {
+  verifique nomes_com_entusiasmo(["Bruno", "Ana"]) == ["Bruno!", "Ana!"]
+  verifique só_adultos([12, 18, 30]) == [18, 30]
+}

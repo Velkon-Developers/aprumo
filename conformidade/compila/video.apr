@@ -1,0 +1,50 @@
+// equivalência fatia 20: vídeo nosso — quadros como função do
+// tempo com suavizar, Vídeo como valor e GIF89a próprio,
+// mesmo byte nos dois motores e perfis
+função principal(diário: Diário) -> Unidade {
+  variável quadros: Lista<Imagem> = Lista.vazia()
+  para cada passo em Intervalo.de(0, 6) {
+    seja parte: Flutuante = passo.para_flutuante() / 5.0f
+    seja cena: Cena = Cena.de(Cor.rgb(16, 18, 28)).com_forma(
+      Forma.esfera(
+        Ponto3.de(-1.2f + parte.suavizar() * 2.4f, 0.0f, 0.0f),
+        0.55f,
+        Superfície.de(Material.metal_gasto(Cor.rgb(212, 175, 95)), Textura.lisa(Cor.rgb(255, 255, 255)))
+      )
+    ).com_luz(Luz3.pontual(Ponto3.de(2.0f, 3.0f, 4.0f), Cor.rgb(255, 230, 200), 9.0f)).com_luz(Luz3.ambiente(Cor.rgb(90, 100, 130), 0.25f))
+    seja câmera: Câmera = Câmera.de(
+      Ponto3.de(0.0f, 0.4f, 5.0f),
+      Ponto3.de(0.0f, 0.0f, 0.0f),
+      Vetor3.de(0.0f, 1.0f, 0.0f),
+      0.9f
+    )
+    seja quadro: Imagem = cena.renderizar(
+      câmera,
+      48,
+      32,
+      1
+    ).texto(
+      "APRUMO",
+      4,
+      4,
+      1,
+      Cor.rgb(240, 230, 210)
+    )
+    quadros = quadros.acrescentar(quadro)
+  }
+  seja vídeo: Vídeo = Vídeo.de(quadros, 12)
+  diário.registrar(vídeo.quantidade_quadros().para_texto())
+  diário.registrar(vídeo.largura().para_texto())
+  diário.registrar(vídeo.altura().para_texto())
+  diário.registrar(vídeo.duração().para_texto())
+  diário.registrar((vídeo == vídeo).para_texto())
+  caso vídeo.quadro(9) {
+    Algum(_) => diário.registrar("tem")
+    Nenhum => diário.registrar("sem")
+  }
+  seja gif: Octetos = vídeo.para_gif()
+  diário.registrar(gif.quantidade().para_texto())
+  diário.registrar(gif.crc32().para_texto())
+  diário.registrar(0.5f.suavizar().para_texto())
+  retorne unidade
+}

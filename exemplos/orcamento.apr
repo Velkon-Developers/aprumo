@@ -1,0 +1,391 @@
+// Orçamento rápido — programa de exemplo (fatia 6).
+// Uso: orcamento site manut cliente=parceiro desconto=10% entrada=30% parcelas=3
+// Itens do catálogo pelo nome; avulso=1500 entra como serviço avulso.
+// Saída é texto pronto para colar no WhatsApp.
+módulo orcamento
+
+tipo TipoCliente = variantes {
+  Comum,
+  Indicado,
+  Parceiro,
+}
+tipo Item = registro { nome: Texto, preco: Decimal }
+tipo Pedido = registro {
+  cliente: TipoCliente,
+  itens: Lista<Item>,
+  desconto: Decimal,
+  entrada: Decimal,
+  parcelas: Inteiro,
+}
+tipo Estado = registro { pedido: Pedido, erro: Texto }
+
+seja CATALOGO: Mapa<Texto, Decimal> = [
+  "site" => 1.000_00,
+  "loja" => 2.000_00,
+  "landing" => 500_00,
+  "identidade" => 800_00,
+  "manutenção" => 199_90
+]
+
+// vocabulário declarado (fatia 7): a compilação consulta o mapa do
+// dicionário e embute só a seção conjunta destes termos — sinônimo
+// do sentido ancorado pela forma declarada, abreviação e sem acento
+// canonicalizam; fora do vocabulário recusa com sugestão
+seja VOCABULARIO: Mapa<Texto, Lista<Texto>> = [
+  "site" => ["página"],
+  "loja" => ["mercado"],
+  "landing" => ["pagina-inicial"],
+  "identidade" => ["logo"],
+  "manutenção" => ["manut", "suporte"],
+  "cliente" => ["comitente"],
+  "desconto" => ["abatimento", "desc"],
+  "entrada" => ["sinal"],
+  "parcelas" => ["parcela"],
+  "avulso" => ["extra"],
+  "ajuda" => [],
+  "comum" => [],
+  "indicado" => ["indicação"],
+  "parceiro" => ["sócio"]
+]
+
+seja USO: Texto = "uso: orcamento <item>... [cliente=comum|indicado|parceiro] [desconto=10%] [entrada=30%] [parcelas=3] [avulso=1500]\nitens do catálogo: site, loja, landing, identidade, manutenção (vale manut, sem acento e sinônimo declarado)"
+
+// ---------- dinheiro: a biblioteca não formata moeda (furo nomeado) ----------
+função arredondar_centavos(valor: Decimal) -> Decimal {
+  seja sinal = se valor < 0_00 {
+    -1_00
+  } senão {
+    1_00
+  }
+  seja absoluto = se valor < 0_00 {
+    -valor
+  } senão {
+    valor
+  }
+  seja centavos = absoluto * 100_00
+  seja resto = centavos % 1_00
+  seja inteiro = centavos - resto
+  seja ajustado = se resto >= 0_50 {
+    inteiro + 1_00
+  } senão {
+    inteiro
+  }
+  retorne sinal * ajustado / 100_00
+}
+
+função preencher(numero: Inteiro, largura: Inteiro) -> Texto {
+  seja texto = numero.para_texto()
+  retorne se texto.quantidade() >= largura {
+    texto
+  } senão {
+    preencher_texto("0" + texto, largura)
+  }
+}
+
+função preencher_texto(texto: Texto, largura: Inteiro) -> Texto {
+  retorne se texto.quantidade() >= largura {
+    texto
+  } senão {
+    preencher_texto("0" + texto, largura)
+  }
+}
+
+função milhar(numero: Inteiro) -> Texto {
+  retorne se numero < 1 mil {
+    numero.para_texto()
+  } senão {
+    milhar(numero / 1 mil) + "." + preencher(numero % 1 mil, 3)
+  }
+}
+
+função moeda(valor: Decimal) -> Texto {
+  seja arredondado = arredondar_centavos(valor)
+  seja sinal = se arredondado < 0_00 {
+    "-"
+  } senão {
+    ""
+  }
+  seja absoluto = se arredondado < 0_00 {
+    -arredondado
+  } senão {
+    arredondado
+  }
+  seja centavos = caso (absoluto * 100_00).para_inteiro() {
+    Certo(n) => n
+    Erro(falha) => 0
+  }
+  retorne sinal + "R$ " + milhar(centavos / 100) + "," + preencher(centavos % 100, 2)
+}
+
+função percentual(valor: Decimal) -> Texto {
+  // razão exata como percentual falado; grande sai em escala
+  retorne valor.para_percentual()
+}
+
+// ---------- regra de exceção por tipo de cliente ----------
+função desconto_extra(cliente: TipoCliente) -> Decimal {
+  // exceção à regra escrita como lógica: parceiro ganha 5 pontos,
+  // indicado ganha 2; comum segue o desconto informado
+  retorne caso cliente {
+    Parceiro => 5%
+    Indicado => 2%
+    Comum => 0%
+  }
+}
+
+função rotulo_cliente(cliente: TipoCliente) -> Texto {
+  retorne caso cliente {
+    Parceiro => "parceiro"
+    Indicado => "indicado"
+    Comum => "comum"
+  }
+}
+
+função tipo_cliente(texto: Texto) -> Resultado<TipoCliente, Texto> {
+  retorne caso texto {
+    "parceiro" => Certo(Parceiro)
+    "indicado" => Certo(Indicado)
+    "comum" => Certo(Comum)
+    outro => Erro("cliente desconhecido: " + outro + " (vale comum, indicado ou parceiro)")
+  }
+}
+
+// ---------- leitura dos argumentos ----------
+função pedido_inicial() -> Pedido {
+  retorne Pedido {
+    cliente: Comum,
+    itens: [],
+    desconto: 0%,
+    entrada: 30%,
+    parcelas: 3
+  }
+}
+
+função com_item(estado: Estado, nome: Texto, preco: Decimal)
+    -> Estado {
+  retorne estado com { pedido: estado.pedido com { itens: estado.pedido.itens.acrescentar(Item { nome: nome, preco: preco }) } }
+}
+
+função aplicar_opcao(estado: Estado, chave: Texto, valor: Texto)
+    -> Estado {
+  retorne caso chave {
+    "cliente" => caso tipo_cliente(valor) {
+      Certo(cliente) => estado com { pedido: estado.pedido com { cliente: cliente } }
+      Erro(mensagem) => estado com { erro: mensagem }
+    }
+    "desconto" => caso Decimal.analisar(valor) {
+      Certo(numero) => se numero < 0% ou numero > 90% {
+        estado com { erro: "desconto fora da faixa de 0% a 90%: " + valor }
+      } senão {
+        estado com { pedido: estado.pedido com { desconto: numero } }
+      }
+      Erro(falha) => estado com { erro: "desconto não é número: " + valor }
+    }
+    "entrada" => caso Decimal.analisar(valor) {
+      Certo(numero) => se numero < 0% ou numero > 100% {
+        estado com { erro: "entrada fora da faixa de 0% a 100%: " + valor }
+      } senão {
+        estado com { pedido: estado.pedido com { entrada: numero } }
+      }
+      Erro(falha) => estado com { erro: "entrada não é número: " + valor }
+    }
+    "parcelas" => caso Inteiro.analisar(valor) {
+      Certo(numero) => se numero < 1 ou numero > 24 {
+        estado com { erro: "parcelas fora da faixa de 1 a 24: " + valor }
+      } senão {
+        estado com { pedido: estado.pedido com { parcelas: numero } }
+      }
+      Erro(falha) => estado com { erro: "parcelas não é número inteiro: " + valor }
+    }
+    "avulso" => caso Decimal.analisar(valor) {
+      Certo(numero) => se numero <= 0_00 {
+        estado com { erro: "avulso precisa ser maior que zero: " + valor }
+      } senão {
+        com_item(estado, "serviço avulso", numero)
+      }
+      Erro(falha) => estado com { erro: "avulso não é número: " + valor }
+    }
+    outra => estado com { erro: "opção desconhecida: " + outra + " (vale cliente, desconto, entrada, parcelas, avulso)" }
+  }
+}
+
+função aplicar(estado: Estado, argumento: Texto) -> Estado {
+  retorne se estado.erro != "" {
+    estado
+  } senão {
+    seja partes = argumento.separar("=")
+    se partes.quantidade() == 1 {
+      caso CATALOGO.obter(argumento) {
+        Algum(preco) => com_item(estado, argumento, preco)
+        Nenhum => estado com { erro: "item desconhecido: " + argumento + " (catálogo: site, loja, landing, identidade, manutenção)" }
+      }
+    } senão {
+      se partes.quantidade() == 2 {
+        caso partes.obter(0) {
+          Algum(chave) => caso partes.obter(1) {
+            Algum(valor) => aplicar_opcao(estado, chave, valor)
+            Nenhum => estado com { erro: "argumento torto: " + argumento }
+          }
+          Nenhum => estado com { erro: "argumento torto: " + argumento }
+        }
+      } senão {
+        estado com { erro: "argumento torto: " + argumento }
+      }
+    }
+  }
+}
+
+função analisar_argumentos(argumentos: Lista<Texto>) -> Resultado<Pedido, Texto> {
+  seja inicial = Estado { pedido: pedido_inicial(), erro: "" }
+  seja final = argumentos.reduzir(
+    inicial,
+    função(estado: Estado, argumento: Texto) -> Estado {
+      retorne aplicar(estado, argumento)
+    }
+  )
+  retorne se final.erro != "" {
+    Erro(final.erro)
+  } senão {
+    se final.pedido.itens.está_vazio() {
+      Erro("nenhum item no orçamento")
+    } senão {
+      Certo(final.pedido)
+    }
+  }
+}
+
+// ---------- montagem do texto para WhatsApp ----------
+função subtotal(pedido: Pedido) -> Decimal {
+  retorne pedido.itens.reduzir(
+    0_00,
+    função(soma: Decimal, item: Item) -> Decimal {
+      retorne soma + item.preco
+    }
+  )
+}
+
+função linha_item(item: Item) -> Texto {
+  retorne "• " + item.nome + " — " + moeda(item.preco)
+}
+
+função montar_texto(pedido: Pedido) -> Texto {
+  seja bruto = subtotal(pedido)
+  seja desconto_total = pedido.desconto + desconto_extra(pedido.cliente)
+  seja valor_desconto = arredondar_centavos(bruto * desconto_total)
+  seja total = bruto - valor_desconto
+  seja valor_entrada = arredondar_centavos(total * pedido.entrada)
+  seja restante = total - valor_entrada
+  seja parcela = arredondar_centavos(restante / pedido.parcelas.para_decimal())
+  seja ultima = restante - parcela * (pedido.parcelas - 1).para_decimal()
+  seja linhas: Lista<Texto> = pedido.itens.transformar(linha_item)
+  seja linhas_itens = linhas.juntar("\n")
+  seja linha_desconto = se desconto_total > 0% {
+    "\nDesconto (" + percentual(desconto_total) + "): -" + moeda(valor_desconto)
+  } senão {
+    ""
+  }
+  seja linha_parcelas = se pedido.parcelas > 1 {
+    "\nEntrada (" + percentual(pedido.entrada) + "): " + moeda(valor_entrada) + "\nRestante: " + pedido.parcelas.para_texto() + "x de " + moeda(parcela) + se ultima != parcela {
+      " (última de " + moeda(ultima) + ")"
+    } senão {
+      ""
+    }
+  } senão {
+    "\nPagamento à vista: " + moeda(total)
+  }
+  retorne "*Orçamento*\n" + linhas_itens + "\nSubtotal: " + moeda(bruto) + linha_desconto + "\n*Total: " + moeda(total) + "*" + linha_parcelas + "\nCliente: " + rotulo_cliente(pedido.cliente)
+}
+
+função principal(argumentos: Argumentos, diário: Diário) -> Resultado<Unidade, Texto> {
+  retorne caso argumentos.restritos_ao_vocabulario(VOCABULARIO) {
+    Certo(lista) => se lista.está_vazio() ou lista.conter("ajuda") {
+      Erro(USO)
+    } senão {
+      caso analisar_argumentos(lista) {
+        Certo(pedido) => {
+          diário.registrar(montar_texto(pedido))
+          Certo(unidade)
+        }
+        Erro(mensagem) => Erro(mensagem + "\n" + USO)
+      }
+    }
+    Erro(falha) => Erro(
+      caso falha {
+        ForaDoVocabulário(digitado, sugestao) => se sugestao == "" {
+          "fora do vocabulário: " + digitado + "\n" + USO
+        } senão {
+          "fora do vocabulário: " + digitado + " (você quis dizer " + sugestao + "?)\n" + USO
+        }
+        Ambíguo(digitado, candidatos) => "argumento ambíguo: " + digitado + " pode ser " + candidatos + "\n" + USO
+      }
+    )
+  }
+}
+
+teste "moeda formata milhar e centavos" {
+  verifique moeda(19_90) == "R$ 19,90"
+  verifique moeda(2.500_00) == "R$ 2.500,00"
+  verifique moeda(1_5 milhões) == "R$ 1.500.000,00"
+  verifique moeda(0_005) == "R$ 0,01"
+}
+
+teste "orçamento com argumentos falsos e exceção de parceiro" {
+  seja argumentos = Argumentos.falsos(
+    [
+      "site",
+      "manutenção",
+      "cliente=parceiro",
+      "desconto=10%",
+      "entrada=30%",
+      "parcelas=3"
+    ]
+  )
+  seja pedido = caso analisar_argumentos(argumentos.lista()) {
+    Certo(valor) => valor
+    Erro(mensagem) => pedido_inicial()
+  }
+  seja texto = montar_texto(pedido)
+  verifique texto.conter("*Orçamento*")
+  verifique texto.conter("Subtotal: R$ 1.199,90")
+  // desconto 10 + exceção de parceiro 5 = 15%
+  verifique texto.conter("Desconto (15%): -R$ 179,99")
+  verifique texto.conter("*Total: R$ 1.019,91*")
+  verifique texto.conter("Cliente: parceiro")
+}
+
+teste "erro nomeia o item desconhecido" {
+  seja analise = analisar_argumentos(["site", "banana"])
+  verifique caso analise {
+    Certo(pedido) => falso
+    Erro(mensagem) => mensagem.conter("item desconhecido: banana")
+  }
+}
+
+teste "fluência na raiz: abreviação, sinônimo e percentual" {
+  seja argumentos = Argumentos.falsos(
+    [
+      "site",
+      "manut",
+      "cliente=sócio",
+      "desc=10%"
+    ]
+  )
+  seja lista = caso argumentos.restritos_ao_vocabulario(VOCABULARIO) {
+    Certo(valor) => valor
+    Erro(falha) => []
+  }
+  verifique lista == [
+    "site",
+    "manutenção",
+    "cliente=parceiro",
+    "desconto=10%"
+  ]
+  verifique 10% == 0_10
+  verifique Decimal.analisar("R$ 1.500") == Certo(1.500_00)
+  verifique Decimal.analisar("64 milhões") == Certo(64 milhões)
+  verifique 64 milhões%.para_percentual() == "64 milhões por cento"
+  verifique caso Argumentos.falsos(["banana"]).restritos_ao_vocabulario(VOCABULARIO) {
+    Certo(valor) => falso
+    Erro(falha) => verdadeiro
+  }
+}

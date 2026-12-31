@@ -1,0 +1,27 @@
+// equivalência: Lista, transformar/filtrar/reduzir/buscar, juntar
+função principal(diário: Diário) -> Unidade {
+  seja nomes = ["Bruno", "Ana", "Bia"]
+  seja nomes_entusiasmados: Lista<Texto> = nomes.transformar(função(nome: Texto) -> Texto {
+    retorne nome + "!"
+  })
+  diário.registrar(nomes_entusiasmados.juntar(", "))
+  seja idades = [12, 18, 30, 7, 44]
+  seja adultos = idades.filtrar(função(idade: Inteiro) -> Lógico {
+    retorne idade >= 18
+  })
+  seja soma = adultos.reduzir(0, função(total: Inteiro, idade: Inteiro) -> Inteiro {
+    retorne total + idade
+  })
+  diário.registrar(soma.para_texto())
+  diário.registrar(adultos.quantidade().para_texto())
+  seja achado = idades.buscar(função(idade: Inteiro) -> Lógico {
+    retorne idade > 40
+  })
+  diário.registrar(caso achado {
+    Algum(idade) => idade.para_texto()
+    Nenhum => "nenhum"
+  })
+  seja ordenadas = idades.ordenar().acrescentar(99).remover(7)
+  diário.registrar(ordenadas.quantidade().para_texto())
+  retorne unidade
+}

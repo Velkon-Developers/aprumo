@@ -1,0 +1,37 @@
+// espera: passa
+teste "lista completa" {
+  seja numeros = [3, 1, 2, 2]
+  verifique numeros.quantidade() == 4
+  verifique numeros.está_vazio() == falso
+  seja vazia: Lista<Inteiro> = Lista.vazia()
+  verifique vazia.está_vazio() == verdadeiro
+  verifique vazia.primeiro() == Nenhum
+  verifique numeros.primeiro() == Algum(3)
+  verifique numeros.último() == Algum(2)
+  verifique numeros.obter(1) == Algum(1)
+  verifique numeros.obter(9) == Nenhum
+  verifique numeros.obter(-1) == Nenhum
+  verifique numeros.conter(1) == verdadeiro
+  verifique numeros.conter(9) == falso
+  verifique numeros.acrescentar(4) == [3, 1, 2, 2, 4]
+  verifique numeros == [3, 1, 2, 2]
+  verifique numeros.remover(2) == [3, 1, 2]
+  verifique numeros.remover(9) == numeros
+  verifique numeros.transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * 10
+  }) == [30, 10, 20, 20]
+  verifique numeros.filtrar(função(n: Inteiro) -> Lógico {
+    retorne n > 1
+  }) == [3, 2, 2]
+  verifique numeros.buscar(função(n: Inteiro) -> Lógico {
+    retorne n == 1
+  }) == Algum(1)
+  verifique numeros.buscar(função(n: Inteiro) -> Lógico {
+    retorne n == 9
+  }) == Nenhum
+  verifique numeros.reduzir(0, função(soma: Inteiro, n: Inteiro) -> Inteiro {
+    retorne soma + n
+  }) == 8
+  verifique numeros.ordenar() == [1, 2, 2, 3]
+  verifique ["Bruno", "Ana"].juntar(" e ") == "Bruno e Ana"
+}

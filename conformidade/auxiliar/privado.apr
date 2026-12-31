@@ -1,0 +1,5 @@
+tipo Secreto = registro { valor: Texto }
+
+público função publica() -> Texto {
+  retorne "oi"
+}

@@ -1,0 +1,5 @@
+// espera: APR503
+função f() -> Unidade {
+  verifique verdadeiro
+  retorne unidade
+}

@@ -1,0 +1,5 @@
+// espera: APR509
+função f() -> Inteiro {
+  pare
+  retorne 1
+}

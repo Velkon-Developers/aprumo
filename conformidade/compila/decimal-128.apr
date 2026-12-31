@@ -1,0 +1,18 @@
+// equivalência fatia 5: Decimal 128 bits, divisão e resto
+função principal(diário: Diário) -> Unidade {
+  diário.registrar((123456789012345678901234567890_12 + 0_01).para_texto())
+  diário.registrar((9999999999999999999999999999999999999_9 * 9_0).para_texto())
+  diário.registrar((1_0 / 3_0).para_texto())
+  diário.registrar((2_0 / 3_0).para_texto())
+  diário.registrar((1_00 / 2_0).para_texto())
+  diário.registrar((5_0 / 2_00).para_texto())
+  diário.registrar((5_50 % 2_0).para_texto())
+  diário.registrar((-5_50 % 2_0).para_texto())
+  diário.registrar((10_0 % 3_0).para_texto())
+  seja estouro = resultado(1_0 / 0_0)
+  diário.registrar(caso estouro {
+    Certo(valor) => valor.para_texto()
+    Erro(erro) => "erro"
+  })
+  retorne unidade
+}

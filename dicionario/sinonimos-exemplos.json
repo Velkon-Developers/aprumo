@@ -1,0 +1,124 @@
+{
+ "nota": "Seção de sinônimos do tesauro VERO pt-BR para os termos dos exemplos, usada quando dicionario/mapa.db não está presente. Mapa completo: baixar a fonte VERO do LibreOffice e rodar dicionario/indexar.py (ver dicionario/MAPA.md).",
+ "grupos": {
+  "loja": [
+   "casa, depósito, entreposto, hangar, hucharia, loja, mercearia",
+   "empório, loja, mercado, pavilhão",
+   "armazém, botoeira, classe, dinastia, domicílio, edificação, edifício, estirpe, família, fogo, habitação, lar, loja, mansão, morada, penates, prédio, propriedade, residência, teto, vivenda",
+   "armazém, loja, venda"
+  ],
+  "identidade": [
+   "alfinidade, conexão, conformidade, correlação, homologia, identidade, parentessco, paridade, relação, semelhança, similitude",
+   "identidade, veracidade, verdade",
+   "acordo, conformidade, consonância, harmonia, identidade",
+   "acordo, alfinidade, analogia, concerto, concordância, conexão, consubstanciação, correspondência, entendimento, harmonia, homogeneidade, identidade, igualdade, regularidade, resignação, semelhança, submissão, unanimidade, unidade",
+   "compensação, conformidade, equidade, equilíbrio, identidade, nível, paridade, similitude",
+   "analogia, conformidade, confronto, homogeneidade, identidade, imagem, imitação, paragão, parecença, parentessco, paridade, similitude",
+   "conformidade, exemplar, harmonia, identidade, um"
+  ],
+  "manutenção": [
+   "duração, manutenção",
+   "administração, finalidade, gerência, governo, linha, manutenção, mão, regime, rota, rumo",
+   "administração, direção, manutenção",
+   "alimento, manutenção, sustento"
+  ],
+  "cliente": [
+   "cliente, comitente",
+   "cliente"
+  ],
+  "desconto": [
+   "abatimento, dedução, desconto",
+   "abate, acabrunhamento, aniquilamento, atimia, baixa, consternação, declínio, dedução, depressão, derrubada, desalento, desanimo, desânimo, descaimento, desconto, diminuição, esmorecimento, fraqueza, humilhação, languidez, nostalgia, peso, postração, prostração, quebramento, quebrantamento",
+   "desconto",
+   "desconto, descontojuros, lucros, usura",
+   "cação, comité, desconto, encargo, encomenda, gratifí, incumbência, junta, jurisdição, mandato, missão, pagamento, percentagem, poder",
+   "abate, abatimento, conclusão, derivação, desconto, desfalque, diminuição, ilação, raciocínio",
+   "abatimento, corte, declinação, decrescimento, dedução, depressão, descida, desconto, desfalque, encurtamento, estreitamento, poda, quebra, redução, restrição, subtração, tara"
+  ],
+  "entrada": [
+   "aberta, boca, brecha, buraco, cavidade, cissura, começo, comissura, entrada, fenda, fenestra, greta, inauguração, início, instalação, janela, porta, postigo, princípio, rasgão",
+   "ádito, aproximação, assomo, comunicação, entrada, escala, ingresso, passagem, porta, promoção, trânsito",
+   "acesso, aproximação, entrada, limiar, porta, umbral",
+   "aceitação, adoção, entrada, ingressão, ingresso, introdução, recebimento, recepção",
+   "angra, boca, debrum, embocadura, entrada, fímbria, friso, lista, orla, raia, tira",
+   "carta, cédula, entrada, passagem, passe, recado",
+   "abertura, barra, embocadura, entrada",
+   "abertura, advento, alfa, arrebol, aurora, berço, embrião, entrada, estreia, exórdio, inauguração, incoação, infancia, iniciação, início, instalação, instauração, intróito, origem, prelúdio, primórdio, princípio, pródromo, raiz",
+   "aberta, asno, aso, campo, conjunção, conjuntura, enchança, entrada, faculdade, hora, lance, léu, maré, margem, momento, ocasião, oportunidade, pé",
+   "acesso, admissão, entrada, ingressão, passagem, porta",
+   "abertura, alfa, arrebol, aurora, começo, entrada, estreia, exórdio, inauguração, incoação, instalação, instauração, introdução, intróito, princípio, pródromo, rudimento",
+   "começo, entrada, entrudo, início, princípio, prólogo",
+   "entrada, peça, placa, sinal",
+   "ádito, batente, entrada, liminar, pórtico, soleira",
+   "asno, aso, atualidade, comenos, enchança, ensejo, entrada, época, feita, hora, instante, lazer, léu, margem, momento, motivo, oportunidade, quadra, tempo, turno, vagar, vez",
+   "asno, atualidade, brecha, cabimento, chance, conjuntura, enchança, ensejo, entrada, hora, léu, maré, margem, momento, ocasião, vez",
+   "acesso, acontecimento, bilhete, comunicação, conjuntura, entrada, episódio, galeria, ingresso, passadiço, porta, serventia, transcurso, transferência, transição, transito, transmigração, transmissão",
+   "abertura, acesso, ádito, caminho, entrada, ingresso, passagem",
+   "alpendre, átrio, entrada, limiar, portal, portaria, vestíbulo"
+  ],
+  "saída": [
+   "dispêndio, extração, gasto, saída",
+   "afastamento, egressão, retirada, saída",
+   "desculpa, escapadela, escapula, escusa, evasiva, fugida, inventiva, negaça, saída, subterfúgio",
+   "escapatória, evasão, fuga, saída",
+   "emigração, saída",
+   "arma, despacho, ideia, meio, rasgo, recurso, remédio, resolução, saída",
+   "arrancamento, consumo, evulsâo, extirpação, procura, saída, sorteio, venda",
+   "apartado, brincadeira, ida, jogo, largada, peça, pirraça, prélio, remessa, retirada, saída, serão, troça",
+   "ajuda, apelação, arma, auxílio, expediente, meio, reclamação, remédio, saída, venábulo",
+   "egresso, emigração, partida, retrocesso, saída",
+   "enterro, fimeral, saída",
+   "apelação, ardil, descarte, desculpa, digressão, escapatória, estratagema, evasiva, fuga, pretexto, prosopopéia, rodeio, saída, tergiversação",
+   "alienação, extração, mercearia, saída, vazão"
+  ],
+  "avulso": [
+   "avulso, desemparelhado, separado",
+   "acantoado, apartado, avulso, concentração, desacompanhado, insulado, interdito, retirado, separado, simples, singular, situar, só, solitário, sozinho",
+   "abjungido, acantoado, arredio, avulso, desadunado, desagarrado, desirmanado, desligado, desmembrado, disjungido, disjunto, diviso, escolhido, fechado, fendido, insulado, isolado, livre, retalhado, solto",
+   "abjungido, avulso, desagarrado, desamarrado, desatado, descosido, desfeito, desgarrado, despregado, desprendido, disjungido, folgado, largo, liberto, livre, movediço, pando, separado, soluto"
+  ],
+  "ajuda": [
+   "acréscimo, adição, aditamento, adjutório, ajuda, auxílio, subsídio",
+   "achega, ajuda, assistência, auxílio, aviamento, socorro",
+   "ajuda, amparo, apoio, arrimo, auxílio",
+   "aba, abrigo, achego, acostamento, adminículo, agasalho, ajuda, anteparo, apadrinhamento, apoio, arrimo, asilo, assistência, auxílio, baluarte, bordão, broquel, coluna, conchego, defesa, égide, encosto, escora, esteio, favor, fulcro, muro, patrocínio, proteção, resguardo, socorro, sustentáculo, tutela, tutoria",
+   "achego, acostamento, adminículo, ajuda, amparo, apoio, auxilio, conchego, encosto, escora, esteio, proteção, sustentáculo",
+   "adjutório, ajuda, ambulância, amparo, auditório, cooperação, presença, socorro",
+   "adjutório, ajuda, amparo, favor, socorro, subsídio, subvenção",
+   "achega, adjutório, adminículo, ajuda, amparo, aviamento, bafejo, concurso, conforto, cooperação, fautoria, fomento, mão, préstimo, proteção, recurso, reforço, socorro, subsídio, subvenção, suprimento",
+   "afluência, ajuda, auxílio, certame, coincidência, concorrência, conjunção, contingente, prova",
+   "ajuda, assistência, auxílio, socorro",
+   "acabamento, ajuda, auxilio, retoque",
+   "ajuda, auxílio, favor, proteção",
+   "ajuda, amabilidade, amor, amparo, apadrinhamento, auxílio, bafejo, benefício, benevolência, bondade, fautoria, graça, mercê, obrigação, obséquio, proteção, serviço, valimento",
+   "ajuda, auxílio, direção",
+   "ajuda, amparo, auspiciar, égide, proteção",
+   "aba, abrigo, agasalho, ajuda, amparo, apoio, arrimo, asilo, auspiciar, auxílio, bafejo, capa, custódia, defesa, égide, escora, fautoria, favor, fomento, garantia, paládio, patrocínio, pistolão, quartel, refúgio, socorro, tutela, tutoria",
+   "ajuda, apelação, arma, auxílio, expediente, meio, reclamação, remédio, saída, venábulo",
+   "ajuda, auxílio",
+   "adjutório, ajuda, amparo, apoio, assistência, auxílio, cooperação, proteção, salvamento, subsídio, valência"
+  ],
+  "comum": [
+   "comezinho, comum, corriqueiro, insignificante, ordinário, pueril, trivial, vulgar",
+   "chapa, comum, derrotado, serôdio, trilhado, vencido, vulgar",
+   "acanhado, chato, comum, grosseiro, ordinário, trivialvulgar",
+   "banal, caseiro, comum, simples, vulgar",
+   "comum, usual",
+   "clássico, comum, consuetudinârio, costumado, costumeiro, frequente, ordinário, regrado, sacramental, sôlito, usual",
+   "ato, banal, biltre, burguês, canalha, carregação, chinfrim, chué, comum, consuetudinârio, corriqueiro, espora, fúfio, grosseirão, habitual, indivíduo, inferior, mambembe, matado, normal, pangarê, pífio, plebeu, prosaico, punga, raso, refece, regular, reles, ruim, safado, soez, somenos, sórdido, tosco, traste, tratante, trivial, usual, valdevinos, vulgar, xendengue",
+   "comum",
+   "apregoado, auditório, comum, manifesto, notório, povo, sabido",
+   "banal, comum, corriqueiro, medíocre, ordinário, prosaico, vulgar, vulgarizado",
+   "comum, consuetudinârio, correntefluente, correntio, costumado, desfrutar, frequente, fruir, habitual, habitualusufrutuário, ordinário, pragmático, trilhado",
+   "banal, batido, cediço, chapa, comezinho, comum, conhecido, correntefluente, corriqueiro, fácil, ínfimo, medíocre, notório, ordinário, popular, prosaico, reles, sabido, soez, trivial",
+   "assoalhado, comum, divulgado, trivial",
+   "comum"
+  ],
+  "parceiro": [
+   "amigo, camarada, colega, comparsa, condiscípulo, confrade, consócio, contijbernal, cúmplice, esposo, parceiro",
+   "companheiro, conivente, parceiro, sócio",
+   "aliado, colaborador, companheiro, conivente, coniventes, coréu, parceiro, participante",
+   "comparsa, consócio, membro, parceiro, quínhoeiro"
+  ]
+ }
+}

@@ -1,0 +1,4 @@
+// espera: APR101
+função f() -> Unidade {
+  retorne unidade;
+}

@@ -1,0 +1,117 @@
+// equivalência fatia 19: malha triangular com normal suave,
+// grupo como objeto reutilizável e instância transformada —
+// mesmo pixel nos dois motores e perfis
+função mostra_pixel(diário: Diário, img: Imagem, x: Inteiro, y: Inteiro)
+    -> Unidade {
+  caso img.obter(x, y) {
+    Algum(cor) => diário.registrar(cor.para_hexadecimal())
+    Nenhum => diário.registrar("sem")
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja branco: Cor = Cor.rgb(255, 255, 255)
+  seja fosco: Material = Material.de(
+    branco, 0.8f, 0.0f, 0.0f, 0.0f
+  )
+  seja metal: Material = Material.de(
+    Cor.rgb(225, 185, 95), 0.2f, 0.9f, 0.0f, 0.2f
+  )
+  seja chão: Superfície = Superfície.de(
+    fosco,
+    Textura.xadrez(
+      Cor.rgb(75, 85, 70), Cor.rgb(45, 55, 42), 1.4f
+    )
+  )
+  seja cerâmica: Superfície = Superfície.de(
+    Material.de(branco, 0.35f, 0.0f, 0.3f, 0.0f),
+    Textura.ruído(
+      Ruído.com_semente(23),
+      Cor.rgb(190, 80, 45),
+      Cor.rgb(130, 45, 30),
+      3.0f
+    )
+  )
+  seja dourado: Superfície = Superfície.de(
+    metal, Textura.lisa(branco)
+  )
+  // Pirâmide de malha: 5 vértices, 6 triângulos, um índice
+  // inválido e um resto de índice que devem ser ignorados
+  seja pirâmide: Forma = Forma.malha(
+    [
+      Ponto3.de(-0.8f, 0.0f, -0.8f),
+      Ponto3.de(0.8f, 0.0f, -0.8f),
+      Ponto3.de(0.8f, 0.0f, 0.8f),
+      Ponto3.de(-0.8f, 0.0f, 0.8f),
+      Ponto3.de(0.0f, 1.3f, 0.0f)
+    ],
+    [
+      1, 0, 4, 2, 1, 4, 3, 2, 4, 0, 3, 4,
+      0, 1, 2, 0, 2, 3, 0, 1, 99, 7
+    ],
+    cerâmica
+  )
+  // Objeto definido uma vez: base de malha, haste e globo
+  seja lanterna: Forma = Forma.grupo([
+    pirâmide,
+    Forma.cilindro(
+      Ponto3.de(0.0f, 1.3f, 0.0f),
+      Vetor3.de(0.0f, 1.0f, 0.0f),
+      0.07f,
+      0.5f,
+      dourado
+    ),
+    Forma.esfera(Ponto3.de(0.0f, 1.95f, 0.0f), 0.28f, dourado)
+  ])
+  seja cena0: Cena = Cena.de(Cor.rgb(20, 24, 40))
+  seja cena1: Cena = cena0.com_forma(Forma.plano(
+    Ponto3.de(0.0f, 0.0f, 0.0f), Vetor3.de(0.0f, 1.0f, 0.0f), chão
+  ))
+  // O mesmo objeto, três instâncias transformadas
+  seja cena2: Cena = cena1.com_forma(lanterna.transformada(
+    Ponto3.de(-1.7f, 0.0f, -0.3f),
+    Vetor3.de(0.0f, 0.5f, 0.0f),
+    Vetor3.de(1.0f, 1.0f, 1.0f)
+  ))
+  seja cena3: Cena = cena2.com_forma(lanterna.transformada(
+    Ponto3.de(0.2f, 0.0f, 0.6f),
+    Vetor3.de(0.0f, -0.3f, 0.12f),
+    Vetor3.de(0.75f, 1.25f, 0.75f)
+  ))
+  seja cena4: Cena = cena3.com_forma(lanterna.transformada(
+    Ponto3.de(1.9f, 0.0f, -0.9f),
+    Vetor3.de(0.0f, 1.1f, 0.0f),
+    Vetor3.de(1.3f, 0.8f, 1.3f)
+  ))
+  // Escala zero nunca acerta, sem quebrar o render
+  seja cena5: Cena = cena4.com_forma(lanterna.transformada(
+    Ponto3.de(0.0f, 0.0f, 2.0f),
+    Vetor3.zero(),
+    Vetor3.de(0.0f, 1.0f, 1.0f)
+  ))
+  seja cena6: Cena = cena5.com_luz(Luz3.pontual(
+    Ponto3.de(3.5f, 4.5f, 4.5f),
+    Cor.rgb(255, 228, 185),
+    16.0f
+  ))
+  seja cena: Cena = cena6.com_luz(Luz3.ambiente(
+    Cor.rgb(95, 105, 135), 0.3f
+  ))
+  diário.registrar(cena.quantidade_formas().para_texto())
+  diário.registrar((lanterna == lanterna).para_texto())
+  seja câmera: Câmera = Câmera.de(
+    Ponto3.de(0.0f, 2.0f, 6.4f),
+    Ponto3.de(0.0f, 0.9f, 0.0f),
+    Vetor3.de(0.0f, 1.0f, 0.0f),
+    0.9f
+  )
+  seja imagem: Imagem = cena.renderizar(câmera, 56, 40, 2)
+  mostra_pixel(diário, imagem, 28, 20)
+  mostra_pixel(diário, imagem, 14, 24)
+  mostra_pixel(diário, imagem, 42, 16)
+  mostra_pixel(diário, imagem, 28, 36)
+  mostra_pixel(diário, imagem, 3, 3)
+  mostra_pixel(diário, imagem, 36, 28)
+  retorne unidade
+}

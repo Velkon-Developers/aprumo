@@ -1,0 +1,9 @@
+// espera: APR508
+tipo Situacao = variantes { Pendente, Pago }
+
+função f(s: Situacao) -> Texto {
+  retorne caso s {
+    _ => "qualquer"
+    Pago => "pago"
+  }
+}

@@ -1,0 +1,65 @@
+// equivalência fatia 8: lista e texto arborizados, tronco-DNA.
+// Versão velha intacta após acrescentar/concatenar, ramo a partir
+// da mesma versão sem sobrescrever o outro, galho conhecido pelo
+// selo em transformar/filtrar/reduzir/conter repetidos.
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar(atual))
+  }
+}
+
+função montar(restante: Inteiro, acumulado: Texto) -> Texto {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    montar(restante - 1, acumulado + "aprumo ")
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja velha = construir(0, 50, [])
+  seja nova = velha.acrescentar(999)
+  seja outra = velha.acrescentar(111)
+  diário.registrar(velha.quantidade().para_texto())
+  diário.registrar(caso velha.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  diário.registrar(caso nova.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  diário.registrar(caso outra.último() {
+    Algum(n) => n.para_texto()
+    Nenhum => "nenhum"
+  })
+  seja numeros = construir(0, 100, [])
+  seja dobrados = numeros.transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * 2
+  })
+  seja dobrados_de_novo = numeros.transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * 2
+  })
+  seja pares = dobrados.filtrar(função(n: Inteiro) -> Lógico {
+    retorne n % 4 == 0
+  })
+  seja soma = pares.reduzir(0, função(total: Inteiro, n: Inteiro) -> Inteiro {
+    retorne total + n
+  })
+  seja soma_de_novo = pares.reduzir(0, função(total: Inteiro, n: Inteiro) -> Inteiro {
+    retorne total + n
+  })
+  diário.registrar((soma + soma_de_novo).para_texto())
+  diário.registrar(dobrados_de_novo.conter(198).para_texto())
+  diário.registrar(dobrados_de_novo.conter(197).para_texto())
+  seja texto_velho = montar(100, "")
+  seja texto_novo = texto_velho + "fim"
+  seja texto_outro = texto_velho + "outro"
+  diário.registrar(texto_velho.quantidade().para_texto())
+  diário.registrar(texto_novo.quantidade().para_texto())
+  diário.registrar(texto_outro.conter("outro").para_texto())
+  diário.registrar(texto_velho.conter("fim").para_texto())
+  retorne unidade
+}

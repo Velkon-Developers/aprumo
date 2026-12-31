@@ -1,0 +1,4 @@
+// espera: APR103
+função f(a: Inteiro) -> Lógico {
+  retorne 1 < a < 3
+}

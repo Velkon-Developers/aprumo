@@ -1,0 +1,8 @@
+// espera: APR314
+função f(condicao: Lógico) -> Texto {
+  retorne se condicao {
+    "sim"
+  } senão {
+    42
+  }
+}

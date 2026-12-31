@@ -1,0 +1,7 @@
+público tipo Cliente = registro { nome: Texto, idade: Inteiro }
+
+público seja LIMITE: Inteiro = 18
+
+público função buscar(nome: Texto) -> Cliente {
+  retorne Cliente { nome: nome, idade: 29 }
+}

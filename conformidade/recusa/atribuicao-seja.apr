@@ -1,0 +1,6 @@
+// espera: APR504
+função f() -> Inteiro {
+  seja valor = 1
+  valor = 2
+  retorne valor
+}

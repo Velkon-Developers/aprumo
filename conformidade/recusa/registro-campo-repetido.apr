@@ -1,0 +1,4 @@
+// espera: APR302
+tipo Cliente = registro { nome: Texto }
+
+seja ANA: Cliente = Cliente { nome: "Ana", nome: "Bia" }

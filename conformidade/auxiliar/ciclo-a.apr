@@ -1,0 +1,5 @@
+importe "ciclo-b" { de_b }
+
+público função de_a() -> Texto {
+  retorne de_b()
+}
