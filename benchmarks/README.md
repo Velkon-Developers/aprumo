@@ -33,6 +33,12 @@ ferramenta instalada é pulado e nomeado pelo script.
 Máquina das medições publicadas (31/12/2026): x86_64, Linux
 7.0.0-58-generic; gcc 13.3.0; rustc 1.101.0; blood 0.0.28.
 
+O comparativo Aprumo × Blood × Rust × C abaixo é a medição de
+**31/12/2026** e **não foi refeito na v0.2** — sem novo x1
+comparativo, por decisão do projeto: as medições novas da v0.2
+(01/01/2027, seção no fim) são da própria ferramenta, sem
+adversário, e não atualizam nem confirmam a tabela antiga.
+
 ## Projeto grande — `grande.apr` / `grande.rs` / `grande.blood`
 
 Cenário: base de 20000 inteiros e texto de 4000 repetições de
@@ -123,3 +129,62 @@ e [`../provas/video-v3.mp4`](../provas/video-v3.mp4). Reproduzir
 os quadros exige as fontes Archivo (400/700/900) ao lado da
 fonte, que não vêm nesta pasta; narração e montagem MP4 são
 passos externos nomeados no cabeçalho da fonte.
+
+## Medições próprias da v0.2 (01/01/2027, sem adversário)
+
+Números medidos nesta máquina em 01/01/2027, sem novo x1
+contra outra linguagem. Ressalva geral: uma máquina, poucas
+repetições, programas pequenos — ordem de grandeza da
+ferramenta hoje, não promessa nem veredito.
+
+Suíte de conformidade na mesma data: **171/171** no projeto
+(rodada local de 01/01/2027, já com o Corvo Pet; no pacote
+público, 168/168 executáveis mais 1 prova de codificação
+inválida nomeada).
+
+### Latência da ferramenta e tamanho de binário
+
+Mediana de 3 repetições para `verificar`/`testar`; `compilar`
+é uma rodada ponta a ponta da ferramenta (inclui o `gcc` do
+sistema no passo final). Bruto em
+[`benchmark-2027-01-01.json`](benchmark-2027-01-01.json).
+
+| Programa | verificar | testar | compilar | Binário |
+|---|---:|---:|---:|---:|
+| `exemplos/saudacao.apr` | 0,157 s | 0,140 s | 1,958 s | 40.072 B |
+| `casa/orcamento.apr` (peça da casa, não vem no pacote) | 0,217 s | 0,187 s | 6,799 s | 203.376 B |
+| `exemplos/entrada.apr` | 0,139 s | 0,159 s | — (biblioteca sem `principal`: recusa APR404, correta) | — |
+
+### Ponto fixo do motor (autocompilação)
+
+Geração 0: a referência compila `motor/principal.apr`.
+Geração 1: o motor compila a si mesmo. Geração 2: a geração 1
+compila o mesmo. O C das gerações 1 e 2 é idêntico byte a byte
+(SHA-256
+`421650aa8bab093cf23d39df65ad879366d715e8d69b61f053b0fe11870f5fe6`,
+detalhe e limites em `../motor/BOOTSTRAP.md`): C de
+1.226.808 B, executável de ~1,79 MB, ~37–46 s por geração
+nesta máquina. É prova de ponto fixo, não medição de
+velocidade de compilação competitiva — 37–46 s é o número,
+sem maquiagem.
+
+### Contexto para IA e eval cego
+
+`aprumo contexto nucleo`: 24.754 B, sem arte/3D/vídeo
+(domínio próprio). Eval cego com modelo pequeno
+(gemini-3.1-flash-lite, tarefas novas, testes ocultos, uma
+rodada): contexto enxuto por tarefa fez pass@1 6/6 com
+2.269 tokens/tarefa, contra 7.220 do núcleo inteiro; bloco
+puxado pela ferramenta, 1.365 tokens e 5/6 (6/6 no retry);
+cabeçalho de selos, 1.283 tokens e 5/6. Amostra pequena, um
+modelo, uma rodada: método e número bruto, não veredito —
+detalhe e ressalvas no README da raiz.
+
+### Renderização da Vértice (antes/depois medido)
+
+`executar casa/vertice.apr` inteiro: 18,4 s antes, 3,583 s
+depois de medir onde o tempo ia (a grade do céu chamava
+`cor_em` 550.400 vezes; herói 13,479 s → 2,927 s, mesma
+fórmula em bandas de gradiente). PNG do herói: 115.789 B.
+Peça da casa, fora do pacote público; número vale como
+registro do método — medir antes de otimizar.
