@@ -12,7 +12,7 @@
 external texture: it is [`provas/corvo-v3.apr`](provas/corvo-v3.apr)
 computing light, material and feathers in the language itself,
 and the PNG is encoded by it. The launch reel likewise:
-[video](provas/video-v3.mp4) ·
+[video](https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3.mp4) ·
 [.apr source](provas/video-v3.apr).*
 
 ```apr
