@@ -92,7 +92,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 169/169** no projeto; neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
+v0.2 em construção aberta. **Suíte de conformidade: 171/171** no projeto (rodada de 01/01/2027, já com o Corvo Pet); neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
