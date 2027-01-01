@@ -1,0 +1,44 @@
+// Prova da fatia 23: analisa cada arquivo passado como argumento
+// com o motor em Aprumo (leitor + conferidor) e imprime uma linha
+// por arquivo: caminho|aceita ou caminho|recusa|APRxxx.
+// Arquivo que não é texto UTF-8 válido recusa APR001, como no
+// motor Python. Comparação aceita/recusa e código contra
+// ./aprumo/aprumo verificar é feita fora, arquivo a arquivo.
+
+importe "conferidor" { analisar }
+
+função código_do_diagnóstico(diagnóstico: Texto) -> Texto {
+  retorne caso diagnóstico.para_octetos().fatiar(5, 11).para_texto() {
+    Certo(código) => código
+    Erro(_) => "APR???"
+  }
+}
+
+função principal(arquivos: LeituraDeArquivos, diário: Diário, argumentos: Argumentos) -> Unidade {
+  variável aceitas: Inteiro = 0
+  variável recusas: Inteiro = 0
+  para cada caminho em argumentos.lista() {
+    seja veredito = caso arquivos.ler_texto(caminho) {
+      Certo(fonte) => caso analisar(fonte) {
+        Certo(_ast) => "aceita"
+        Erro(diagnóstico) => "recusa|" + código_do_diagnóstico(diagnóstico)
+      }
+      Erro(falha) => caso falha {
+        NãoÉTexto(_) => "recusa|APR001"
+        NãoEncontrado(_) => "erro-leitura|NãoEncontrado"
+        SemPermissão(_) => "erro-leitura|SemPermissão"
+        ForaDoAlcance(_) => "erro-leitura|ForaDoAlcance"
+        FalhaDoSistema(_) => "erro-leitura|FalhaDoSistema"
+      }
+    }
+    se veredito == "aceita" {
+      aceitas = aceitas + 1
+    } senão {
+      recusas = recusas + 1
+    }
+    diário.registrar(caminho + "|" + veredito)
+  }
+  diário.registrar("total|aceitas=" + aceitas.para_texto() +
+    "|recusas=" + recusas.para_texto())
+  retorne unidade
+}

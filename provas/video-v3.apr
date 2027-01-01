@@ -1,0 +1,480 @@
+// Vídeo vertical da Velkon sobre a Aprumo v3 — arquitetura de
+// roteiro/animação de reel de referência
+// (gancho paradoxal, capítulos numerados curtos, demonstração
+// animada por capítulo sincronizada com a narração, prova
+// lado a lado, repositório como prova, fecho comentário ->
+// Direct), roteiro e texto originais nossos. Maquinário
+// Velkon como receita/dado, quadros renderizados pela Aprumo
+// com fonte TTF verdadeira (seção 7.15), narração Charon grave/calorosa com
+// direção rápida de apresentador (58,96 s, montagem 1,15×), montagem MP4 por FFmpeg.
+// Reproduzir exige fontes/Archivo-{400,700,900}.ttf ao lado
+// (não incluídas nesta pasta) e narração/montagem externas.
+
+função obs(alfa: Inteiro) -> Cor { retorne Cor.rgba(14, 13, 12, alfa) }
+função obs2(alfa: Inteiro) -> Cor { retorne Cor.rgba(29, 24, 18, alfa) }
+função osso(alfa: Inteiro) -> Cor { retorne Cor.rgba(243, 237, 227, alfa) }
+função cobre(alfa: Inteiro) -> Cor { retorne Cor.rgba(196, 122, 66, alfa) }
+função cobre_l(alfa: Inteiro) -> Cor { retorne Cor.rgba(255, 194, 122, alfa) }
+função mut(alfa: Inteiro) -> Cor { retorne Cor.rgba(167, 155, 138, alfa) }
+função linha_cor(alfa: Inteiro) -> Cor { retorne Cor.rgba(58, 51, 42, alfa) }
+
+função alfa_de(parte: Flutuante) -> Inteiro {
+  seja c: Resultado<Inteiro, ErroDeConta> =
+    (parte.limitar(0.0f, 1.0f) * 255.0f).arredondar().para_inteiro()
+  retorne caso c { Certo(n) => n.limitar(0, 255) Erro(_) => 255 }
+}
+função ease(x: Flutuante) -> Flutuante {
+  seja c: Flutuante = x.limitar(0.0f, 1.0f)
+  retorne 1.0f - (1.0f - c) * (1.0f - c) * (1.0f - c)
+}
+função ease_back(x: Flutuante) -> Flutuante {
+  seja c: Flutuante = x.limitar(0.0f, 1.0f)
+  seja k: Flutuante = 1.70158f
+  seja d: Flutuante = c - 1.0f
+  retorne 1.0f + (k + 1.0f) * d * d * d + k * d * d
+}
+
+// texto centrado em cx, y = linha de base
+função centrado(m: MontadorDeImagem, f: Fonte, texto: Texto,
+    cx: Flutuante, y: Flutuante, tamanho: Flutuante,
+    cor: Cor) -> Unidade {
+  seja larg: Flutuante = f.largura(texto, tamanho)
+  m.texto_fonte(f, texto, cx - larg / 2.0f, y, tamanho, cor)
+  retorne unidade
+}
+// kicker com tracking, como nos vídeos da Velkon
+função tracking(m: MontadorDeImagem, f: Fonte, texto: Texto,
+    cx: Flutuante, y: Flutuante, tamanho: Flutuante,
+    extra: Flutuante, cor: Cor) -> Unidade {
+  seja larg: Flutuante = f.largura(texto, tamanho) +
+    extra * (texto.quantidade() - 1).para_flutuante()
+  variável x: Flutuante = cx - larg / 2.0f
+  para cada ch em texto.separar("") {
+    m.texto_fonte(f, ch, x, y, tamanho, cor)
+    x = x + f.largura(ch, tamanho) + extra
+  }
+  retorne unidade
+}
+
+função selo_ok(m: MontadorDeImagem, x: Flutuante, y: Flutuante,
+    parte: Flutuante) -> Unidade {
+  m.círculo(Ponto.de(x, y), 24.0f, cobre(alfa_de(parte)))
+  m.linha(Ponto.de(x - 11.0f, y + 1.0f), Ponto.de(x - 3.0f, y + 10.0f),
+    6.0f, obs(alfa_de(parte)))
+  m.linha(Ponto.de(x - 3.0f, y + 10.0f), Ponto.de(x + 13.0f, y - 11.0f),
+    6.0f, obs(alfa_de(parte)))
+  retorne unidade
+}
+
+// cartão da tela do celular, cascata fade+subida (receita Velkon)
+função cartão_tela(m: MontadorDeImagem, f700: Fonte, f400: Fonte,
+    y: Flutuante, rótulo: Texto, sub: Texto,
+    parte: Flutuante) -> Unidade {
+  se parte <= 0.0f { retorne unidade } senão { }
+  seja dy: Flutuante = (1.0f - parte) * 46.0f
+  seja a: Inteiro = alfa_de(parte)
+  m.cartão(305.0f, y + dy, 470.0f, 148.0f, 30.0f, obs(a),
+    Cor.rgba(0, 0, 0, 120))
+  m.retângulo_contorno(305.0f, y + dy, 470.0f, 148.0f, 2.0f, linha_cor(a))
+  m.texto_fonte(f700, rótulo, 339.0f, y + dy + 66.0f, 33.0f, osso(a))
+  m.texto_fonte(f400, sub, 339.0f, y + dy + 112.0f, 26.0f, mut(a))
+  selo_ok(m, 711.0f, y + dy + 74.0f, parte)
+  retorne unidade
+}
+
+// barra rotulada crescendo com a narração
+função barra_teste(m: MontadorDeImagem, f700: Fonte,
+    y: Flutuante, rótulo: Texto, valor: Texto,
+    fração: Flutuante, parte: Flutuante, destaque: Lógico) -> Unidade {
+  seja a: Inteiro = alfa_de(parte)
+  m.texto_fonte(f700, rótulo, 339.0f, y, 30.0f, osso(a))
+  seja larg: Flutuante = f700.largura(valor, 30.0f)
+  m.texto_fonte(f700, valor, 741.0f - larg, y, 30.0f,
+    se destaque { cobre_l(a) } senão { mut(a) })
+  m.retângulo_arredondado(339.0f, y + 18.0f, 402.0f, 22.0f, 11.0f,
+    linha_cor(a))
+  seja w: Flutuante = 402.0f * fração * ease(parte)
+  se w > 22.0f {
+    m.retângulo_arredondado(339.0f, y + 18.0f, w, 22.0f, 11.0f,
+      se destaque { cobre(a) } senão { mut(a) })
+  } senão { }
+  retorne unidade
+}
+
+função seta(m: MontadorDeImagem, x1: Flutuante, x2: Flutuante,
+    y: Flutuante, parte: Flutuante) -> Unidade {
+  seja a: Inteiro = alfa_de(parte)
+  seja ponta: Flutuante = x1 + (x2 - x1) * ease(parte)
+  m.linha(Ponto.de(x1, y), Ponto.de(ponta, y), 7.0f, cobre(a))
+  m.polígono([Ponto.de(ponta, y - 16.0f), Ponto.de(ponta + 26.0f, y),
+    Ponto.de(ponta, y + 16.0f)], cobre(a))
+  retorne unidade
+}
+
+função tela(m: MontadorDeImagem, f400: Fonte, f700: Fonte,
+    f900: Fonte, batida: Inteiro, p: Flutuante,
+    t: Flutuante) -> Unidade {
+  m.retângulo_arredondado(261.0f, 341.0f, 558.0f, 1235.0f, 67.0f, obs2(255))
+  seja cab: Texto = caso batida {
+    0 => "E SE FOSSE AO CONTRÁRIO?"
+    1 => "01 · FEITA POR IA"
+    2 => "02 · PORTUGUÊS INTEIRO"
+    3 => "03 · CÓDIGO QUE SE LÊ"
+    4 => "04 · ERRO É VALOR"
+    5 => "05 · IMAGEM É DADO"
+    6 => "06 · A INTÉRPRETE"
+    7 => "07 · TESTE CURTO"
+    8 => "08 · PROJETO GRANDE"
+    9 => "09 · CÓDIGO ABERTO"
+    _ => "COMENTA APRUMO"
+  }
+  m.texto_fonte(f700, cab, 305.0f, 437.0f, 29.0f, cobre_l(255))
+  m.círculo(Ponto.de(755.0f, 423.0f), 20.0f, cobre(255))
+  caso batida {
+    0 => {
+      // gancho: IA e código trocando de lugar
+      seja s: Flutuante = ease_back((p * 2.4f).limitar(0.0f, 1.0f))
+      centrado(m, f900, "IA", 540.0f, 640.0f, 170.0f * s.limitar(0.05f, 1.15f), osso(255))
+      seta(m, 440.0f, 600.0f, 700.0f, (p - 0.15f) * 2.6f)
+      centrado(m, f900, "código", 540.0f, 790.0f, 84.0f * s.limitar(0.05f, 1.15f), osso(255))
+      cartão_tela(m, f700, f400, 880.0f, "Não o contrário",
+        "linguagem feita pra IA", ease((p - 0.25f) * 3.0f))
+      cartão_tela(m, f700, f400, 1070.0f, "APRUMO",
+        "nasceu assim", ease((p - 0.45f) * 3.0f))
+    }
+    1 => {
+      seja s: Flutuante = ease_back((p * 2.6f).limitar(0.0f, 1.0f))
+      centrado(m, f900, "APRUMO", 540.0f, 660.0f,
+        104.0f * s.limitar(0.05f, 1.15f), osso(255))
+      m.retângulo(470.0f, 700.0f, 140.0f, 6.0f, cobre(255))
+      cartão_tela(m, f700, f400, 780.0f, "Nasceu de uma IA",
+        "para IA tirar o melhor de si", ease((p - 0.15f) * 3.2f))
+      cartão_tela(m, f700, f400, 970.0f, "Velkon Developers",
+        "ecossistema nosso", ease((p - 0.35f) * 3.2f))
+    }
+    2 => {
+      cartão_tela(m, f700, f400, 540.0f, "função · seja · caso",
+        "palavra-chave em português", ease(p * 3.2f))
+      cartão_tela(m, f700, f400, 730.0f, "Texto · Decimal · Lista",
+        "tipo em português", ease((p - 0.18f) * 3.2f))
+      cartão_tela(m, f700, f400, 920.0f, "ErroDeConta",
+        "erro em português", ease((p - 0.36f) * 3.2f))
+      cartão_tela(m, f700, f400, 1110.0f, "Sem palavra trocada",
+        "segue o português", ease((p - 0.54f) * 3.2f))
+    }
+    3 => {
+      // código digitando sincronizado
+      seja linha1: Texto = "seja preço = 19_90"
+      seja linha2: Texto = "seja teto = 64 milhões"
+      seja linha3: Texto = "seja desconto = 10%"
+      seja total: Inteiro = linha1.quantidade() + linha2.quantidade() +
+        linha3.quantidade()
+      seja bruto: Flutuante = p * 1.15f * total.para_flutuante()
+      seja feitos: Inteiro = caso bruto.arredondar().para_inteiro() {
+        Certo(n) => n Erro(_) => total }
+      m.cartão(305.0f, 540.0f, 470.0f, 430.0f, 30.0f, obs(255),
+        Cor.rgba(0, 0, 0, 120))
+      m.retângulo_contorno(305.0f, 540.0f, 470.0f, 430.0f, 2.0f, linha_cor(255))
+      variável usados: Inteiro = 0
+      para cada par em [[linha1, "0"], [linha2, "1"], [linha3, "2"]] {
+        seja txt: Texto = caso par.obter(0) { Algum(v) => v Nenhum => "" }
+        seja idx: Inteiro = caso par.obter(1) {
+          Algum(v) => caso Inteiro.analisar(v) { Certo(n) => n Erro(_) => 0 }
+          Nenhum => 0 }
+        seja mostra: Inteiro = (feitos - usados).limitar(0, txt.quantidade())
+        variável parcial: Texto = ""
+        variável ci: Inteiro = 0
+        para cada ch em txt.separar("") {
+          se ci < mostra { parcial = parcial + ch } senão { }
+          ci = ci + 1
+        }
+        m.texto_fonte(f700, parcial, 345.0f,
+          650.0f + idx.para_flutuante() * 120.0f, 36.0f, osso(255))
+        usados = usados + txt.quantidade()
+      }
+      cartão_tela(m, f700, f400, 1060.0f, "Como se fala",
+        "sem fileira de zeros", ease((p - 0.55f) * 3.0f))
+    }
+    4 => {
+      cartão_tela(m, f700, f400, 560.0f, "Resultado: Certo ou Erro",
+        "erro é valor, não exceção", ease(p * 3.2f))
+      cartão_tela(m, f700, f400, 760.0f, "arquivos: Leitura",
+        "capacidade é parâmetro", ease((p - 0.22f) * 3.2f))
+      cartão_tela(m, f700, f400, 960.0f, "Nada entra escondido",
+        "assinatura declara o efeito", ease((p - 0.44f) * 3.2f))
+    }
+    5 => {
+      // formas orbitando: malha, luz e câmera como dado
+      para cada i em Intervalo.de(0, 7) {
+        seja ang: Flutuante = t * 1.4f + i.para_flutuante() * 0.897f
+        seja raio: Flutuante = 150.0f + (i % 3).para_flutuante() * 42.0f
+        seja px: Flutuante = 540.0f + ang.cosseno() * raio
+        seja py: Flutuante = 760.0f + ang.seno() * raio * 0.72f
+        m.círculo(Ponto.de(px, py), 34.0f + (i % 3).para_flutuante() * 14.0f,
+          se i % 2 == 0 { cobre(235) } senão { osso(210) })
+      }
+      m.círculo(Ponto.de(540.0f, 760.0f), 62.0f, cobre_l(255))
+      cartão_tela(m, f700, f400, 1080.0f, "Este vídeo",
+        "renderizado pela Aprumo", ease((p - 0.4f) * 3.0f))
+    }
+    6 => {
+      cartão_tela(m, f700, f400, 540.0f, "exception · null",
+        "língua estrangeira", ease(p * 3.2f))
+      seta(m, 420.0f, 620.0f, 760.0f, (p - 0.2f) * 2.6f)
+      cartão_tela(m, f700, f400, 840.0f, "Resultado · Nenhum",
+        "sentido, não palavra", ease((p - 0.4f) * 3.2f))
+      cartão_tela(m, f700, f400, 1040.0f, "A intérprete negocia",
+        "produto pronto, trazido pra casa", ease((p - 0.58f) * 3.2f))
+    }
+    7 => {
+      centrado(m, f900, "EMPATE", 540.0f, 620.0f, 92.0f, osso(255))
+      barra_teste(m, f700, 740.0f, "lista Aprumo", "1,6 ms",
+        1.6f / 1.6f, (p - 0.1f) * 2.6f, verdadeiro)
+      barra_teste(m, f700, 860.0f, "lista Rust", "1,3 ms",
+        1.3f / 1.6f, (p - 0.25f) * 2.6f, falso)
+      barra_teste(m, f700, 980.0f, "lista Blood", "1,1 ms",
+        1.1f / 1.6f, (p - 0.4f) * 2.6f, falso)
+      cartão_tela(m, f700, f400, 1130.0f, "Sem maquiagem",
+        "conta 2,6 · 3,1 · 3,8 = partida", ease((p - 0.55f) * 3.0f))
+    }
+    8 => {
+      centrado(m, f900, "VENCEMOS", 540.0f, 620.0f, 74.0f, osso(255))
+      barra_teste(m, f700, 740.0f, "Aprumo árvore", "86,5 ms",
+        86.5f / 780.1f, (p - 0.08f) * 2.6f, verdadeiro)
+      barra_teste(m, f700, 860.0f, "Blood", "108,6 ms",
+        108.6f / 780.1f, (p - 0.22f) * 2.6f, falso)
+      barra_teste(m, f700, 980.0f, "Rust", "780,1 ms",
+        1.0f, (p - 0.36f) * 2.6f, falso)
+      cartão_tela(m, f700, f400, 1130.0f, "6.000 versões · 9,2 MiB",
+        "um cenário só · Blood pré-alfa", ease((p - 0.55f) * 3.0f))
+    }
+    9 => {
+      m.cartão(305.0f, 560.0f, 470.0f, 520.0f, 30.0f, obs(255),
+        Cor.rgba(0, 0, 0, 120))
+      m.retângulo_contorno(305.0f, 560.0f, 470.0f, 520.0f, 2.0f, linha_cor(255))
+      m.texto_fonte(f700, "Velkon-Developers", 345.0f, 660.0f, 34.0f, mut(255))
+      m.texto_fonte(f900, "aprumo", 345.0f, 760.0f, 72.0f, osso(255))
+      m.texto_fonte(f400, "Linguagem em português,", 345.0f, 850.0f, 30.0f, mut(255))
+      m.texto_fonte(f400, "feita por IA para IA.", 345.0f, 900.0f, 30.0f, mut(255))
+      seja a: Inteiro = alfa_de(ease((p - 0.3f) * 3.0f))
+      m.círculo(Ponto.de(375.0f, 990.0f), 16.0f, cobre(a))
+      m.texto_fonte(f700, "Apache-2.0 · aberto", 410.0f, 1002.0f, 30.0f, osso(a))
+      cartão_tela(m, f700, f400, 1160.0f, "Comunidade junto",
+        "github.com/Velkon-Developers/aprumo", ease((p - 0.5f) * 3.0f))
+    }
+    _ => {
+      // Direct de exemplo + CTA
+      cartão_tela(m, f700, f400, 540.0f, "você comentou",
+        "comentário na peça", ease(p * 3.2f))
+      seta(m, 420.0f, 620.0f, 760.0f, (p - 0.18f) * 2.6f)
+      cartão_tela(m, f700, f400, 840.0f, "Direct chegou",
+        "O caminho da Aprumo chegou.", ease((p - 0.36f) * 3.2f))
+      seja bw: Flutuante = 400.0f * ease((p - 0.5f) * 3.0f)
+      se bw > 4.0f {
+        m.retângulo_arredondado(540.0f - bw / 2.0f, 1130.0f, bw, 88.0f,
+          44.0f, cobre(255))
+        se bw > 330.0f {
+          centrado(m, f700, "Comenta APRUMO", 540.0f, 1188.0f, 36.0f, obs(255))
+        } senão { }
+      } senão { }
+      centrado(m, f700, "VELKON DEVELOPERS", 540.0f, 1330.0f, 30.0f, cobre_l(255))
+    }
+  }
+  m.retângulo_arredondado(459.0f, 357.0f, 162.0f, 48.0f, 24.0f,
+    Cor.rgba(5, 5, 5, 255))
+  m.círculo(Ponto.de(585.0f, 381.0f), 8.0f, Cor.rgba(28, 34, 44, 255))
+  retorne unidade
+}
+
+// legenda com palavra destacada acompanhando a narração
+função legenda_linha(m: MontadorDeImagem, f700: Fonte, texto: Texto,
+    y: Flutuante, fração: Flutuante) -> Unidade {
+  seja palavras: Lista<Texto> = texto.separar(" ")
+  seja espaço: Flutuante = f700.largura(" ", 42.0f)
+  variável total: Flutuante = 0.0f
+  para cada pal em palavras { total = total + f700.largura(pal, 42.0f) + espaço }
+  variável x: Flutuante = 540.0f - (total - espaço) / 2.0f
+  variável i: Inteiro = 0
+  para cada pal em palavras {
+    seja acesa: Lógico =
+      i.para_flutuante() < fração * palavras.quantidade().para_flutuante()
+    m.texto_fonte(f700, pal, x, y, 42.0f,
+      se acesa { cobre_l(255) } senão { osso(255) })
+    x = x + f700.largura(pal, 42.0f) + espaço
+    i = i + 1
+  }
+  retorne unidade
+}
+
+função quadro(base: Imagem, f400: Fonte, f700: Fonte, f900: Fonte,
+    batida: Inteiro, p: Flutuante, t: Flutuante,
+    inícios: Lista<Inteiro>, fins: Lista<Inteiro>) -> Imagem {
+  variável m: MontadorDeImagem = base.montador()
+  para cada i em Intervalo.de(0, 42) {
+    seja px: Flutuante = (i.para_flutuante() * 173.3f) % 1080.0f
+    seja ciclo: Flutuante = (t * (13.0f + (i % 5).para_flutuante() * 6.0f) +
+      i.para_flutuante() * 211.0f) % 2000.0f
+    seja py: Flutuante = 1920.0f - ciclo - 40.0f
+    seja r: Flutuante = 1.5f + (i % 3).para_flutuante()
+    m.círculo(Ponto.de(px, py), r, cobre_l(55 + (i % 4) * 28))
+  }
+  seja título1: Texto = caso batida {
+    0 => "E SE FOSSE"
+    1 => "FEITA POR IA"
+    2 => "PORTUGUÊS"
+    3 => "CÓDIGO"
+    4 => "ERRO"
+    5 => "IMAGEM"
+    6 => "A INTÉRPRETE"
+    7 => "TESTE CURTO:"
+    8 => "PROJETO GRANDE:"
+    9 => "CÓDIGO"
+    _ => "COMENTA"
+  }
+  seja título2: Texto = caso batida {
+    0 => "AO CONTRÁRIO?"
+    1 => "PARA IA"
+    2 => "INTEIRO"
+    3 => "QUE SE LÊ"
+    4 => "É VALOR"
+    5 => "É DADO"
+    6 => "NEGOCIA"
+    7 => "EMPATE"
+    8 => "VENCEMOS"
+    9 => "ABERTO"
+    _ => "APRUMO"
+  }
+  tracking(m, f700, "VELKON DEVELOPERS", 540.0f, 92.0f, 30.0f, 6.0f,
+    cobre_l(255))
+  seja sobe: Flutuante = (1.0f - ease(p * 3.4f)) * 34.0f
+  centrado(m, f900, título1, 540.0f, 176.0f + sobe, 68.0f, osso(255))
+  centrado(m, f900, título2, 540.0f, 254.0f + sobe, 68.0f, osso(255))
+  m.cartão(250.0f, 330.0f, 580.0f, 1257.0f, 78.0f, linha_cor(255),
+    Cor.rgba(0, 0, 0, 175))
+  m.retângulo_arredondado(252.0f, 332.0f, 576.0f, 1253.0f, 76.0f,
+    Cor.rgba(107, 91, 69, 140))
+  tela(m, f400, f700, f900, batida, p, t)
+  seja leg1: Texto = caso batida {
+    0 => "E se a linguagem fosse feita pra IA,"
+    1 => "Um. A Aprumo nasceu de uma IA,"
+    2 => "Dois. Tudo em português: palavra-chave,"
+    3 => "Três. Dezenove e noventa se escreve"
+    4 => "Quatro. Erro é valor,"
+    5 => "Cinco. Imagem também é dado: malha,"
+    6 => "Seis. Produto pronto em outra língua?"
+    7 => "Sete. No teste curto, empatamos"
+    8 => "Oito. No projeto grande, vencemos"
+    9 => "Nove. E já está aberto no GitHub,"
+    _ => "Comenta APRUMO que o caminho"
+  }
+  seja leg2: Texto = caso batida {
+    0 => "e não o contrário?"
+    1 => "para IA tirar o melhor de si."
+    2 => "tipo, biblioteca e erro."
+    3 => "como se fala. 64 milhões sem zeros."
+    4 => "capacidade é parâmetro."
+    5 => "material, luz e câmera na mesma língua."
+    6 => "A intérprete traz o sentido."
+    7 => "na vizinhança com Rust e Blood."
+    8 => "86,5 contra 108,6 e 780,1 ms."
+    9 => "Apache 2.0, comunidade junto."
+    _ => "chega no seu Direct."
+  }
+  legenda_linha(m, f700, leg1, 1688.0f, (p * 1.7f).limitar(0.0f, 1.0f))
+  legenda_linha(m, f700, leg2, 1742.0f,
+    ((p - 0.45f) * 1.9f).limitar(0.0f, 1.0f))
+  para cada i em Intervalo.de(0, 11) {
+    seja x0: Flutuante = 100.0f + i.para_flutuante() * (880.0f / 11.0f)
+    seja larg: Flutuante = 880.0f / 11.0f - 10.0f
+    m.retângulo_arredondado(x0, 1852.0f, larg, 10.0f, 5.0f, linha_cor(255))
+    seja ini: Inteiro = caso inícios.obter(i) { Algum(v) => v Nenhum => 0 }
+    seja fim: Inteiro = caso fins.obter(i) { Algum(v) => v Nenhum => 1 }
+    seja atual: Flutuante = t * 30.0f
+    se atual >= ini.para_flutuante() {
+      seja frac: Flutuante = ((atual - ini.para_flutuante()) /
+        (fim - ini).para_flutuante()).limitar(0.0f, 1.0f)
+      m.retângulo_arredondado(x0, 1852.0f,
+        (larg * frac).limitar(12.0f, larg), 10.0f, 5.0f, cobre(255))
+    } senão { }
+  }
+  retorne m.congelar()
+}
+
+função carrega_fonte(leitura: LeituraDeArquivos, caminho: Texto)
+    -> Resultado<Fonte, Texto> {
+  retorne caso leitura.ler_octetos(caminho) {
+    Certo(octetos) => caso Fonte.de(octetos) {
+      Certo(fonte) => Certo(fonte)
+      Erro(_) => Erro("fonte inválida: " + caminho)
+    }
+    Erro(_) => Erro("arquivo não lido: " + caminho)
+  }
+}
+
+função nome_quadro(n: Inteiro) -> Texto {
+  seja s: Texto = n.para_texto()
+  retorne caso s.quantidade() {
+    1 => "quadros-aprumo-v3/f000" + s + ".png"
+    2 => "quadros-aprumo-v3/f00" + s + ".png"
+    3 => "quadros-aprumo-v3/f0" + s + ".png"
+    _ => "quadros-aprumo-v3/f" + s + ".png"
+  }
+}
+
+função principal(argumentos: Argumentos, diário: Diário,
+    leitura: LeituraDeArquivos,
+    escrita: EscritaDeArquivos) -> Resultado<Unidade, Texto> {
+  seja args: Lista<Texto> = argumentos.lista()
+  seja início_pedaço: Inteiro = caso args.obter(0) {
+    Algum(v) => caso Inteiro.analisar(v) { Certo(n) => n Erro(_) => 0 }
+    Nenhum => 0
+  }
+  seja fim_pedaço: Inteiro = caso args.obter(1) {
+    Algum(v) => caso Inteiro.analisar(v) { Certo(n) => n Erro(_) => 1559 }
+    Nenhum => 1559
+  }
+  seja f400: Fonte = tente carrega_fonte(leitura, "fontes/Archivo-400.ttf")
+  seja f700: Fonte = tente carrega_fonte(leitura, "fontes/Archivo-700.ttf")
+  seja f900: Fonte = tente carrega_fonte(leitura, "fontes/Archivo-900.ttf")
+  variável fundo_m: MontadorDeImagem =
+    Imagem.criar(1080, 1920, obs(255)).montador()
+  para cada anel em Intervalo.de(0, 14) {
+    seja raio: Flutuante = 620.0f - anel.para_flutuante() * 42.0f
+    fundo_m.círculo(Ponto.de(540.0f, 1010.0f), raio, cobre(9))
+  }
+  seja base: Imagem = fundo_m.congelar().desfocar(60.0f)
+  // batidas da narração real (58,96 s / 1,15 + 0,7 s, 30 fps), pesos
+  // pelas palavras de cada capítulo
+  seja inícios: Lista<Inteiro> =
+    [0, 102, 220, 347, 491, 576, 737, 873, 983, 1254, 1381]
+  seja fins: Lista<Inteiro> =
+    [102, 220, 347, 491, 576, 737, 873, 983, 1254, 1381, 1559]
+  caso escrita.criar_pasta("quadros-aprumo-v3") {
+    Certo(_) => diário.registrar("pasta certa")
+    Erro(_) => diário.registrar("pasta já existe ou erro")
+  }
+  para cada n em Intervalo.de(início_pedaço, fim_pedaço) {
+    variável batida: Inteiro = 10
+    para cada i em Intervalo.de(0, 11) {
+      seja ini: Inteiro = caso inícios.obter(i) { Algum(v) => v Nenhum => 0 }
+      seja fim: Inteiro = caso fins.obter(i) { Algum(v) => v Nenhum => 1 }
+      se n >= ini e n < fim { batida = i } senão { }
+    }
+    seja ini_b: Inteiro = caso inícios.obter(batida) {
+      Algum(v) => v Nenhum => 0 }
+    seja fim_b: Inteiro = caso fins.obter(batida) {
+      Algum(v) => v Nenhum => 1 }
+    seja p: Flutuante = (n - ini_b).para_flutuante() /
+      (fim_b - ini_b).para_flutuante()
+    seja img: Imagem = quadro(base, f400, f700, f900, batida, p,
+      n.para_flutuante() / 30.0f, inícios, fins)
+    caso escrita.escrever_octetos(nome_quadro(n), img.para_png()) {
+      Certo(_) => { }
+      Erro(_) => diário.registrar("erro quadro " + n.para_texto())
+    }
+    se n % 200 == 0 { diário.registrar("quadro " + n.para_texto()) }
+    senão { }
+  }
+  diário.registrar("pedaço certo")
+  retorne Certo(unidade)
+}

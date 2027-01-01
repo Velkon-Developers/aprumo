@@ -1,0 +1,2137 @@
+// Leitor da Aprumo escrito em Aprumo — fatia 23, motor auto-hospedeiro.
+//
+// Peça: análise léxica e sintática. A conferência de nomes, tipos,
+// capacidades e caso mora em conferidor.apr, que expõe a interface
+// pública analisar(fonte: Texto) -> Resultado<Texto, Texto> da fatia.
+// Aqui, analisar_sintaxe(fonte) devolve a AST ou o diagnóstico.
+//
+// Formato da AST: S-expressões textuais estáveis, um nó por parêntese:
+//
+//   nó    = "(" espécie "@" linha ":" coluna [valor] { nó } ")"
+//   valor = texto entre aspas, com escapes \" \\ \n \t \r e \u{...}
+//
+// linha e coluna contam de 1; coluna conta pontos de código Unicode.
+// O valor, quando existe, é sempre o primeiro item depois da posição;
+// filhos são sempre nós entre parênteses. Espécies:
+//
+//   programa (valor: nome do módulo ou "")
+//   importe (valor: caminho; filhos: nome-importado)
+//   nome-importado (valor: nome)
+//   tipo-registro / tipo-variantes (valor: nome; filhos: campo/variante)
+//   tipo-distinto / tipo-sem-corpo (valor: nome; filho: tipo)
+//   campo (valor: nome; filho: tipo)
+//   variante (valor: nome; filhos: tipo do conteúdo)
+//   constante / seja / variável (valor: nome; filhos: [tipo] expressão)
+//   função (valor: nome; filhos: parâmetros, tipo, bloco)
+//   função-anônima (filhos: parâmetros, tipo, bloco)
+//   parâmetros (filhos: parâmetro)   parâmetro (valor: nome; filho: tipo)
+//   tipo (valor: tipo canônico sem espaços, ex. "Lista<Texto>",
+//         "Resultado<Texto,ErroDeArquivo>", "(Texto)->Lógico")
+//   teste (valor: nome; filho: bloco)
+//   bloco (filhos: comandos)
+//   atribuição (valor: nome; filho: expressão)
+//   retorne / verifique / tente / resultado (filho: expressão)
+//   para-cada (valor: nome ou "nome,índice"; filhos: coleção, bloco)
+//   pare / continue
+//   inteiro / decimal / flutuante / texto / lógico (valor: literal;
+//         número com escala guarda "64 milhões", percentual "10%")
+//   unidade
+//   nome (valor: nome)               chamada (valor: nome; filhos: args)
+//   registro-literal (valor: tipo; filhos: campo-valor)
+//   campo-valor (valor: campo; filho: expressão)
+//   acesso (valor: campo; filho: receptor)
+//   chamada-método (valor: método; filhos: receptor, args)
+//   com (filhos: receptor, campo-valor...)
+//   binário (valor: operador; filhos: esquerdo, direito)
+//   unário (valor: "não" ou "-"; filho: expressão)
+//   se (filhos: condição, bloco, bloco)
+//   caso (filhos: examinado, braço...)   braço (filhos: padrão, corpo)
+//   padrão-nome (valor: nome)        padrão-curinga
+//   padrão-literal (valor: "inteiro:42", "texto:...", "lógico:verdadeiro")
+//   padrão-construtor (valor: nome ou "Tipo.Nome"; filhos: subpadrões)
+//   lista (filhos: elementos)        mapa (filhos: par)
+//   par (filhos: chave, valor)
+//   público (marcador, primeiro filho de item público)
+//
+// Limites nomeados desta peça:
+// - fonte é Texto, já UTF-8 válido por construção: byte inválido
+//   (APR001 por codificação) não chega aqui; BOM chega e é APR001.
+//   Quem lê do disco e recebe NãoÉTexto traduz para APR001.
+// - diagnóstico nomeia "fonte.apr": analisar recebe só o texto,
+//   sem caminho. Formato humano igual ao da ferramenta atual.
+// - quebra de linha antes de "." e de "com" é aceita como continuação
+//   de cadeia; a ferramenta atual pode recusar — divergência permissiva.
+// - identificador com letra fora do latim (grego, cirílico, emoji)
+//   é APR101 aqui; a especificação fala em letras acentuadas e ç.
+
+tipo Token = registro {
+  espécie: Texto,
+  valor: Texto,
+  linha: Inteiro,
+  coluna: Inteiro
+}
+
+tipo LeituraToken = registro {
+  espécie: Texto,
+  valor: Texto,
+  linha_token: Inteiro,
+  coluna_token: Inteiro,
+  fim: Inteiro,
+  linha: Inteiro,
+  coluna: Inteiro,
+  erro: Texto
+}
+
+tipo Leitor = registro {
+  fonte: Texto,
+  tokens: Lista<Token>
+}
+
+tipo Par = registro {
+  texto: Texto,
+  pos: Inteiro
+}
+
+função octetos_de(texto: Texto) -> Lista<Inteiro> {
+  retorne texto.para_octetos().para_lista()
+}
+
+função byte_em(octetos: Lista<Inteiro>, índice: Inteiro) -> Inteiro {
+  retorne caso octetos.obter(índice) {
+    Algum(octeto) => octeto
+    Nenhum => -1
+  }
+}
+
+função texto_de_fatia(octetos: Lista<Inteiro>, início: Inteiro, fim: Inteiro) -> Texto {
+  retorne caso Octetos.de(octetos.fatiar(início, fim)) {
+    Certo(brutos) => caso brutos.para_texto() {
+      Certo(texto) => texto
+      Erro(_) => ""
+    }
+    Erro(_) => ""
+  }
+}
+
+função é_dígito(octeto: Inteiro) -> Lógico {
+  retorne octeto >= 48 e octeto <= 57
+}
+
+função é_letra_inicial(octeto: Inteiro) -> Lógico {
+  retorne (octeto >= 65 e octeto <= 90) ou
+    (octeto >= 97 e octeto <= 122) ou
+    octeto == 95 ou
+    (octeto >= 195 e octeto <= 199)
+}
+
+função é_continuação_nome(octeto: Inteiro) -> Lógico {
+  retorne é_letra_inicial(octeto) ou é_dígito(octeto) ou octeto >= 128
+}
+
+função contar_pontos(octetos: Lista<Inteiro>, início: Inteiro, fim: Inteiro) -> Inteiro {
+  variável total: Inteiro = 0
+  para cada índice em Intervalo.de(início, fim) {
+    seja octeto = byte_em(octetos, índice)
+    se octeto < 128 ou octeto >= 192 {
+      total = total + 1
+    } senão {
+      total = total
+    }
+  }
+  retorne total
+}
+
+função fim_dos_dígitos(octetos: Lista<Inteiro>, início: Inteiro) -> Inteiro {
+  variável atual: Inteiro = início
+  para cada _volta em Intervalo.de(início, octetos.quantidade()) {
+    se é_dígito(byte_em(octetos, atual)) {
+      atual = atual + 1
+    } senão {
+      pare
+    }
+  }
+  retorne atual
+}
+
+função repetir_texto(trecho: Texto, quantidade: Inteiro) -> Texto {
+  seja partes: Lista<Texto> = Lista.repetir(trecho, quantidade)
+  retorne partes.juntar("")
+}
+
+função texto_sem_cr(linha_texto: Texto) -> Texto {
+  seja octetos = octetos_de(linha_texto)
+  retorne se byte_em(octetos, octetos.quantidade() - 1) == 13 {
+    texto_de_fatia(octetos, 0, octetos.quantidade() - 1)
+  } senão {
+    linha_texto
+  }
+}
+
+// Diagnóstico no formato humano da ferramenta atual (seção 10.2).
+público função diagnosticar(fonte: Texto, código: Texto, linha: Inteiro, coluna: Inteiro, comprimento: Inteiro, mensagem: Texto, esperado: Texto, encontrado: Texto, correção: Texto) -> Texto {
+  seja linhas = fonte.separar("\n")
+  seja linha_bruta = caso linhas.obter(linha - 1) {
+    Algum(texto_linha) => texto_linha
+    Nenhum => ""
+  }
+  seja largura = se comprimento < 1 {
+    1
+  } senão {
+    comprimento
+  }
+  variável texto = "erro " + código + " em fonte.apr, linha " + linha.para_texto() +
+    ", coluna " + coluna.para_texto() + "\n" +
+    "  " + texto_sem_cr(linha_bruta) + "\n" +
+    repetir_texto(" ", coluna + 1) + repetir_texto("^", largura) + "\n" +
+    "  " + mensagem
+  se esperado != "" {
+    texto = texto + "\n  esperado: " + esperado
+  } senão {
+    texto = texto
+  }
+  se encontrado != "" {
+    texto = texto + "\n  encontrado: " + encontrado
+  } senão {
+    texto = texto
+  }
+  se correção != "" {
+    texto = texto + "\n  correção: " + correção
+  } senão {
+    texto = texto
+  }
+  retorne texto
+}
+
+função dígito_hexadecimal(valor: Inteiro) -> Texto {
+  retorne caso "0123456789abcdef".para_octetos().obter(valor) {
+    Algum(octeto) => texto_de_fatia([octeto], 0, 1)
+    Nenhum => "0"
+  }
+}
+
+// Cita um valor para a S-expressão, com escapes estáveis.
+função citar(valor: Texto) -> Texto {
+  variável bytes: Lista<Inteiro> = [34]
+  para cada octeto em octetos_de(valor) {
+    se octeto == 34 {
+      bytes = bytes.acrescentar(92).acrescentar(34)
+    } senão {
+      se octeto == 92 {
+        bytes = bytes.acrescentar(92).acrescentar(92)
+      } senão {
+        se octeto == 10 {
+          bytes = bytes.acrescentar(92).acrescentar(110)
+        } senão {
+          se octeto == 9 {
+            bytes = bytes.acrescentar(92).acrescentar(116)
+          } senão {
+            se octeto == 13 {
+              bytes = bytes.acrescentar(92).acrescentar(114)
+            } senão {
+              se octeto < 32 {
+                bytes = bytes.acrescentar(92).acrescentar(117).acrescentar(123)
+                bytes = bytes.acrescentar(byte_em(octetos_de(dígito_hexadecimal(octeto / 16)), 0))
+                bytes = bytes.acrescentar(byte_em(octetos_de(dígito_hexadecimal(octeto % 16)), 0))
+                bytes = bytes.acrescentar(125)
+              } senão {
+                bytes = bytes.acrescentar(octeto)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  bytes = bytes.acrescentar(34)
+  retorne texto_de_fatia(bytes, 0, bytes.quantidade())
+}
+
+função palavra_chave(palavra: Texto) -> Texto {
+  retorne caso palavra {
+    "módulo" => "módulo"
+    "modulo" => "módulo"
+    "importe" => "importe"
+    "tipo" => "tipo"
+    "registro" => "registro"
+    "variantes" => "variantes"
+    "distinto" => "distinto"
+    "função" => "função"
+    "funcao" => "função"
+    "público" => "público"
+    "publico" => "público"
+    "seja" => "seja"
+    "variável" => "variável"
+    "variavel" => "variável"
+    "retorne" => "retorne"
+    "se" => "se"
+    "senão" => "senão"
+    "senao" => "senão"
+    "caso" => "caso"
+    "tente" => "tente"
+    "teste" => "teste"
+    "verifique" => "verifique"
+    "verdadeiro" => "verdadeiro"
+    "falso" => "falso"
+    "e" => "e"
+    "ou" => "ou"
+    "não" => "não"
+    "nao" => "não"
+    "com" => "com"
+    "resultado" => "resultado"
+    "para" => "para"
+    "cada" => "cada"
+    "em" => "em"
+    "pare" => "pare"
+    "continue" => "continue"
+    "escopo" => "escopo"
+    "dispare" => "dispare"
+    "aguarde" => "aguarde"
+    _ => ""
+  }
+}
+
+// ------------------------------------------------------------------
+// Análise léxica
+
+função leitura_erro(fonte: Texto, código: Texto, linha: Inteiro, coluna: Inteiro, comprimento: Inteiro, mensagem: Texto, esperado: Texto, encontrado: Texto, correção: Texto) -> LeituraToken {
+  retorne LeituraToken {
+    espécie: "erro",
+    valor: "",
+    linha_token: linha,
+    coluna_token: coluna,
+    fim: 0,
+    linha: linha,
+    coluna: coluna,
+    erro: diagnosticar(fonte, código, linha, coluna, comprimento, mensagem, esperado, encontrado, correção)
+  }
+}
+
+função leitura_ok(espécie: Texto, valor: Texto, linha: Inteiro, coluna: Inteiro, fim: Inteiro, coluna_fim: Inteiro) -> LeituraToken {
+  retorne LeituraToken {
+    espécie: espécie,
+    valor: valor,
+    linha_token: linha,
+    coluna_token: coluna,
+    fim: fim,
+    linha: linha,
+    coluna: coluna_fim,
+    erro: ""
+  }
+}
+
+função acrescentar_utf8(octetos: Lista<Inteiro>, código: Inteiro) -> Lista<Inteiro> {
+  retorne se código < 128 {
+    octetos.acrescentar(código)
+  } senão {
+    se código < 2048 {
+      octetos.acrescentar(192 + código.deslocar_direita(6)).acrescentar(128 + código.e_bits(63))
+    } senão {
+      se código < 65536 {
+        octetos.acrescentar(224 + código.deslocar_direita(12)).acrescentar(128 + código.deslocar_direita(6).e_bits(63)).acrescentar(128 + código.e_bits(63))
+      } senão {
+        octetos.acrescentar(240 + código.deslocar_direita(18)).acrescentar(128 + código.deslocar_direita(12).e_bits(63)).acrescentar(128 + código.deslocar_direita(6).e_bits(63)).acrescentar(128 + código.e_bits(63))
+      }
+    }
+  }
+}
+
+função valor_hexadecimal(octeto: Inteiro) -> Inteiro {
+  retorne se é_dígito(octeto) {
+    octeto - 48
+  } senão {
+    se octeto >= 97 e octeto <= 102 {
+      octeto - 87
+    } senão {
+      se octeto >= 65 e octeto <= 70 {
+        octeto - 55
+      } senão {
+        -1
+      }
+    }
+  }
+}
+
+// Literal de texto a partir da aspa em início.
+função ler_texto_literal(fonte: Texto, octetos: Lista<Inteiro>, início: Inteiro, linha: Inteiro, coluna: Inteiro) -> LeituraToken {
+  variável atual: Inteiro = início + 1
+  variável decodificados: Lista<Inteiro> = []
+  variável erro: Texto = ""
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja octeto = byte_em(octetos, atual)
+    se erro != "" {
+      pare
+    } senão {
+      se octeto == -1 {
+        erro = diagnosticar(fonte, "APR104", linha, coluna, 1, "literal de texto não terminado", "aspas de fechamento", "fim do arquivo", "")
+        pare
+      } senão {
+        se octeto == 34 {
+          atual = atual + 1
+          pare
+        } senão {
+          se octeto == 10 ou (octeto < 32 e octeto != 9) {
+            erro = diagnosticar(fonte, "APR002", linha, coluna + contar_pontos(octetos, início, atual), 1, "caractere de controle cru em literal de texto; use escape", "", "", "usar \\n, \\t ou \\u{...}")
+            pare
+          } senão {
+            se octeto == 92 {
+              seja escapado = byte_em(octetos, atual + 1)
+              se escapado == 34 ou escapado == 92 {
+                decodificados = decodificados.acrescentar(escapado)
+                atual = atual + 2
+              } senão {
+                se escapado == 110 {
+                  decodificados = decodificados.acrescentar(10)
+                  atual = atual + 2
+                } senão {
+                  se escapado == 116 {
+                    decodificados = decodificados.acrescentar(9)
+                    atual = atual + 2
+                  } senão {
+                    se escapado == 114 {
+                      decodificados = decodificados.acrescentar(13)
+                      atual = atual + 2
+                    } senão {
+                      se escapado == 117 e byte_em(octetos, atual + 2) == 123 {
+                        variável código: Inteiro = 0
+                        variável dígitos: Inteiro = 0
+                        variável varredura: Inteiro = atual + 3
+                        para cada _hex em Intervalo.de(varredura, octetos.quantidade()) {
+                          seja valor_hex = valor_hexadecimal(byte_em(octetos, varredura))
+                          se valor_hex >= 0 {
+                            código = código * 16 + valor_hex
+                            dígitos = dígitos + 1
+                            varredura = varredura + 1
+                          } senão {
+                            pare
+                          }
+                        }
+                        se dígitos == 0 ou byte_em(octetos, varredura) != 125 ou
+                          código > 1114111 ou
+                          (código >= 55296 e código <= 57343) {
+                          erro = diagnosticar(fonte, "APR104", linha, coluna + contar_pontos(octetos, início, atual), 2, "escape \\u{...} mal formado", "\\u{hexadecimal válido}", "", "")
+                          pare
+                        } senão {
+                          decodificados = acrescentar_utf8(decodificados, código)
+                          atual = varredura + 1
+                        }
+                      } senão {
+                        erro = diagnosticar(fonte, "APR104", linha, coluna + contar_pontos(octetos, início, atual), 2, "escape não existe na Aprumo", "\\\", \\\\, \\n, \\t, \\r ou \\u{...}", "", "")
+                        pare
+                      }
+                    }
+                  }
+                }
+              }
+            } senão {
+              decodificados = decodificados.acrescentar(octeto)
+              atual = atual + 1
+            }
+          }
+        }
+      }
+    }
+  }
+  retorne se erro != "" {
+    LeituraToken {
+      espécie: "erro",
+      valor: "",
+      linha_token: linha,
+      coluna_token: coluna,
+      fim: atual,
+      linha: linha,
+      coluna: coluna,
+      erro: erro
+    }
+  } senão {
+    leitura_ok("texto", texto_de_fatia(decodificados, 0, decodificados.quantidade()), linha, coluna, atual, coluna + contar_pontos(octetos, início, atual))
+  }
+}
+
+função expoente_válido(octetos: Lista<Inteiro>, posição_e: Inteiro) -> Lógico {
+  seja seguinte = byte_em(octetos, posição_e + 1)
+  retorne é_dígito(seguinte) ou
+    ((seguinte == 43 ou seguinte == 45) e é_dígito(byte_em(octetos, posição_e + 2)))
+}
+
+função fim_do_expoente(octetos: Lista<Inteiro>, posição_e: Inteiro) -> Inteiro {
+  seja seguinte = byte_em(octetos, posição_e + 1)
+  seja início_dígitos = se seguinte == 43 ou seguinte == 45 {
+    posição_e + 2
+  } senão {
+    posição_e + 1
+  }
+  retorne fim_dos_dígitos(octetos, início_dígitos)
+}
+
+função dígitos_do_número(valor: Texto) -> Texto {
+  variável dígitos: Texto = ""
+  para cada octeto em octetos_de(valor) {
+    se é_dígito(octeto) {
+      dígitos = dígitos + texto_de_fatia([octeto], 0, 1)
+    } senão {
+      dígitos = dígitos
+    }
+  }
+  retorne dígitos
+}
+
+função sem_zeros_esquerda(dígitos: Texto) -> Texto {
+  variável início: Inteiro = 0
+  seja octetos = octetos_de(dígitos)
+  para cada _volta em Intervalo.de(0, octetos.quantidade()) {
+    se byte_em(octetos, início) == 48 {
+      início = início + 1
+    } senão {
+      pare
+    }
+  }
+  retorne texto_de_fatia(octetos, início, octetos.quantidade())
+}
+
+// Número a partir do dígito em início: Inteiro com milhar por ponto,
+// Decimal com _ no lugar da vírgula, Flutuante com expoente ou f,
+// percentual com % colado. Escala em português é do analisador.
+função ler_número(fonte: Texto, octetos: Lista<Inteiro>, início: Inteiro, linha: Inteiro, coluna: Inteiro) -> LeituraToken {
+  variável atual: Inteiro = fim_dos_dígitos(octetos, início)
+  variável espécie: Texto = "inteiro"
+  variável erro: Texto = ""
+  para cada _volta em Intervalo.de(0, octetos.quantidade()) {
+    se erro != "" ou espécie != "inteiro" ou
+      byte_em(octetos, atual) != 46 ou
+      não é_dígito(byte_em(octetos, atual + 1)) {
+      pare
+    } senão {
+      seja fim_grupo = fim_dos_dígitos(octetos, atual + 1)
+      seja depois = byte_em(octetos, fim_grupo)
+      se depois == 102 {
+        espécie = "flutuante"
+        atual = fim_grupo + 1
+        pare
+      } senão {
+        se depois == 101 e expoente_válido(octetos, fim_grupo) {
+          espécie = "flutuante"
+          atual = fim_do_expoente(octetos, fim_grupo)
+          pare
+        } senão {
+          se fim_grupo - atual - 1 == 3 {
+            atual = fim_grupo
+          } senão {
+            erro = diagnosticar(fonte, "APR005", linha, coluna, atual - início, "literal numérico mal formado: ponto separa milhar em grupos de três, fração se escreve com _", "fração com _ no lugar da vírgula", texto_de_fatia(octetos, início, fim_grupo), "")
+            pare
+          }
+        }
+      }
+    }
+  }
+  se erro == "" e espécie == "inteiro" e byte_em(octetos, atual) == 95 {
+    se é_dígito(byte_em(octetos, atual + 1)) {
+      espécie = "decimal"
+      atual = fim_dos_dígitos(octetos, atual + 1)
+    } senão {
+      erro = diagnosticar(fonte, "APR104", linha, coluna, atual - início + 1, "número colado em nome ou símbolo", "espaço ou operador depois do número", "", "")
+    }
+  } senão {
+    erro = erro
+  }
+  se erro == "" e espécie == "inteiro" e byte_em(octetos, atual) == 101 e
+    expoente_válido(octetos, atual) {
+    espécie = "flutuante"
+    atual = fim_do_expoente(octetos, atual)
+  } senão {
+    erro = erro
+  }
+  se erro == "" e espécie == "inteiro" e byte_em(octetos, atual) == 102 {
+    espécie = "flutuante"
+    atual = atual + 1
+  } senão {
+    erro = erro
+  }
+  se erro == "" e byte_em(octetos, atual) == 37 {
+    se espécie == "flutuante" {
+      erro = diagnosticar(fonte, "APR104", linha, coluna, atual - início + 1, "percentual é Decimal exato, não Flutuante", "número inteiro ou decimal antes de %", "", "")
+    } senão {
+      espécie = "decimal"
+      atual = atual + 1
+    }
+  } senão {
+    erro = erro
+  }
+  se erro == "" e é_letra_inicial(byte_em(octetos, atual)) {
+    erro = diagnosticar(fonte, "APR104", linha, coluna, atual - início, "número colado em nome", "espaço ou operador depois do número", "", "")
+  } senão {
+    erro = erro
+  }
+  seja valor = texto_de_fatia(octetos, início, atual)
+  se erro == "" e espécie == "inteiro" e não tem_escala_depois(octetos, atual) {
+    seja dígitos = sem_zeros_esquerda(dígitos_do_número(valor))
+    se dígitos.quantidade() > 19 ou
+      (dígitos.quantidade() == 19 e dígitos > "9223372036854775807") {
+      erro = diagnosticar(fonte, "APR003", linha, coluna, atual - início, "literal Inteiro fora do intervalo de 64 bits", "até 9.223.372.036.854.775.807", valor, "")
+    } senão {
+      erro = erro
+    }
+  } senão {
+    erro = erro
+  }
+  se erro == "" e espécie == "decimal" {
+    seja significativos = sem_zeros_esquerda(dígitos_do_número(valor))
+    se significativos.quantidade() > 38 {
+      erro = diagnosticar(fonte, "APR004", linha, coluna, atual - início, "literal Decimal além de 38 dígitos significativos", "até 38 dígitos significativos", valor, "")
+    } senão {
+      erro = erro
+    }
+  } senão {
+    erro = erro
+  }
+  retorne se erro != "" {
+    LeituraToken {
+      espécie: "erro",
+      valor: "",
+      linha_token: linha,
+      coluna_token: coluna,
+      fim: atual,
+      linha: linha,
+      coluna: coluna,
+      erro: erro
+    }
+  } senão {
+    leitura_ok(espécie, valor, linha, coluna, atual, coluna + atual - início)
+  }
+}
+
+função ler_um_token(fonte: Texto, octetos: Lista<Inteiro>, início: Inteiro, linha: Inteiro, coluna: Inteiro) -> LeituraToken {
+  seja octeto = byte_em(octetos, início)
+  seja seguinte = byte_em(octetos, início + 1)
+  retorne se octeto == 10 {
+    LeituraToken {
+      espécie: "quebra",
+      valor: "",
+      linha_token: linha,
+      coluna_token: coluna,
+      fim: início + 1,
+      linha: linha + 1,
+      coluna: 1,
+      erro: ""
+    }
+  } senão {
+    se octeto == 32 ou octeto == 9 {
+      leitura_ok("ignorar", "", linha, coluna, início + 1, coluna + 1)
+    } senão {
+      se octeto == 13 {
+        leitura_ok("ignorar", "", linha, coluna, início + 1, coluna)
+      } senão {
+        se octeto == 47 e seguinte == 47 {
+          variável atual: Inteiro = início + 2
+          para cada _volta em Intervalo.de(atual, octetos.quantidade()) {
+            se byte_em(octetos, atual) == 10 {
+              pare
+            } senão {
+              atual = atual + 1
+            }
+          }
+          leitura_ok("ignorar", "", linha, coluna, atual, coluna + contar_pontos(octetos, início, atual))
+        } senão {
+          se octeto == 34 {
+            ler_texto_literal(fonte, octetos, início, linha, coluna)
+          } senão {
+            se é_dígito(octeto) {
+              ler_número(fonte, octetos, início, linha, coluna)
+            } senão {
+              se é_letra_inicial(octeto) {
+                variável atual: Inteiro = início
+                para cada _volta em Intervalo.de(início, octetos.quantidade()) {
+                  se é_continuação_nome(byte_em(octetos, atual)) {
+                    atual = atual + 1
+                  } senão {
+                    pare
+                  }
+                }
+                seja palavra = texto_de_fatia(octetos, início, atual)
+                seja chave = palavra_chave(palavra)
+                leitura_ok(
+                  se chave != "" {
+                    "palavra"
+                  } senão {
+                    "nome"
+                  },
+                  se chave != "" {
+                    chave
+                  } senão {
+                    palavra
+                  },
+                  linha,
+                  coluna,
+                  atual,
+                  coluna + contar_pontos(octetos, início, atual)
+                )
+              } senão {
+                ler_símbolo(fonte, octetos, início, linha, coluna)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função ler_símbolo(fonte: Texto, octetos: Lista<Inteiro>, início: Inteiro, linha: Inteiro, coluna: Inteiro) -> LeituraToken {
+  seja octeto = byte_em(octetos, início)
+  seja duplo = texto_de_fatia(octetos, início, início + 2)
+  retorne se duplo == "->" ou duplo == "=>" ou duplo == "==" ou
+    duplo == "!=" ou duplo == "<=" ou duplo == ">=" {
+    leitura_ok("símbolo", duplo, linha, coluna, início + 2, coluna + 2)
+  } senão {
+    se octeto == 59 {
+      leitura_erro(fonte, "APR101", linha, coluna, 1, "ponto e vírgula não existe na Aprumo; quebra de linha separa comandos", "", ";", "remover o ';'")
+    } senão {
+      se "(){}[],:.<>=+-*/%".conter(texto_de_fatia(octetos, início, início + 1)) {
+        leitura_ok("símbolo", texto_de_fatia(octetos, início, início + 1), linha, coluna, início + 1, coluna + 1)
+      } senão {
+        leitura_erro(fonte, "APR101", linha, coluna, 1, "símbolo que a linguagem não tem", "", texto_de_fatia(octetos, início, início + 1), "")
+      }
+    }
+  }
+}
+
+função ler_tokens(fonte: Texto) -> Resultado<Lista<Token>, Texto> {
+  seja octetos = octetos_de(fonte)
+  variável tokens: Lista<Token> = []
+  variável atual: Inteiro = 0
+  variável linha: Inteiro = 1
+  variável coluna: Inteiro = 1
+  variável erro: Texto = ""
+  se byte_em(octetos, 0) == 239 e byte_em(octetos, 1) == 187 e
+    byte_em(octetos, 2) == 191 {
+    erro = diagnosticar(fonte, "APR001", 1, 1, 1, "arquivo com marca de ordem de bytes (BOM); fonte é UTF-8 sem BOM", "UTF-8 sem BOM", "BOM", "salvar sem BOM")
+  } senão {
+    erro = erro
+  }
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    se erro != "" ou atual >= octetos.quantidade() {
+      pare
+    } senão {
+      seja leitura = ler_um_token(fonte, octetos, atual, linha, coluna)
+      se leitura.erro != "" {
+        erro = leitura.erro
+        pare
+      } senão {
+        se leitura.espécie != "ignorar" {
+          tokens = tokens.acrescentar(Token {
+            espécie: leitura.espécie,
+            valor: leitura.valor,
+            linha: leitura.linha_token,
+            coluna: leitura.coluna_token
+          })
+        } senão {
+          tokens = tokens
+        }
+        atual = leitura.fim
+        linha = leitura.linha
+        coluna = leitura.coluna
+      }
+    }
+  }
+  retorne se erro != "" {
+    Erro(erro)
+  } senão {
+    Certo(tokens.acrescentar(Token {
+      espécie: "fim",
+      valor: "",
+      linha: linha,
+      coluna: coluna
+    }))
+  }
+}
+
+// ------------------------------------------------------------------
+// Análise sintática
+
+função token_em(leitor: Leitor, pos: Inteiro) -> Token {
+  retorne caso leitor.tokens.obter(pos) {
+    Algum(token) => token
+    Nenhum => Token { espécie: "fim", valor: "", linha: 1, coluna: 1 }
+  }
+}
+
+função espécie_em(leitor: Leitor, pos: Inteiro) -> Texto {
+  retorne token_em(leitor, pos).espécie
+}
+
+função valor_em(leitor: Leitor, pos: Inteiro) -> Texto {
+  retorne token_em(leitor, pos).valor
+}
+
+função é_símbolo(leitor: Leitor, pos: Inteiro, símbolo: Texto) -> Lógico {
+  retorne espécie_em(leitor, pos) == "símbolo" e valor_em(leitor, pos) == símbolo
+}
+
+função é_palavra(leitor: Leitor, pos: Inteiro, palavra: Texto) -> Lógico {
+  retorne espécie_em(leitor, pos) == "palavra" e valor_em(leitor, pos) == palavra
+}
+
+função pular_quebras(leitor: Leitor, pos: Inteiro) -> Inteiro {
+  variável atual: Inteiro = pos
+  para cada _volta em Intervalo.de(pos, leitor.tokens.quantidade()) {
+    se espécie_em(leitor, atual) == "quebra" {
+      atual = atual + 1
+    } senão {
+      pare
+    }
+  }
+  retorne atual
+}
+
+função descrever_token(token: Token) -> Texto {
+  retorne caso token.espécie {
+    "quebra" => "quebra de linha"
+    "fim" => "fim do arquivo"
+    "texto" => "literal de texto"
+    _ => token.valor
+  }
+}
+
+função erro_gramática(leitor: Leitor, pos: Inteiro, esperado: Texto) -> Texto {
+  seja token = token_em(leitor, pos)
+  seja largura = se token.valor.quantidade() < 1 {
+    1
+  } senão {
+    token.valor.quantidade()
+  }
+  retorne diagnosticar(leitor.fonte, "APR104", token.linha, token.coluna, largura, "construção fora da gramática: esperado " + esperado, esperado, descrever_token(token), "")
+}
+
+função erro_palavra_chave(leitor: Leitor, pos: Inteiro) -> Texto {
+  seja token = token_em(leitor, pos)
+  retorne diagnosticar(leitor.fonte, "APR102", token.linha, token.coluna, token.valor.quantidade(), "palavra-chave '" + token.valor + "' usada como identificador", "identificador", token.valor, "")
+}
+
+função nó(espécie: Texto, token: Token, valor: Texto, filhos: Texto) -> Texto {
+  retorne "(" + espécie + " @" + token.linha.para_texto() + ":" +
+    token.coluna.para_texto() + " " + citar(valor) + filhos + ")"
+}
+
+função nó_sem_valor(espécie: Texto, token: Token, filhos: Texto) -> Texto {
+  retorne "(" + espécie + " @" + token.linha.para_texto() + ":" +
+    token.coluna.para_texto() + filhos + ")"
+}
+
+função esperar_símbolo(leitor: Leitor, pos: Inteiro, símbolo: Texto, esperado: Texto) -> Resultado<Inteiro, Texto> {
+  retorne se é_símbolo(leitor, pos, símbolo) {
+    Certo(pos + 1)
+  } senão {
+    Erro(erro_gramática(leitor, pos, esperado))
+  }
+}
+
+função esperar_palavra(leitor: Leitor, pos: Inteiro, palavra: Texto, esperado: Texto) -> Resultado<Inteiro, Texto> {
+  retorne se é_palavra(leitor, pos, palavra) {
+    Certo(pos + 1)
+  } senão {
+    Erro(erro_gramática(leitor, pos, esperado))
+  }
+}
+
+função ler_nome(leitor: Leitor, pos: Inteiro, esperado: Texto) -> Resultado<Par, Texto> {
+  retorne se espécie_em(leitor, pos) == "nome" {
+    Certo(Par { texto: valor_em(leitor, pos), pos: pos + 1 })
+  } senão {
+    se espécie_em(leitor, pos) == "palavra" {
+      Erro(erro_palavra_chave(leitor, pos))
+    } senão {
+      Erro(erro_gramática(leitor, pos, esperado))
+    }
+  }
+}
+
+função marcador_público(é_público: Lógico, token: Token) -> Texto {
+  retorne se é_público {
+    " " + nó_sem_valor("público", token, "")
+  } senão {
+    ""
+  }
+}
+
+função é_maiúsculo(nome: Texto) -> Lógico {
+  seja octetos = octetos_de(nome)
+  seja primeiro = byte_em(octetos, 0)
+  seja segundo = byte_em(octetos, 1)
+  retorne (primeiro >= 65 e primeiro <= 90) ou
+    (primeiro == 195 e segundo >= 128 e segundo <= 158 e segundo != 151)
+}
+
+função obter_texto(textos: Lista<Texto>, índice: Inteiro) -> Texto {
+  retorne caso textos.obter(índice) {
+    Algum(texto) => texto
+    Nenhum => ""
+  }
+}
+
+público função analisar_sintaxe(fonte: Texto) -> Resultado<Texto, Texto> {
+  seja tokens = tente ler_tokens(fonte)
+  seja leitor = Leitor { fonte: fonte, tokens: tokens }
+  seja programa_lido = tente ler_programa(leitor, 0)
+  retorne Certo(programa_lido.texto)
+}
+
+função ler_programa(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = pular_quebras(leitor, pos)
+  seja token_início = token_em(leitor, atual)
+  variável nome_módulo: Texto = ""
+  se é_palavra(leitor, atual, "módulo") {
+    seja nome_lido = tente ler_nome(leitor, atual + 1, "nome do módulo")
+    nome_módulo = nome_lido.texto
+    atual = nome_lido.pos
+    se espécie_em(leitor, atual) != "quebra" e espécie_em(leitor, atual) != "fim" {
+      retorne Erro(erro_gramática(leitor, atual, "quebra de linha depois do módulo"))
+    } senão {
+      atual = atual
+    }
+  } senão {
+    atual = atual
+  }
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se espécie_em(leitor, atual) == "fim" {
+      pare
+    } senão {
+      seja item_lido = tente ler_item(leitor, atual)
+      filhos = filhos + " " + item_lido.texto
+      atual = item_lido.pos
+      se espécie_em(leitor, atual) != "quebra" e espécie_em(leitor, atual) != "fim" {
+        retorne Erro(erro_gramática(leitor, atual, "quebra de linha ou fim do arquivo"))
+      } senão {
+        atual = atual
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó("programa", token_início, nome_módulo, filhos),
+    pos: atual
+  })
+}
+
+função ler_item(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se é_palavra(leitor, pos, "público") {
+    se é_palavra(leitor, pos + 1, "tipo") {
+      ler_tipo_item(leitor, pos + 1, verdadeiro, token)
+    } senão {
+      se é_palavra(leitor, pos + 1, "seja") {
+        ler_constante(leitor, pos + 1, verdadeiro, token)
+      } senão {
+        se é_palavra(leitor, pos + 1, "função") {
+          ler_função_item(leitor, pos + 1, verdadeiro, token)
+        } senão {
+          Erro(erro_gramática(leitor, pos + 1, "tipo, seja ou função depois de público"))
+        }
+      }
+    }
+  } senão {
+    se é_palavra(leitor, pos, "importe") {
+      ler_importe(leitor, pos)
+    } senão {
+      se é_palavra(leitor, pos, "teste") {
+        ler_teste(leitor, pos)
+      } senão {
+        se é_palavra(leitor, pos, "tipo") {
+          ler_tipo_item(leitor, pos, falso, token)
+        } senão {
+          se é_palavra(leitor, pos, "seja") {
+            ler_constante(leitor, pos, falso, token)
+          } senão {
+            se é_palavra(leitor, pos, "função") {
+              ler_função_item(leitor, pos, falso, token)
+            } senão {
+              Erro(erro_gramática(leitor, pos, "item de módulo (módulo, importe, tipo, seja, função ou teste)"))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função ler_importe(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  se espécie_em(leitor, pos + 1) != "texto" {
+    retorne Erro(erro_gramática(leitor, pos + 1, "caminho do módulo em texto"))
+  } senão {
+    seja _segue = unidade
+  }
+  seja caminho = valor_em(leitor, pos + 1)
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos + 2, "{", "'{' com os nomes importados")
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja token_nome = token_em(leitor, atual)
+      seja nome_lido = tente ler_nome(leitor, atual, "nome importado")
+      filhos = filhos + " " + nó("nome-importado", token_nome, nome_lido.texto, "")
+      atual = pular_quebras(leitor, nome_lido.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, "}") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou '}'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó("importe", token, caminho, filhos),
+    pos: atual
+  })
+}
+
+função ler_tipo_item(leitor: Leitor, pos: Inteiro, é_público: Lógico, token_público: Token) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja nome_lido = tente ler_nome(leitor, pos + 1, "nome do tipo")
+  variável atual: Inteiro = tente esperar_símbolo(leitor, nome_lido.pos, "=", "'=' depois do nome do tipo")
+  seja marcador = marcador_público(é_público, token_público)
+  retorne se é_palavra(leitor, atual, "registro") {
+    ler_corpo_registro(leitor, atual, token, nome_lido.texto, marcador)
+  } senão {
+    se é_palavra(leitor, atual, "variantes") {
+      ler_corpo_variantes(leitor, atual, token, nome_lido.texto, marcador)
+    } senão {
+      se é_palavra(leitor, atual, "distinto") {
+        seja base_lida = tente ler_tipo_ref(leitor, atual + 1)
+        Certo(Par {
+          texto: nó("tipo-distinto", token, nome_lido.texto, marcador + " " + base_lida.texto),
+          pos: base_lida.pos
+        })
+      } senão {
+        seja corpo_lido = tente ler_tipo_ref(leitor, atual)
+        Certo(Par {
+          texto: nó("tipo-sem-corpo", token, nome_lido.texto, marcador + " " + corpo_lido.texto),
+          pos: corpo_lido.pos
+        })
+      }
+    }
+  }
+}
+
+função ler_corpo_registro(leitor: Leitor, pos: Inteiro, token: Token, nome: Texto, marcador: Texto) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos + 1, "{", "'{' com os campos do registro")
+  variável filhos: Texto = marcador
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja token_campo = token_em(leitor, atual)
+      seja campo_lido = tente ler_nome(leitor, atual, "nome do campo")
+      seja depois_dois_pontos = tente esperar_símbolo(leitor, campo_lido.pos, ":", "':' depois do campo")
+      seja tipo_lido = tente ler_tipo_ref(leitor, depois_dois_pontos)
+      filhos = filhos + " " + nó("campo", token_campo, campo_lido.texto, " " + tipo_lido.texto)
+      atual = pular_quebras(leitor, tipo_lido.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, "}") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou '}'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó("tipo-registro", token, nome, filhos),
+    pos: atual
+  })
+}
+
+função ler_corpo_variantes(leitor: Leitor, pos: Inteiro, token: Token, nome: Texto, marcador: Texto) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos + 1, "{", "'{' com as variantes")
+  variável filhos: Texto = marcador
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja token_variante = token_em(leitor, atual)
+      seja variante_lida = tente ler_nome(leitor, atual, "nome da variante")
+      variável conteúdo: Texto = ""
+      atual = variante_lida.pos
+      se é_símbolo(leitor, atual, "(") {
+        atual = atual + 1
+        para cada _conteúdo em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+          atual = pular_quebras(leitor, atual)
+          se é_símbolo(leitor, atual, ")") {
+            atual = atual + 1
+            pare
+          } senão {
+            seja tipo_lido = tente ler_tipo_ref(leitor, atual)
+            conteúdo = conteúdo + " " + tipo_lido.texto
+            atual = pular_quebras(leitor, tipo_lido.pos)
+            se é_símbolo(leitor, atual, ",") {
+              atual = atual + 1
+            } senão {
+              se é_símbolo(leitor, atual, ")") {
+                atual = atual
+              } senão {
+                retorne Erro(erro_gramática(leitor, atual, "vírgula ou ')'"))
+              }
+            }
+          }
+        }
+      } senão {
+        atual = atual
+      }
+      filhos = filhos + " " + nó("variante", token_variante, variante_lida.texto, conteúdo)
+      atual = pular_quebras(leitor, atual)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, "}") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou '}'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó("tipo-variantes", token, nome, filhos),
+    pos: atual
+  })
+}
+
+função ler_constante(leitor: Leitor, pos: Inteiro, é_público: Lógico, token_público: Token) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja nome_lido = tente ler_nome(leitor, pos + 1, "nome da constante")
+  variável atual: Inteiro = nome_lido.pos
+  variável filhos: Texto = marcador_público(é_público, token_público)
+  se é_símbolo(leitor, atual, ":") {
+    seja tipo_lido = tente ler_tipo_ref(leitor, atual + 1)
+    filhos = filhos + " " + tipo_lido.texto
+    atual = tipo_lido.pos
+  } senão {
+    atual = atual
+  }
+  seja depois_igual = tente esperar_símbolo(leitor, atual, "=", "'=' com o valor da constante")
+  seja valor_lido = tente ler_expressão(leitor, depois_igual)
+  retorne Certo(Par {
+    texto: nó("constante", token, nome_lido.texto, filhos + " " + valor_lido.texto),
+    pos: valor_lido.pos
+  })
+}
+
+função ler_função_item(leitor: Leitor, pos: Inteiro, é_público: Lógico, token_público: Token) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja nome_lido = tente ler_nome(leitor, pos + 1, "nome da função")
+  seja parâmetros_lidos = tente ler_parâmetros(leitor, nome_lido.pos)
+  seja depois_seta = tente esperar_símbolo(leitor, pular_quebras(leitor, parâmetros_lidos.pos), "->", "'->' com o tipo de retorno")
+  seja retorno_lido = tente ler_tipo_ref(leitor, depois_seta)
+  seja bloco_lido = tente ler_bloco(leitor, pular_quebras(leitor, retorno_lido.pos))
+  retorne Certo(Par {
+    texto: nó("função", token, nome_lido.texto, marcador_público(é_público, token_público) + " " + parâmetros_lidos.texto + " " + retorno_lido.texto + " " + bloco_lido.texto),
+    pos: bloco_lido.pos
+  })
+}
+
+função ler_teste(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  se espécie_em(leitor, pos + 1) != "texto" {
+    retorne Erro(erro_gramática(leitor, pos + 1, "nome do teste em texto"))
+  } senão {
+    seja _segue = unidade
+  }
+  seja bloco_lido = tente ler_bloco(leitor, pular_quebras(leitor, pos + 2))
+  retorne Certo(Par {
+    texto: nó("teste", token, valor_em(leitor, pos + 1), " " + bloco_lido.texto),
+    pos: bloco_lido.pos
+  })
+}
+
+função ler_parâmetros(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos, "(", "'(' com os parâmetros")
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, ")") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja token_parâmetro = token_em(leitor, atual)
+      seja nome_lido = tente ler_nome(leitor, atual, "nome do parâmetro")
+      seja depois_dois_pontos = tente esperar_símbolo(leitor, nome_lido.pos, ":", "':' com o tipo do parâmetro")
+      seja tipo_lido = tente ler_tipo_ref(leitor, depois_dois_pontos)
+      filhos = filhos + " " + nó("parâmetro", token_parâmetro, nome_lido.texto, " " + tipo_lido.texto)
+      atual = pular_quebras(leitor, tipo_lido.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, ")") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou ')'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("parâmetros", token, filhos),
+    pos: atual
+  })
+}
+
+// Tipo canônico sem espaços, guardado no valor do nó tipo.
+função ler_tipo_ref(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se é_símbolo(leitor, pos, "(") {
+    ler_tipo_função(leitor, pos, token)
+  } senão {
+    se espécie_em(leitor, pos) == "nome" {
+      ler_tipo_nomeado(leitor, pos, token)
+    } senão {
+      se espécie_em(leitor, pos) == "palavra" {
+        Erro(erro_palavra_chave(leitor, pos))
+      } senão {
+        Erro(erro_gramática(leitor, pos, "tipo"))
+      }
+    }
+  }
+}
+
+função ler_tipo_função(leitor: Leitor, pos: Inteiro, token: Token) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = pos + 1
+  variável parâmetros: Lista<Texto> = []
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, ")") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja tipo_lido = tente ler_tipo_ref(leitor, atual)
+      parâmetros = parâmetros.acrescentar(valor_do_tipo(tipo_lido.texto))
+      atual = pular_quebras(leitor, tipo_lido.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, ")") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou ')'"))
+        }
+      }
+    }
+  }
+  seja depois_seta = tente esperar_símbolo(leitor, atual, "->", "'->' com o tipo de retorno")
+  seja retorno_lido = tente ler_tipo_ref(leitor, depois_seta)
+  seja canônico = "(" + parâmetros.juntar(",") + ")->" + valor_do_tipo(retorno_lido.texto)
+  retorne Certo(Par {
+    texto: nó("tipo", token, canônico, ""),
+    pos: retorno_lido.pos
+  })
+}
+
+função ler_tipo_nomeado(leitor: Leitor, pos: Inteiro, token: Token) -> Resultado<Par, Texto> {
+  seja nome = valor_em(leitor, pos)
+  variável atual: Inteiro = pos + 1
+  variável canônico: Texto = nome
+  se é_símbolo(leitor, atual, "<") {
+    atual = atual + 1
+    variável argumentos: Lista<Texto> = []
+    para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+      atual = pular_quebras(leitor, atual)
+      se é_símbolo(leitor, atual, ">") {
+        atual = atual + 1
+        pare
+      } senão {
+        seja tipo_lido = tente ler_tipo_ref(leitor, atual)
+        argumentos = argumentos.acrescentar(valor_do_tipo(tipo_lido.texto))
+        atual = pular_quebras(leitor, tipo_lido.pos)
+        se é_símbolo(leitor, atual, ",") {
+          atual = atual + 1
+        } senão {
+          se é_símbolo(leitor, atual, ">") {
+            atual = atual
+          } senão {
+            retorne Erro(erro_gramática(leitor, atual, "vírgula ou '>'"))
+          }
+        }
+      }
+    }
+    canônico = nome + "<" + argumentos.juntar(",") + ">"
+  } senão {
+    atual = atual
+  }
+  retorne Certo(Par {
+    texto: nó("tipo", token, canônico, ""),
+    pos: atual
+  })
+}
+
+// Extrai o valor citado de um nó tipo recém-montado: (tipo @l:c "X").
+// O valor canônico não tem aspas nem escapes, então basta fatiar.
+função valor_do_tipo(texto_nó: Texto) -> Texto {
+  seja octetos = octetos_de(texto_nó)
+  variável início: Inteiro = -1
+  variável fim: Inteiro = -1
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    se byte_em(octetos, índice) == 34 {
+      se início < 0 {
+        início = índice + 1
+      } senão {
+        fim = índice
+      }
+    } senão {
+      início = início
+    }
+  }
+  retorne texto_de_fatia(octetos, início, fim)
+}
+
+função ler_bloco(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos, "{", "'{' com o bloco")
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      atual = atual + 1
+      pare
+    } senão {
+      se espécie_em(leitor, atual) == "fim" {
+        retorne Erro(erro_gramática(leitor, atual, "'}' fechando o bloco"))
+      } senão {
+        seja comando_lido = tente ler_comando(leitor, atual)
+        filhos = filhos + " " + comando_lido.texto
+        atual = comando_lido.pos
+        se espécie_em(leitor, atual) != "quebra" e não é_símbolo(leitor, atual, "}") {
+          retorne Erro(erro_gramática(leitor, atual, "quebra de linha ou '}'"))
+        } senão {
+          atual = atual
+        }
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("bloco", token, filhos),
+    pos: atual
+  })
+}
+
+função ler_comando(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se é_palavra(leitor, pos, "seja") {
+    ler_declaração_local(leitor, pos, "seja")
+  } senão {
+    se é_palavra(leitor, pos, "variável") {
+      ler_declaração_local(leitor, pos, "variável")
+    } senão {
+      se é_palavra(leitor, pos, "retorne") {
+        seja valor_lido = tente ler_expressão(leitor, pos + 1)
+        Certo(Par {
+          texto: nó_sem_valor("retorne", token, " " + valor_lido.texto),
+          pos: valor_lido.pos
+        })
+      } senão {
+        se é_palavra(leitor, pos, "verifique") {
+          seja valor_lido = tente ler_expressão(leitor, pos + 1)
+          Certo(Par {
+            texto: nó_sem_valor("verifique", token, " " + valor_lido.texto),
+            pos: valor_lido.pos
+          })
+        } senão {
+          se é_palavra(leitor, pos, "para") {
+            ler_para_cada(leitor, pos)
+          } senão {
+            se é_palavra(leitor, pos, "pare") {
+              Certo(Par { texto: nó_sem_valor("pare", token, ""), pos: pos + 1 })
+            } senão {
+              se é_palavra(leitor, pos, "continue") {
+                Certo(Par { texto: nó_sem_valor("continue", token, ""), pos: pos + 1 })
+              } senão {
+                se espécie_em(leitor, pos) == "nome" e é_símbolo(leitor, pos + 1, "=") {
+                  seja valor_lido = tente ler_expressão(leitor, pos + 2)
+                  Certo(Par {
+                    texto: nó("atribuição", token, valor_em(leitor, pos), " " + valor_lido.texto),
+                    pos: valor_lido.pos
+                  })
+                } senão {
+                  ler_expressão(leitor, pos)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função ler_declaração_local(leitor: Leitor, pos: Inteiro, espécie: Texto) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja nome_lido = tente ler_nome(leitor, pos + 1, "nome da declaração")
+  variável atual: Inteiro = nome_lido.pos
+  variável filhos: Texto = ""
+  se é_símbolo(leitor, atual, ":") {
+    seja tipo_lido = tente ler_tipo_ref(leitor, atual + 1)
+    filhos = filhos + " " + tipo_lido.texto
+    atual = tipo_lido.pos
+  } senão {
+    atual = atual
+  }
+  seja depois_igual = tente esperar_símbolo(leitor, atual, "=", "'=' com o valor inicial")
+  seja valor_lido = tente ler_expressão(leitor, depois_igual)
+  retorne Certo(Par {
+    texto: nó(espécie, token, nome_lido.texto, filhos + " " + valor_lido.texto),
+    pos: valor_lido.pos
+  })
+}
+
+função ler_para_cada(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja depois_cada = tente esperar_palavra(leitor, pos + 1, "cada", "'cada' depois de para")
+  seja nome_lido = tente ler_nome(leitor, depois_cada, "nome de cada item")
+  variável valor: Texto = nome_lido.texto
+  variável atual: Inteiro = nome_lido.pos
+  se é_símbolo(leitor, atual, ",") {
+    seja índice_lido = tente ler_nome(leitor, atual + 1, "nome do índice")
+    valor = valor + "," + índice_lido.texto
+    atual = índice_lido.pos
+  } senão {
+    atual = atual
+  }
+  seja depois_em = tente esperar_palavra(leitor, atual, "em", "'em' com a coleção")
+  seja coleção_lida = tente ler_expressão(leitor, depois_em)
+  seja bloco_lido = tente ler_bloco(leitor, pular_quebras(leitor, coleção_lida.pos))
+  retorne Certo(Par {
+    texto: nó("para-cada", token, valor, " " + coleção_lida.texto + " " + bloco_lido.texto),
+    pos: bloco_lido.pos
+  })
+}
+
+função ler_expressão(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  retorne ler_ou(leitor, pos)
+}
+
+função ler_ou(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja esquerdo = tente ler_e(leitor, pos)
+  variável atual: Inteiro = esquerdo.pos
+  variável texto: Texto = esquerdo.texto
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade()) {
+    se é_palavra(leitor, atual, "ou") {
+      seja token_op = token_em(leitor, atual)
+      seja direito = tente ler_e(leitor, pular_quebras(leitor, atual + 1))
+      texto = nó("binário", token_op, "ou", " " + texto + " " + direito.texto)
+      atual = direito.pos
+    } senão {
+      pare
+    }
+  }
+  retorne Certo(Par { texto: texto, pos: atual })
+}
+
+função ler_e(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja esquerdo = tente ler_comparação(leitor, pos)
+  variável atual: Inteiro = esquerdo.pos
+  variável texto: Texto = esquerdo.texto
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade()) {
+    se é_palavra(leitor, atual, "e") {
+      seja token_op = token_em(leitor, atual)
+      seja direito = tente ler_comparação(leitor, pular_quebras(leitor, atual + 1))
+      texto = nó("binário", token_op, "e", " " + texto + " " + direito.texto)
+      atual = direito.pos
+    } senão {
+      pare
+    }
+  }
+  retorne Certo(Par { texto: texto, pos: atual })
+}
+
+função é_operador_comparação(leitor: Leitor, pos: Inteiro) -> Lógico {
+  retorne espécie_em(leitor, pos) == "símbolo" e
+    ("==" == valor_em(leitor, pos) ou "!=" == valor_em(leitor, pos) ou
+      "<" == valor_em(leitor, pos) ou "<=" == valor_em(leitor, pos) ou
+      ">" == valor_em(leitor, pos) ou ">=" == valor_em(leitor, pos))
+}
+
+função ler_comparação(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja esquerdo = tente ler_soma(leitor, pos)
+  retorne se é_operador_comparação(leitor, esquerdo.pos) {
+    seja token_op = token_em(leitor, esquerdo.pos)
+    seja direito = tente ler_soma(leitor, pular_quebras(leitor, esquerdo.pos + 1))
+    se é_operador_comparação(leitor, direito.pos) {
+      seja token_extra = token_em(leitor, direito.pos)
+      Erro(diagnosticar(leitor.fonte, "APR103", token_extra.linha, token_extra.coluna, token_extra.valor.quantidade(), "comparação não encadeia", "uma comparação por vez, com e/ou entre elas", token_extra.valor, ""))
+    } senão {
+      Certo(Par {
+        texto: nó("binário", token_op, token_op.valor, " " + esquerdo.texto + " " + direito.texto),
+        pos: direito.pos
+      })
+    }
+  } senão {
+    Certo(esquerdo)
+  }
+}
+
+função ler_soma(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja esquerdo = tente ler_produto(leitor, pos)
+  variável atual: Inteiro = esquerdo.pos
+  variável texto: Texto = esquerdo.texto
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade()) {
+    se é_símbolo(leitor, atual, "+") ou é_símbolo(leitor, atual, "-") {
+      seja token_op = token_em(leitor, atual)
+      seja direito = tente ler_produto(leitor, pular_quebras(leitor, atual + 1))
+      texto = nó("binário", token_op, token_op.valor, " " + texto + " " + direito.texto)
+      atual = direito.pos
+    } senão {
+      pare
+    }
+  }
+  retorne Certo(Par { texto: texto, pos: atual })
+}
+
+função ler_produto(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja esquerdo = tente ler_unário(leitor, pos)
+  variável atual: Inteiro = esquerdo.pos
+  variável texto: Texto = esquerdo.texto
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade()) {
+    se é_símbolo(leitor, atual, "*") ou é_símbolo(leitor, atual, "/") ou
+      é_símbolo(leitor, atual, "%") {
+      seja token_op = token_em(leitor, atual)
+      seja direito = tente ler_unário(leitor, pular_quebras(leitor, atual + 1))
+      texto = nó("binário", token_op, token_op.valor, " " + texto + " " + direito.texto)
+      atual = direito.pos
+    } senão {
+      pare
+    }
+  }
+  retorne Certo(Par { texto: texto, pos: atual })
+}
+
+função ler_unário(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se é_palavra(leitor, pos, "não") {
+    seja operando = tente ler_unário(leitor, pos + 1)
+    Certo(Par {
+      texto: nó("unário", token, "não", " " + operando.texto),
+      pos: operando.pos
+    })
+  } senão {
+    se é_símbolo(leitor, pos, "-") {
+      seja operando = tente ler_unário(leitor, pos + 1)
+      Certo(Par {
+        texto: nó("unário", token, "-", " " + operando.texto),
+        pos: operando.pos
+      })
+    } senão {
+      ler_posfixo(leitor, pos)
+    }
+  }
+}
+
+função ler_argumentos(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos, "(", "'(' com os argumentos")
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, ")") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja argumento = tente ler_expressão(leitor, atual)
+      filhos = filhos + " " + argumento.texto
+      atual = pular_quebras(leitor, argumento.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, ")") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou ')'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par { texto: filhos, pos: atual })
+}
+
+função ler_campo_valores(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pos, "{", "'{' com os campos")
+  variável filhos: Texto = ""
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      atual = atual + 1
+      pare
+    } senão {
+      seja token_campo = token_em(leitor, atual)
+      seja campo_lido = tente ler_nome(leitor, atual, "nome do campo")
+      seja depois_dois_pontos = tente esperar_símbolo(leitor, campo_lido.pos, ":", "':' com o valor do campo")
+      seja valor_lido = tente ler_expressão(leitor, depois_dois_pontos)
+      filhos = filhos + " " + nó("campo-valor", token_campo, campo_lido.texto, " " + valor_lido.texto)
+      atual = pular_quebras(leitor, valor_lido.pos)
+      se é_símbolo(leitor, atual, ",") {
+        atual = atual + 1
+      } senão {
+        se é_símbolo(leitor, atual, "}") {
+          atual = atual
+        } senão {
+          retorne Erro(erro_gramática(leitor, atual, "vírgula ou '}'"))
+        }
+      }
+    }
+  }
+  retorne Certo(Par { texto: filhos, pos: atual })
+}
+
+função ler_posfixo(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja primário = tente ler_primário(leitor, pos)
+  variável atual: Inteiro = primário.pos
+  variável texto: Texto = primário.texto
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade()) {
+    seja depois_quebras = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, depois_quebras, ".") {
+      seja token_método = token_em(leitor, depois_quebras + 1)
+      se espécie_em(leitor, depois_quebras + 1) != "nome" e
+        espécie_em(leitor, depois_quebras + 1) != "palavra" {
+        retorne Erro(erro_gramática(leitor, depois_quebras + 1, "nome do campo ou método depois do ponto"))
+      } senão {
+        se é_símbolo(leitor, depois_quebras + 2, "(") {
+          seja argumentos = tente ler_argumentos(leitor, depois_quebras + 2)
+          texto = nó("chamada-método", token_método, token_método.valor, " " + texto + argumentos.texto)
+          atual = argumentos.pos
+        } senão {
+          texto = nó("acesso", token_método, token_método.valor, " " + texto)
+          atual = depois_quebras + 2
+        }
+      }
+    } senão {
+      se é_palavra(leitor, depois_quebras, "com") {
+        seja token_com = token_em(leitor, depois_quebras)
+        seja campos = tente ler_campo_valores(leitor, depois_quebras + 1)
+        texto = nó_sem_valor("com", token_com, " " + texto + campos.texto)
+        atual = campos.pos
+      } senão {
+        pare
+      }
+    }
+  }
+  retorne Certo(Par { texto: texto, pos: atual })
+}
+
+função tem_escala_depois(octetos: Lista<Inteiro>, atual: Inteiro) -> Lógico {
+  variável varredura: Inteiro = atual
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    se byte_em(octetos, varredura) == 32 {
+      varredura = varredura + 1
+    } senão {
+      pare
+    }
+  }
+  variável fim_palavra: Inteiro = varredura
+  para cada _letra em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja byte = byte_em(octetos, fim_palavra)
+    se (byte >= 97 e byte <= 122) ou byte >= 128 {
+      fim_palavra = fim_palavra + 1
+    } senão {
+      pare
+    }
+  }
+  retorne fim_palavra > varredura e
+    expoente_escala(texto_de_fatia(octetos, varredura, fim_palavra)) >= 0
+}
+
+função expoente_escala(palavra: Texto) -> Inteiro {
+  retorne caso palavra {
+    "mil" => 3
+    "milhão" => 6
+    "milhao" => 6
+    "milhões" => 6
+    "milhoes" => 6
+    "bilhão" => 9
+    "bilhao" => 9
+    "bilhões" => 9
+    "bilhoes" => 9
+    "trilhão" => 12
+    "trilhao" => 12
+    "trilhões" => 12
+    "trilhoes" => 12
+    _ => -1
+  }
+}
+
+função escala_singular(palavra: Texto) -> Lógico {
+  retorne palavra == "milhão" ou palavra == "milhao" ou
+    palavra == "bilhão" ou palavra == "bilhao" ou
+    palavra == "trilhão" ou palavra == "trilhao"
+}
+
+função forma_escala(palavra: Texto, singular: Lógico) -> Texto {
+  seja expoente = expoente_escala(palavra)
+  retorne se expoente == 3 {
+    "mil"
+  } senão {
+    se expoente == 6 {
+      se singular {
+        "milhão"
+      } senão {
+        "milhões"
+      }
+    } senão {
+      se expoente == 9 {
+        se singular {
+          "bilhão"
+        } senão {
+          "bilhões"
+        }
+      } senão {
+        se singular {
+          "trilhão"
+        } senão {
+          "trilhões"
+        }
+      }
+    }
+  }
+}
+
+função só_zeros(dígitos: Texto) -> Lógico {
+  variável achou: Lógico = falso
+  para cada octeto em octetos_de(dígitos) {
+    se octeto != 48 {
+      achou = verdadeiro
+    } senão {
+      achou = achou
+    }
+  }
+  retorne não achou
+}
+
+função sem_zeros_direita(dígitos: Texto) -> Texto {
+  seja octetos = octetos_de(dígitos)
+  variável fim: Inteiro = octetos.quantidade()
+  para cada _volta em Intervalo.de(0, octetos.quantidade()) {
+    se fim > 0 e byte_em(octetos, fim - 1) == 48 {
+      fim = fim - 1
+    } senão {
+      pare
+    }
+  }
+  retorne texto_de_fatia(octetos, 0, fim)
+}
+
+// Confere concordância e decide Inteiro ou Decimal do número com
+// escala; devolve a espécie final do literal.
+função validar_escala(leitor: Leitor, token_número: Token, token_escala: Token, percentual: Lógico) -> Resultado<Texto, Texto> {
+  seja partes = token_número.valor.separar("_")
+  seja inteira = dígitos_do_número(obter_texto(partes, 0))
+  seja fração = obter_texto(partes, 1)
+  seja significativos = sem_zeros_esquerda(inteira + fração)
+  se significativos.quantidade() > 38 {
+    retorne Erro(diagnosticar(leitor.fonte, "APR004", token_número.linha, token_número.coluna, token_número.valor.quantidade(), "literal com escala além de 38 dígitos significativos", "até 38 dígitos significativos", token_número.valor + " " + token_escala.valor, ""))
+  } senão {
+    seja _segue = unidade
+  }
+  seja inteira_limpa = sem_zeros_esquerda(inteira)
+  seja é_zero = inteira_limpa == "" e só_zeros(fração)
+  seja é_um = inteira_limpa == "1" e só_zeros(fração)
+  seja menor_que_um = inteira_limpa == "" e não é_zero
+  seja singular_exigido = é_um ou menor_que_um
+  seja palavra = token_escala.valor
+  se palavra != "mil" e singular_exigido != escala_singular(palavra) {
+    retorne Erro(diagnosticar(leitor.fonte, "APR006", token_escala.linha, token_escala.coluna, palavra.quantidade(), "concordância da escala errada", token_número.valor + " " + forma_escala(palavra, singular_exigido), token_número.valor + " " + palavra, token_número.valor + " " + forma_escala(palavra, singular_exigido)))
+  } senão {
+    seja _segue = unidade
+  }
+  seja fração_aparada = sem_zeros_direita(fração)
+  seja expoente = expoente_escala(palavra)
+  retorne se percentual {
+    Certo("decimal")
+  } senão {
+    se fração_aparada.quantidade() > expoente {
+      Certo("decimal")
+    } senão {
+      seja dígitos_valor = sem_zeros_esquerda(inteira + fração_aparada +
+        repetir_texto("0", expoente - fração_aparada.quantidade()))
+      se dígitos_valor.quantidade() < 19 ou
+        (dígitos_valor.quantidade() == 19 e
+          não (dígitos_valor > "9223372036854775807")) {
+        Certo("inteiro")
+      } senão {
+        Certo("decimal")
+      }
+    }
+  }
+}
+
+função ler_primário(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se token.espécie == "texto" {
+    Certo(Par { texto: nó("texto", token, token.valor, ""), pos: pos + 1 })
+  } senão {
+    se token.espécie == "inteiro" ou token.espécie == "decimal" {
+      ler_número_com_escala(leitor, pos, token)
+    } senão {
+      se token.espécie == "flutuante" {
+        Certo(Par { texto: nó("flutuante", token, token.valor, ""), pos: pos + 1 })
+      } senão {
+        se é_palavra(leitor, pos, "verdadeiro") ou é_palavra(leitor, pos, "falso") {
+          Certo(Par { texto: nó("lógico", token, token.valor, ""), pos: pos + 1 })
+        } senão {
+          se é_palavra(leitor, pos, "se") {
+            ler_se(leitor, pos)
+          } senão {
+            se é_palavra(leitor, pos, "caso") {
+              ler_caso(leitor, pos)
+            } senão {
+              se é_palavra(leitor, pos, "tente") {
+                seja operando = tente ler_unário(leitor, pos + 1)
+                Certo(Par {
+                  texto: nó_sem_valor("tente", token, " " + operando.texto),
+                  pos: operando.pos
+                })
+              } senão {
+                se é_palavra(leitor, pos, "resultado") {
+                  seja depois_abre = tente esperar_símbolo(leitor, pos + 1, "(", "'(' depois de resultado")
+                  seja dentro = tente ler_expressão(leitor, depois_abre)
+                  seja depois_fecha = tente esperar_símbolo(leitor, pular_quebras(leitor, dentro.pos), ")", "')' fechando resultado")
+                  Certo(Par {
+                    texto: nó_sem_valor("resultado", token, " " + dentro.texto),
+                    pos: depois_fecha
+                  })
+                } senão {
+                  se é_palavra(leitor, pos, "função") {
+                    ler_anônima(leitor, pos)
+                  } senão {
+                    se é_símbolo(leitor, pos, "[") {
+                      ler_lista_ou_mapa(leitor, pos)
+                    } senão {
+                      se é_símbolo(leitor, pos, "(") {
+                        seja dentro = tente ler_expressão(leitor, pular_quebras(leitor, pos + 1))
+                        seja depois_fecha = tente esperar_símbolo(leitor, pular_quebras(leitor, dentro.pos), ")", "')' fechando o agrupamento")
+                        Certo(Par { texto: dentro.texto, pos: depois_fecha })
+                      } senão {
+                        se token.espécie == "nome" {
+                          ler_primário_nome(leitor, pos, token)
+                        } senão {
+                          se token.espécie == "palavra" e
+                            (token.valor == "escopo" ou token.valor == "dispare" ou
+                              token.valor == "aguarde") {
+                            Erro(erro_palavra_chave(leitor, pos))
+                          } senão {
+                            Erro(erro_gramática(leitor, pos, "expressão"))
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função ler_número_com_escala(leitor: Leitor, pos: Inteiro, token: Token) -> Resultado<Par, Texto> {
+  seja seguinte = token_em(leitor, pos + 1)
+  seja tem_escala = seguinte.espécie == "nome" e
+    expoente_escala(seguinte.valor) >= 0 e seguinte.linha == token.linha e
+    não token.valor.conter("%")
+  retorne se tem_escala {
+    seja depois_escala = pos + 2
+    seja token_percentual = token_em(leitor, depois_escala)
+    seja percentual = é_símbolo(leitor, depois_escala, "%") e
+      token_percentual.linha == seguinte.linha e
+      token_percentual.coluna == seguinte.coluna + seguinte.valor.quantidade()
+    seja espécie_final = tente validar_escala(leitor, token, seguinte, percentual)
+    seja valor_final = token.valor + " " + seguinte.valor + se percentual {
+      "%"
+    } senão {
+      ""
+    }
+    Certo(Par {
+      texto: nó(espécie_final, token, valor_final, ""),
+      pos: se percentual {
+        depois_escala + 1
+      } senão {
+        depois_escala
+      }
+    })
+  } senão {
+    Certo(Par { texto: nó(token.espécie, token, token.valor, ""), pos: pos + 1 })
+  }
+}
+
+função ler_primário_nome(leitor: Leitor, pos: Inteiro, token: Token) -> Resultado<Par, Texto> {
+  retorne se token.valor == "unidade" e não é_símbolo(leitor, pos + 1, "(") {
+    Certo(Par { texto: nó_sem_valor("unidade", token, ""), pos: pos + 1 })
+  } senão {
+    se é_maiúsculo(token.valor) e é_símbolo(leitor, pos + 1, "{") e
+      parece_registro_literal(leitor, pos + 1) {
+      seja campos = tente ler_campo_valores(leitor, pos + 1)
+      Certo(Par {
+        texto: nó("registro-literal", token, token.valor, campos.texto),
+        pos: campos.pos
+      })
+    } senão {
+      se é_símbolo(leitor, pos + 1, "(") {
+        seja argumentos = tente ler_argumentos(leitor, pos + 1)
+        Certo(Par {
+          texto: nó("chamada", token, token.valor, argumentos.texto),
+          pos: argumentos.pos
+        })
+      } senão {
+        Certo(Par { texto: nó("nome", token, token.valor, ""), pos: pos + 1 })
+      }
+    }
+  }
+}
+
+função parece_registro_literal(leitor: Leitor, pos: Inteiro) -> Lógico {
+  seja dentro = pular_quebras(leitor, pos + 1)
+  retorne é_símbolo(leitor, dentro, "}") ou
+    (espécie_em(leitor, dentro) == "nome" e é_símbolo(leitor, dentro + 1, ":"))
+}
+
+função ler_se(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja condição = tente ler_expressão(leitor, pos + 1)
+  seja ramo_então = tente ler_bloco(leitor, pular_quebras(leitor, condição.pos))
+  seja depois_senão = tente esperar_palavra(leitor, pular_quebras(leitor, ramo_então.pos), "senão", "'senão' obrigatório do se")
+  seja ramo_senão = tente ler_bloco(leitor, pular_quebras(leitor, depois_senão))
+  retorne Certo(Par {
+    texto: nó_sem_valor("se", token, " " + condição.texto + " " + ramo_então.texto + " " + ramo_senão.texto),
+    pos: ramo_senão.pos
+  })
+}
+
+função ler_caso(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja examinado = tente ler_expressão(leitor, pos + 1)
+  variável atual: Inteiro = tente esperar_símbolo(leitor, pular_quebras(leitor, examinado.pos), "{", "'{' com os braços do caso")
+  variável filhos: Texto = " " + examinado.texto
+  variável braços: Inteiro = 0
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    atual = pular_quebras(leitor, atual)
+    se é_símbolo(leitor, atual, "}") {
+      se braços == 0 {
+        retorne Erro(erro_gramática(leitor, atual, "ao menos um braço no caso"))
+      } senão {
+        atual = atual + 1
+        pare
+      }
+    } senão {
+      seja braço_lido = tente ler_braço(leitor, atual)
+      filhos = filhos + " " + braço_lido.texto
+      braços = braços + 1
+      atual = braço_lido.pos
+      se espécie_em(leitor, atual) != "quebra" e não é_símbolo(leitor, atual, "}") {
+        retorne Erro(erro_gramática(leitor, atual, "quebra de linha ou '}' depois do braço"))
+      } senão {
+        atual = atual
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("caso", token, filhos),
+    pos: atual
+  })
+}
+
+função ler_braço(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja padrão_lido = tente ler_padrão(leitor, pos)
+  seja depois_seta = tente esperar_símbolo(leitor, pular_quebras(leitor, padrão_lido.pos), "=>", "'=>' depois do padrão")
+  seja corpo = se é_símbolo(leitor, pular_quebras(leitor, depois_seta), "{") {
+    tente ler_bloco(leitor, pular_quebras(leitor, depois_seta))
+  } senão {
+    tente ler_expressão(leitor, pular_quebras(leitor, depois_seta))
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("braço", token, " " + padrão_lido.texto + " " + corpo.texto),
+    pos: corpo.pos
+  })
+}
+
+função ler_padrão(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  retorne se é_símbolo(leitor, pos, "-") e
+    (espécie_em(leitor, pos + 1) == "inteiro" ou espécie_em(leitor, pos + 1) == "decimal") {
+    seja token_número = token_em(leitor, pos + 1)
+    Certo(Par {
+      texto: nó("padrão-literal", token, token_número.espécie + ":-" + token_número.valor, ""),
+      pos: pos + 2
+    })
+  } senão {
+    se token.espécie == "texto" ou token.espécie == "inteiro" ou
+      token.espécie == "decimal" ou token.espécie == "flutuante" {
+      Certo(Par {
+        texto: nó("padrão-literal", token, token.espécie + ":" + token.valor, ""),
+        pos: pos + 1
+      })
+    } senão {
+      se é_palavra(leitor, pos, "verdadeiro") ou é_palavra(leitor, pos, "falso") {
+        Certo(Par {
+          texto: nó("padrão-literal", token, "lógico:" + token.valor, ""),
+          pos: pos + 1
+        })
+      } senão {
+        se token.espécie == "nome" e token.valor == "_" {
+          Certo(Par { texto: nó_sem_valor("padrão-curinga", token, ""), pos: pos + 1 })
+        } senão {
+          se token.espécie == "nome" e não é_maiúsculo(token.valor) {
+            Certo(Par { texto: nó("padrão-nome", token, token.valor, ""), pos: pos + 1 })
+          } senão {
+            se token.espécie == "nome" {
+              ler_padrão_construtor(leitor, pos, token)
+            } senão {
+              Erro(erro_gramática(leitor, pos, "padrão"))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função ler_padrão_construtor(leitor: Leitor, pos: Inteiro, token: Token) -> Resultado<Par, Texto> {
+  variável valor: Texto = token.valor
+  variável atual: Inteiro = pos + 1
+  se é_símbolo(leitor, atual, ".") e espécie_em(leitor, atual + 1) == "nome" {
+    valor = valor + "." + valor_em(leitor, atual + 1)
+    atual = atual + 2
+  } senão {
+    atual = atual
+  }
+  variável filhos: Texto = ""
+  se é_símbolo(leitor, atual, "(") {
+    atual = atual + 1
+    para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+      atual = pular_quebras(leitor, atual)
+      se é_símbolo(leitor, atual, ")") {
+        atual = atual + 1
+        pare
+      } senão {
+        seja subpadrão = tente ler_padrão(leitor, atual)
+        filhos = filhos + " " + subpadrão.texto
+        atual = pular_quebras(leitor, subpadrão.pos)
+        se é_símbolo(leitor, atual, ",") {
+          atual = atual + 1
+        } senão {
+          se é_símbolo(leitor, atual, ")") {
+            atual = atual
+          } senão {
+            retorne Erro(erro_gramática(leitor, atual, "vírgula ou ')'"))
+          }
+        }
+      }
+    }
+  } senão {
+    atual = atual
+  }
+  retorne Certo(Par {
+    texto: nó("padrão-construtor", token, valor, filhos),
+    pos: atual
+  })
+}
+
+função ler_anônima(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  seja parâmetros_lidos = tente ler_parâmetros(leitor, pos + 1)
+  seja depois_seta = tente esperar_símbolo(leitor, pular_quebras(leitor, parâmetros_lidos.pos), "->", "'->' com o tipo de retorno")
+  seja retorno_lido = tente ler_tipo_ref(leitor, depois_seta)
+  seja bloco_lido = tente ler_bloco(leitor, pular_quebras(leitor, retorno_lido.pos))
+  retorne Certo(Par {
+    texto: nó_sem_valor("função-anônima", token, " " + parâmetros_lidos.texto + " " + retorno_lido.texto + " " + bloco_lido.texto),
+    pos: bloco_lido.pos
+  })
+}
+
+função ler_lista_ou_mapa(leitor: Leitor, pos: Inteiro) -> Resultado<Par, Texto> {
+  seja token = token_em(leitor, pos)
+  variável atual: Inteiro = pular_quebras(leitor, pos + 1)
+  retorne se é_símbolo(leitor, atual, "]") {
+    Certo(Par { texto: nó_sem_valor("lista", token, ""), pos: atual + 1 })
+  } senão {
+    seja token_primeiro = token_em(leitor, atual)
+    seja primeiro = tente ler_expressão(leitor, atual)
+    se é_símbolo(leitor, pular_quebras(leitor, primeiro.pos), "=>") {
+      ler_mapa_resto(leitor, token, token_primeiro, primeiro)
+    } senão {
+      ler_lista_resto(leitor, token, primeiro)
+    }
+  }
+}
+
+função ler_lista_resto(leitor: Leitor, token: Token, primeiro: Par) -> Resultado<Par, Texto> {
+  variável filhos: Texto = " " + primeiro.texto
+  variável atual: Inteiro = pular_quebras(leitor, primeiro.pos)
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    se é_símbolo(leitor, atual, "]") {
+      atual = atual + 1
+      pare
+    } senão {
+      se é_símbolo(leitor, atual, ",") {
+        atual = pular_quebras(leitor, atual + 1)
+        se é_símbolo(leitor, atual, "]") {
+          atual = atual + 1
+          pare
+        } senão {
+          seja elemento = tente ler_expressão(leitor, atual)
+          filhos = filhos + " " + elemento.texto
+          atual = pular_quebras(leitor, elemento.pos)
+        }
+      } senão {
+        retorne Erro(erro_gramática(leitor, atual, "vírgula ou ']'"))
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("lista", token, filhos),
+    pos: atual
+  })
+}
+
+função ler_mapa_resto(leitor: Leitor, token: Token, token_chave: Token, primeira_chave: Par) -> Resultado<Par, Texto> {
+  variável filhos: Texto = ""
+  variável chave: Par = primeira_chave
+  variável token_da_chave: Token = token_chave
+  variável atual: Inteiro = primeira_chave.pos
+  para cada _volta em Intervalo.de(0, leitor.tokens.quantidade() + 1) {
+    seja depois_seta = tente esperar_símbolo(leitor, pular_quebras(leitor, atual), "=>", "'=>' com o valor do par")
+    seja valor_lido = tente ler_expressão(leitor, pular_quebras(leitor, depois_seta))
+    filhos = filhos + " " + nó_sem_valor("par", token_da_chave, " " + chave.texto + " " + valor_lido.texto)
+    atual = pular_quebras(leitor, valor_lido.pos)
+    se é_símbolo(leitor, atual, "]") {
+      atual = atual + 1
+      pare
+    } senão {
+      se é_símbolo(leitor, atual, ",") {
+        atual = pular_quebras(leitor, atual + 1)
+        se é_símbolo(leitor, atual, "]") {
+          atual = atual + 1
+          pare
+        } senão {
+          token_da_chave = token_em(leitor, atual)
+          chave = tente ler_expressão(leitor, atual)
+          atual = chave.pos
+        }
+      } senão {
+        retorne Erro(erro_gramática(leitor, atual, "vírgula ou ']'"))
+      }
+    }
+  }
+  retorne Certo(Par {
+    texto: nó_sem_valor("mapa", token, filhos),
+    pos: atual
+  })
+}

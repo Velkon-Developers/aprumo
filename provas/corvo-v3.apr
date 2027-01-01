@@ -1,0 +1,726 @@
+// Cena v3 da fatia 16: potência e realismo. Renderizada em
+// 1920×1280 e reduzida por supersampling para 960×640.
+// Luz direcional da lua, material com especular/Fresnel/
+// iridescência, mistura elaborada entre camadas, montador em
+// lote, desfoque, névoa, brilho, tom e vinheta — tudo calculado
+// na Aprumo, sem textura externa nem gerador de imagem.
+função pena(montador: MontadorDeImagem, x: Flutuante, y: Flutuante, comprimento: Flutuante, ângulo: Flutuante, largura: Flutuante, cor: Cor)
+    -> Unidade {
+  seja direção = Vetor.de(1.0f, 0.0f).girar(ângulo)
+  seja ponta = Ponto.de(x, y).somar(direção.escalar(comprimento))
+  montador.linha(
+    Ponto.de(x, y),
+    ponta,
+    largura,
+    cor
+  )
+  montador.linha(
+    Ponto.de(x, y),
+    ponta,
+    largura * 0.32f,
+    cor.interpolar(Cor.rgb(210, 190, 150), 0.35f).com_alfa(120)
+  )
+  retorne unidade
+}
+
+função folha(montador: MontadorDeImagem, x: Flutuante, y: Flutuante, tamanho: Flutuante, ângulo: Flutuante, cor: Cor)
+    -> Unidade {
+  montador.elipse(
+    Ponto.de(x, y),
+    tamanho,
+    tamanho * 0.3f,
+    ângulo,
+    cor
+  )
+  seja direção = Vetor.de(1.0f, 0.0f).girar(ângulo)
+  montador.linha(
+    Ponto.de(x, y).somar(direção.escalar(-tamanho * 0.8f)),
+    Ponto.de(x, y).somar(direção.escalar(tamanho * 0.85f)),
+    1.6f,
+    Cor.rgba(
+      60,
+      38,
+      14,
+      130
+    )
+  )
+  retorne unidade
+}
+
+função galho(montador: MontadorDeImagem, de: Ponto, destino: Ponto, espessura: Flutuante, ruído: Ruído, luz: Luz)
+    -> Unidade {
+  seja material = Material.de(
+    Cor.rgb(52, 36, 22),
+    0.95f,
+    0.0f,
+    0.9f,
+    0.0f
+  )
+  para cada passo em Intervalo.de(0, 28) {
+    seja t0 = passo.para_flutuante() / 28.0f
+    seja t1 = (passo.para_flutuante() + 1.0f) / 28.0f
+    seja a = de.interpolar(destino, t0)
+    seja b = de.interpolar(destino, t1)
+    seja curva = ruído.valor2d(t0 * 9.0f, de.x / 300.0f) * 14.0f
+    seja cor = Cor.rgb(17, 11, 7).sombrear(
+      Vetor.de(curva / 40.0f, -0.45f),
+      Vetor.de(0.0f, 0.0f),
+      luz,
+      material
+    )
+    montador.linha(
+      Ponto.de(a.x, a.y + curva),
+      Ponto.de(b.x, b.y + curva),
+      espessura * (1.0f - t0 * 0.55f),
+      cor
+    )
+  }
+  para cada sulco em Intervalo.de(0, 90) {
+    seja t = sulco.para_flutuante() / 90.0f
+    seja centro = de.interpolar(destino, t)
+    seja desvio = ruído.valor2d(t * 40.0f, de.y / 200.0f)
+    seja cor = Cor.rgb(30, 19, 10).sombrear(
+      Vetor.de(desvio * 0.7f, -0.6f),
+      Vetor.de(0.0f, 0.0f),
+      luz,
+      material
+    ).com_alfa(150)
+    montador.linha(
+      Ponto.de(centro.x + desvio * espessura * 0.3f, centro.y),
+      Ponto.de(centro.x + 26.0f, centro.y - 8.0f),
+      3.0f,
+      cor
+    )
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário, escrita: EscritaDeArquivos) -> Unidade {
+  seja phi = Flutuante.proporção_áurea()
+  seja largura = 1_92 mil
+  seja altura = 1_28 mil
+  seja lua_x = largura.para_flutuante() / phi
+  seja lua_y = altura.para_flutuante() / (phi * phi)
+  seja lua_raio = 255.0f
+  seja ruído = Ruído.com_semente(20.261.231)
+  seja luz_lua = Luz.direcional(Vetor.de(0.45f, -0.65f), Cor.rgb(255, 224, 165), 1.08f)
+  seja céu = Gradiente.de_paradas(
+    [
+      Parada.de(0.0f, Cor.rgb(3, 4, 14)),
+      Parada.de(0.45f, Cor.rgb(16, 14, 40)),
+      Parada.de(0.78f, Cor.rgb(52, 30, 52)),
+      Parada.de(1.0f, Cor.rgb(24, 18, 30))
+    ]
+  )
+  // Céu com halo da lua, Via Láctea por fbm torcido e estrelas.
+  seja fundo = Imagem.de_grade(
+    Grade.gerar(
+      largura,
+      altura,
+      função(x: Inteiro, y: Inteiro) -> Cor {
+        seja parte = y.para_flutuante() / altura.para_flutuante()
+        seja base = céu.cor_em(parte)
+        seja distância = Ponto.de(x.para_flutuante(), y.para_flutuante()).distância(Ponto.de(lua_x, lua_y))
+        seja halo = (1.0f - distância / 980.0f).limitar(0.0f, 1.0f)
+        seja com_halo = base.interpolar(Cor.rgb(120, 92, 52), halo * halo * 0.55f)
+        seja faixa = ruído.fbm_torcido(
+          x.para_flutuante() / 260.0f,
+          y.para_flutuante() / 260.0f,
+          5,
+          2.2f
+        )
+        seja diagonal = (x.para_flutuante() * 0.42f + y.para_flutuante()) / altura.para_flutuante()
+        seja poeira = ((faixa + 0.25f) * (1.0f - (diagonal - 0.85f).absoluto())).limitar(0.0f, 1.0f)
+        seja com_poeira = com_halo.interpolar(Cor.rgb(150, 150, 205), poeira * poeira * 0.34f)
+        seja estrela = ruído.valor2d(x.para_flutuante() / 2.4f, y.para_flutuante() / 2.4f)
+        retorne se estrela > 0.972f e parte < 0.8f {
+          Cor.rgba(
+            245,
+            238,
+            210,
+            225
+          ).sobre(com_poeira)
+        } senão {
+          com_poeira
+        }
+      }
+    )
+  )
+  variável montador = fundo.montador()
+  // Anel de selos por τ, com brilho de material dourado.
+  seja ouro = Material.de(
+    Cor.rgb(255, 205, 92),
+    0.22f,
+    0.85f,
+    0.3f,
+    0.25f
+  )
+  para cada selo em Intervalo.de(0, 48) {
+    seja ângulo = selo.para_flutuante() * Flutuante.tau() / 48.0f
+    seja direção = Vetor.de(1.0f, 0.0f).girar(ângulo)
+    seja centro = Ponto.de(lua_x, lua_y).somar(direção.escalar(lua_raio + 58.0f))
+    seja cor = Cor.rgb(190, 140, 52).sombrear(
+      direção.escalar(0.65f),
+      Vetor.de(0.0f, 0.0f),
+      luz_lua,
+      ouro
+    ).com_alfa(235)
+    montador.círculo(
+      centro,
+      se selo % 4 == 0 {
+        13.0f
+      } senão {
+        7.0f
+      },
+      cor
+    )
+  }
+  montador.círculo_contorno(
+    Ponto.de(lua_x, lua_y),
+    lua_raio + 58.0f,
+    3.0f,
+    Cor.rgba(
+      220,
+      175,
+      82,
+      150
+    )
+  )
+  // Lua: disco sombreado por normal esférica, maria e crateras
+  // por ruído, terminador suave do lado oposto à luz.
+  seja material_lua = Material.de(
+    Cor.rgb(235, 205, 150),
+    0.72f,
+    0.05f,
+    0.9f,
+    0.05f
+  )
+  para cada célula_y em Intervalo.de(0, 128) {
+    para cada célula_x em Intervalo.de(0, 128) {
+      seja x = lua_x - lua_raio + célula_x.para_flutuante() * 4.0f
+      seja y = lua_y - lua_raio + célula_y.para_flutuante() * 4.0f
+      seja dx = (x - lua_x) / lua_raio
+      seja dy = (y - lua_y) / lua_raio
+      se dx * dx + dy * dy < 1.0f {
+        seja maria = ruído.fbm_torcido(
+          x / 150.0f,
+          y / 150.0f,
+          5,
+          1.4f
+        )
+        seja cratera = ruído.crista(x / 46.0f, y / 46.0f, 4)
+        seja albedo = Cor.rgb(238, 210, 152).interpolar(Cor.rgb(150, 108, 62), ((0.3f - maria) * 1.1f).limitar(0.0f, 0.68f)).interpolar(Cor.rgb(110, 78, 44), ((cratera - 0.55f) * 0.8f).limitar(0.0f, 0.4f))
+        seja cor = albedo.sombrear(
+          Vetor.de(dx * 0.82f, dy * 0.82f),
+          Vetor.de(0.0f, 0.0f),
+          luz_lua,
+          material_lua
+        )
+        montador.círculo(Ponto.de(x, y), 3.6f, cor)
+      } senão {
+        unidade
+      }
+    }
+  }
+  // Montanhas em camadas com perspectiva atmosférica e névoa
+  // desfocada entre elas.
+  seja longe = Imagem.criar(
+    largura,
+    altura,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ).montador()
+  longe.polígono(
+    [
+      Ponto.de(0.0f, 980.0f),
+      Ponto.de(150.0f, 860.0f),
+      Ponto.de(260.0f, 760.0f),
+      Ponto.de(390.0f, 850.0f),
+      Ponto.de(520.0f, 920.0f),
+      Ponto.de(680.0f, 820.0f),
+      Ponto.de(820.0f, 700.0f),
+      Ponto.de(970.0f, 830.0f),
+      Ponto.de(1120.0f, 900.0f),
+      Ponto.de(1300.0f, 840.0f),
+      Ponto.de(1460.0f, 730.0f),
+      Ponto.de(1680.0f, 850.0f),
+      Ponto.de(1920.0f, 940.0f),
+      Ponto.de(1920.0f, 1280.0f),
+      Ponto.de(0.0f, 1280.0f)
+    ],
+    Cor.rgba(
+      30,
+      28,
+      56,
+      215
+    )
+  )
+  montador.camada(longe.congelar().desfocar(10.0f), Mistura.normal(), 1.0f)
+  seja perto = Imagem.criar(
+    largura,
+    altura,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ).montador()
+  perto.polígono(
+    [
+      Ponto.de(0.0f, 1080.0f),
+      Ponto.de(190.0f, 990.0f),
+      Ponto.de(380.0f, 880.0f),
+      Ponto.de(570.0f, 980.0f),
+      Ponto.de(760.0f, 1030.0f),
+      Ponto.de(1010.0f, 970.0f),
+      Ponto.de(1240.0f, 850.0f),
+      Ponto.de(1440.0f, 960.0f),
+      Ponto.de(1640.0f, 1020.0f),
+      Ponto.de(1920.0f, 920.0f),
+      Ponto.de(1920.0f, 1280.0f),
+      Ponto.de(0.0f, 1280.0f)
+    ],
+    Cor.rgba(
+      12,
+      11,
+      27,
+      245
+    )
+  )
+  montador.camada(perto.congelar().desfocar(4.0f), Mistura.normal(), 1.0f)
+  // Água no chão com reflexo tremido da lua.
+  montador.retângulo(
+    0.0f,
+    1110.0f,
+    largura.para_flutuante(),
+    170.0f,
+    Cor.rgba(
+      10,
+      14,
+      34,
+      235
+    )
+  )
+  para cada risco em Intervalo.de(0, 240) {
+    seja t = risco.para_flutuante() / 240.0f
+    seja y = 1125.0f + t * 145.0f
+    seja largura_risco = 30.0f + t * 260.0f
+    seja desvio = ruído.valor2d(t * 60.0f, 4.0f) * 90.0f
+    montador.linha(
+      Ponto.de(lua_x - largura_risco / 2.0f + desvio, y),
+      Ponto.de(lua_x + largura_risco / 2.0f + desvio, y),
+      3.5f,
+      Cor.rgba(
+        235,
+        190,
+        105,
+        95
+      )
+    )
+  }
+  // Tronco e galhos principais.
+  galho(
+    montador,
+    Ponto.de(300.0f, 1280.0f),
+    Ponto.de(390.0f, 560.0f),
+    105.0f,
+    ruído,
+    luz_lua
+  )
+  galho(
+    montador,
+    Ponto.de(380.0f, 760.0f),
+    Ponto.de(120.0f, 430.0f),
+    52.0f,
+    ruído,
+    luz_lua
+  )
+  galho(
+    montador,
+    Ponto.de(390.0f, 650.0f),
+    Ponto.de(700.0f, 360.0f),
+    46.0f,
+    ruído,
+    luz_lua
+  )
+  galho(
+    montador,
+    Ponto.de(385.0f, 560.0f),
+    Ponto.de(430.0f, 190.0f),
+    38.0f,
+    ruído,
+    luz_lua
+  )
+  galho(
+    montador,
+    Ponto.de(420.0f, 430.0f),
+    Ponto.de(900.0f, 230.0f),
+    26.0f,
+    ruído,
+    luz_lua
+  )
+  galho(
+    montador,
+    Ponto.de(360.0f, 880.0f),
+    Ponto.de(1780.0f, 770.0f),
+    44.0f,
+    ruído,
+    luz_lua
+  )
+  // Copa: milhares de folhas sombreadas por material, douradas
+  // e violetas, densidade por fbm torcido.
+  seja material_folha = Material.de(
+    Cor.rgb(190, 140, 62),
+    0.72f,
+    0.08f,
+    0.6f,
+    0.22f
+  )
+  para cada célula_y em Intervalo.de(0, 62) {
+    para cada célula_x em Intervalo.de(0, 92) {
+      seja base_x = 20.0f + célula_x.para_flutuante() * 13.0f
+      seja base_y = 30.0f + célula_y.para_flutuante() * 13.0f
+      seja x = base_x + ruído.valor2d(base_x / 41.0f, base_y / 41.0f) * 9.0f
+      seja y = base_y + ruído.valor2d(base_y / 37.0f, base_x / 37.0f) * 9.0f
+      seja valor = ruído.fbm_torcido(
+        x / 280.0f,
+        y / 280.0f,
+        5,
+        1.8f
+      )
+      seja distância_copa = Ponto.de(x, y).distância(Ponto.de(420.0f, 330.0f))
+      seja na_copa = distância_copa < 470.0f ou x > 1500.0f e y < 330.0f e valor > 0.12f
+      se na_copa e valor > -0.05f {
+        seja material_parte = ((valor + 1.0f) / 2.0f).limitar(0.0f, 1.0f)
+        seja albedo = Cor.rgb(54, 36, 16).interpolar(Cor.rgb(214, 158, 62), material_parte).interpolar(Cor.rgb(112, 70, 160), (1.0f - material_parte) * 0.42f)
+        seja cor = albedo.sombrear(
+          Vetor.de(ruído.valor2d(x / 60.0f, y / 60.0f) * 0.65f, -0.55f),
+          Vetor.de(0.0f, 0.0f),
+          luz_lua,
+          material_folha
+        ).com_alfa(225)
+        folha(
+          montador,
+          x,
+          y,
+          15.0f + valor * 7.0f,
+          ruído.valor2d(x / 90.0f, y / 90.0f) * 1.6f,
+          cor
+        )
+      } senão {
+        unidade
+      }
+    }
+  }
+  // Sombra projetada do corvo no galho, macia por camada
+  // desfocada multiplicada.
+  seja sombra = Imagem.criar(
+    largura,
+    altura,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ).montador()
+  sombra.elipse(
+    Ponto.de(1320.0f, 838.0f),
+    390.0f,
+    42.0f,
+    -0.06f,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      190
+    )
+  )
+  montador.camada(sombra.congelar().desfocar(18.0f), Mistura.multiplicar(), 0.85f)
+  // Corvo: rabo em penas longas sobrepostas.
+  seja material_pena = Material.de(
+    Cor.rgb(70, 58, 120),
+    0.76f,
+    0.05f,
+    0.8f,
+    0.35f
+  )
+  para cada fileira em Intervalo.de(0, 9) {
+    seja t = fileira.para_flutuante() / 9.0f
+    seja cor = Cor.rgb(16, 18, 42).sombrear(
+      Vetor.de(-0.3f + t * 0.5f, -0.55f),
+      Vetor.de(0.0f, 0.0f),
+      luz_lua,
+      material_pena
+    )
+    pena(
+      montador,
+      1110.0f - t * 90.0f,
+      610.0f + t * 95.0f,
+      455.0f - t * 60.0f,
+      2.48f + t * 0.34f,
+      19.0f,
+      cor
+    )
+  }
+  // Corpo: base escura e escamas de pena sombreadas por normal.
+  montador.elipse(
+    Ponto.de(1300.0f, 570.0f),
+    335.0f,
+    168.0f,
+    -0.32f,
+    Cor.rgb(8, 8, 16)
+  )
+  montador.linha(
+    Ponto.de(1400.0f, 490.0f),
+    Ponto.de(1530.0f, 375.0f),
+    185.0f,
+    Cor.rgb(9, 9, 18)
+  )
+  montador.círculo(Ponto.de(1540.0f, 365.0f), 118.0f, Cor.rgb(10, 10, 20))
+  para cada fileira em Intervalo.de(0, 30) {
+    para cada coluna em Intervalo.de(0, 58) {
+      seja u = -300.0f + coluna.para_flutuante() * 10.5f
+      seja v = -118.0f + fileira.para_flutuante() * 8.2f
+      seja dentro = u / 322.0f * (u / 322.0f) + v / 152.0f * (v / 152.0f) < 1.0f
+      se dentro {
+        seja cosseno = (-0.32f).cosseno()
+        seja seno = (-0.32f).seno()
+        seja x = 1300.0f + u * cosseno - v * seno
+        seja y = 570.0f + u * seno + v * cosseno
+        seja brilho = ruído.fbm_torcido(
+          u / 90.0f,
+          v / 55.0f,
+          4,
+          1.5f
+        )
+        seja albedo = Cor.rgb(10, 12, 30).interpolar(Cor.rgb(58, 42, 92), ((brilho + 1.0f) / 2.0f).limitar(0.0f, 1.0f))
+        seja cor = albedo.sombrear(
+          Vetor.de(u / 520.0f, v / 190.0f - 0.25f),
+          Vetor.de(0.0f, 0.0f),
+          luz_lua,
+          material_pena
+        ).com_alfa(205)
+        pena(
+          montador,
+          x,
+          y,
+          38.0f,
+          -0.18f,
+          6.0f,
+          cor
+        )
+      } senão {
+        unidade
+      }
+    }
+  }
+  // Asa: penas longas em leque, ponta dourada pela luz.
+  para cada fileira em Intervalo.de(0, 16) {
+    seja t = fileira.para_flutuante() / 16.0f
+    seja cor = Cor.rgb(14, 17, 44).sombrear(
+      Vetor.de(-0.45f + t * 0.8f, -0.5f),
+      Vetor.de(0.0f, 0.0f),
+      luz_lua,
+      material_pena
+    ).com_alfa(238)
+    pena(
+      montador,
+      1420.0f - t * 170.0f,
+      500.0f + t * 70.0f,
+      500.0f - t * 150.0f,
+      2.92f - t * 0.52f,
+      17.0f - t * 5.0f,
+      cor
+    )
+  }
+  // Cabeça: penas finas, bico em camadas, olho com reflexo.
+  para cada fileira em Intervalo.de(0, 18) {
+    para cada coluna em Intervalo.de(0, 24) {
+      seja u = -105.0f + coluna.para_flutuante() * 9.0f
+      seja v = -92.0f + fileira.para_flutuante() * 10.0f
+      se u * u + v * v < 118.0f * 118.0f {
+        seja cor = Cor.rgb(12, 15, 38).sombrear(
+          Vetor.de(u / 170.0f, v / 170.0f - 0.2f),
+          Vetor.de(0.0f, 0.0f),
+          luz_lua,
+          material_pena
+        ).com_alfa(190)
+        pena(
+          montador,
+          1540.0f + u,
+          365.0f + v,
+          30.0f,
+          -0.35f,
+          5.5f,
+          cor
+        )
+      } senão {
+        unidade
+      }
+    }
+  }
+  montador.polígono(
+    [
+      Ponto.de(1635.0f, 330.0f),
+      Ponto.de(1845.0f, 398.0f),
+      Ponto.de(1630.0f, 430.0f)
+    ],
+    Cor.rgb(28, 24, 22)
+  )
+  montador.polígono(
+    [
+      Ponto.de(1635.0f, 330.0f),
+      Ponto.de(1845.0f, 398.0f),
+      Ponto.de(1645.0f, 385.0f)
+    ],
+    Cor.rgb(74, 62, 48).sombrear(
+      Vetor.de(0.2f, -0.7f),
+      Vetor.de(0.0f, 0.0f),
+      luz_lua,
+      Material.de(
+        Cor.rgb(160, 140, 110),
+        0.35f,
+        0.1f,
+        0.4f,
+        0.1f
+      )
+    )
+  )
+  montador.linha(
+    Ponto.de(1645.0f, 382.0f),
+    Ponto.de(1835.0f, 398.0f),
+    5.0f,
+    Cor.rgba(
+      190,
+      165,
+      125,
+      190
+    )
+  )
+  montador.círculo(Ponto.de(1575.0f, 340.0f), 17.0f, Cor.rgb(255, 178, 48))
+  montador.círculo(Ponto.de(1575.0f, 340.0f), 9.0f, Cor.rgb(12, 8, 4))
+  montador.círculo(Ponto.de(1568.0f, 333.0f), 4.5f, Cor.rgb(255, 250, 230))
+  montador.círculo(
+    Ponto.de(1582.0f, 347.0f),
+    2.4f,
+    Cor.rgba(
+      255,
+      220,
+      160,
+      200
+    )
+  )
+  // Contorno de luz no dorso e na cabeça.
+  para cada passo em Intervalo.de(0, 70) {
+    seja ângulo = Flutuante.pi() + passo.para_flutuante() * Flutuante.pi() / 70.0f
+    seja u = ângulo.cosseno() * 330.0f
+    seja v = ângulo.seno() * 164.0f
+    seja x = 1300.0f + u * (-0.32f).cosseno() - v * (-0.32f).seno()
+    seja y = 570.0f + u * (-0.32f).seno() + v * (-0.32f).cosseno()
+    seja ângulo_seguinte = Flutuante.pi() + (passo.para_flutuante() + 1.0f) * Flutuante.pi() / 70.0f
+    seja u2 = ângulo_seguinte.cosseno() * 330.0f
+    seja v2 = ângulo_seguinte.seno() * 164.0f
+    montador.linha(
+      Ponto.de(x, y),
+      Ponto.de(1300.0f + u2 * (-0.32f).cosseno() - v2 * (-0.32f).seno(), 570.0f + u2 * (-0.32f).seno() + v2 * (-0.32f).cosseno()),
+      4.0f,
+      Cor.rgba(
+        245,
+        205,
+        110,
+        120
+      )
+    )
+  }
+  // Pernas e garras agarrando o galho.
+  para cada perna em Intervalo.de(0, 2) {
+    seja x = 1305.0f + perna.para_flutuante() * 95.0f
+    montador.linha(
+      Ponto.de(x, 715.0f),
+      Ponto.de(x - 8.0f, 812.0f),
+      27.0f,
+      Cor.rgb(14, 12, 16)
+    )
+    para cada garra em Intervalo.de(0, 4) {
+      seja desvio = -42.0f + garra.para_flutuante() * 28.0f
+      montador.linha(
+        Ponto.de(x - 8.0f, 812.0f),
+        Ponto.de(x + desvio, 848.0f),
+        9.0f,
+        Cor.rgb(30, 26, 22)
+      )
+    }
+  }
+  // Vaga-lumes e poeira dourada no ar.
+  para cada ponto_luz em Intervalo.de(0, 130) {
+    seja x = ruído.valor2d(ponto_luz.para_flutuante(), 11.0f) * 880.0f + 960.0f
+    seja y = ruído.valor2d(13.0f, ponto_luz.para_flutuante()) * 430.0f + 720.0f
+    montador.círculo(
+      Ponto.de(x, y),
+      3.2f,
+      Cor.rgba(
+        255,
+        214,
+        110,
+        190
+      )
+    )
+  }
+  // Primeiro plano desfocado: folhas grandes nos cantos,
+  // profundidade de campo.
+  seja frente = Imagem.criar(
+    largura,
+    altura,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ).montador()
+  para cada folha_frente em Intervalo.de(0, 26) {
+    seja t = folha_frente.para_flutuante() / 26.0f
+    seja x = se folha_frente % 2 == 0 {
+      t * 620.0f
+    } senão {
+      1920.0f - t * 620.0f
+    }
+    seja y = 1130.0f + ruído.valor2d(t * 20.0f, 6.0f) * 90.0f
+    folha(
+      frente,
+      x,
+      y,
+      95.0f,
+      ruído.valor2d(t * 14.0f, 2.0f) * 1.4f,
+      Cor.rgba(
+        24,
+        18,
+        34,
+        235
+      )
+    )
+  }
+  montador.camada(frente.congelar().desfocar(14.0f), Mistura.normal(), 0.92f)
+  // Acabamento: névoa, brilho, tom, vinheta e redução.
+  seja cena = montador.congelar().névoa(
+    Cor.rgba(
+      165,
+      175,
+      220,
+      210
+    ),
+    0.26f,
+    0.55f
+  ).brilho(10.0f, 0.42f).mapear_tom(1.12f, 1.06f, 1.12f).vinheta(0.42f, 0.62f).reduzir(2)
+  caso escrita.escrever_octetos("imagem-aprumo-v3.png", cena.para_png()) {
+    Certo(_) => diário.registrar("png certo")
+    Erro(_) => diário.registrar("png erro")
+  }
+  retorne unidade
+}
