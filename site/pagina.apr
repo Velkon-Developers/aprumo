@@ -7,9 +7,10 @@
 // Rodar da pasta site/:
 //   ../aprumo/aprumo executar pagina.apr
 // gera pagina.html ao lado do programa (publicado como
-// index.html). O vídeo aponta para ../provas/video-v3.mp4;
-// a versão em inglês entra como video-v3-en.mp4 ao lado
-// deste arquivo quando existir.
+// index.html). O vídeo em português viaja embutido em
+// base64 (video-v3-*.js + carregador no index.html),
+// porque o conector só sobe texto; a versão em inglês
+// aponta para o anexo direto da release v0.1 (MP4).
 
 módulo página
 
@@ -68,9 +69,9 @@ função montar_pagina() -> Página {
   seja video = Elemento.seção("video", [
     Elemento.título(2, "O reel também nasceu nela"),
     Elemento.parágrafo("Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta."),
-    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "../provas/video-v3.mp4"),
+    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-v3.mp4").com_identificador("video-pt"),
     Elemento.parágrafo("English cut, rendered by the same Aprumo video engine:"),
-    Elemento.vídeo("Aprumo presentation reel, English cut — Velkon Developers", "video-v3-en.mp4")
+    Elemento.vídeo("Aprumo presentation reel, English cut — Velkon Developers", "https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
   ])
   seja experimentar = Elemento.seção("experimentar", [
     Elemento.título(2, "Experimente nesta página"),
@@ -127,8 +128,9 @@ teste "apresentação completa, Velkon, página gerada pela própria Aprumo" {
   verifique html.conter("Motor próprio, sem Python")
   verifique html.conter("github.com/Velkon-Developers/aprumo")
   verifique html.conter("<video controls")
-  verifique html.conter("../provas/video-v3.mp4")
-  verifique html.conter("video-v3-en.mp4")
+  verifique html.conter("video-v3.mp4")
+  verifique html.conter("aspect-ratio:9/16")
+  verifique html.conter("https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
   verifique html.conter("playground.html")
   verifique html.conter("@media (max-width:40rem)")
   verifique html.conter("addEventListener")

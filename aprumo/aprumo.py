@@ -4081,7 +4081,8 @@ class ElementoValor:
                     f'role="img" aria-label="{_web_escapar(self.extra)}"'
                     f"{self._atributos()}></canvas>")
         if t == "vídeo":
-            return (f'<video controls preload="metadata" '
+            return (f'<video controls playsinline preload="metadata" '
+                    f'width="1080" height="1920" '
                     f'src="{_web_escapar(_web_destino(self.extra))}" '
                     f'aria-label="{_web_escapar(self.texto)}"'
                     f"{self._atributos()}></video>")
@@ -4263,7 +4264,8 @@ class PaginaValor:
             "pre{background:var(--superficie,#1a1714);border:1px solid var(--destaque);"
             "border-radius:1rem;padding:1.25rem;overflow-x:auto;line-height:1.6}"
             "code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}"
-            "video{width:min(100%,26rem);border-radius:1rem;border:1px solid var(--destaque);"
+            "video{width:min(100%,22.5rem,45vh);aspect-ratio:9/16;height:auto;"
+            "object-fit:contain;border-radius:1rem;border:1px solid var(--destaque);"
             "display:block;margin:1rem auto;background:#000}"
             ":focus-visible{outline:3px solid var(--destaque);outline-offset:2px}"
             ".oculto{display:none}"
