@@ -137,8 +137,9 @@ contra outra linguagem. Ressalva geral: uma máquina, poucas
 repetições, programas pequenos — ordem de grandeza da
 ferramenta hoje, não promessa nem veredito.
 
-Suíte de conformidade na mesma data: **171/171** no projeto
-(rodada local de 01/01/2027, já com o Corvo Pet; no pacote
+Suíte de conformidade na mesma data: **173/173** no projeto
+(rodada local de 01/01/2027, já com o Corvo Pet e as
+Estrangeiras falsas; no pacote
 público, 168/168 executáveis mais 1 prova de codificação
 inválida nomeada).
 
@@ -161,12 +162,14 @@ Geração 0: a referência compila `motor/principal.apr`.
 Geração 1: o motor compila a si mesmo. Geração 2: a geração 1
 compila o mesmo. O C das gerações 1 e 2 é idêntico byte a byte
 (SHA-256
-`421650aa8bab093cf23d39df65ad879366d715e8d69b61f053b0fe11870f5fe6`,
-detalhe e limites em `../motor/BOOTSTRAP.md`): C de
-1.226.808 B, executável de ~1,79 MB, ~37–46 s por geração
-nesta máquina. É prova de ponto fixo, não medição de
-velocidade de compilação competitiva — 37–46 s é o número,
-sem maquiagem.
+`1aaeec8ff1743ea5f9211175c53cf470d6a6f1d9d7e71df5d4c91d4adf6ae7a5`,
+detalhe e limites em `../motor/BOOTSTRAP.md`; refeito depois
+de fechar `testar`, flutuante estrangeiro sem libffi e colisão
+de nomes entre módulos): C de 1.963.884 B, executável de
+3.179.504 B, ~1 min 23 s a 1 min 36 s por geração nesta
+máquina (gcc do C grande incluído). É prova de ponto fixo,
+não medição de velocidade de compilação competitiva — esse é
+o número, sem maquiagem.
 
 ### Contexto para IA e eval cego
 

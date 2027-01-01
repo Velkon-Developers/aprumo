@@ -1,8 +1,15 @@
 // CLI do motor nativo da Aprumo (fatia 23), escrita em
 // Aprumo. Comandos: verificar, compilar, executar,
-// contexto, api e formatar (seção 9 da especificação).
-// testar ainda não existe neste motor: limite nomeado,
-// recusado com código 2 em vez de fingir.
+// testar, contexto, api e formatar (seção 9 da
+// especificação). Importe multi-módulo tem espaço de
+// nomes de verdade: o CLI coleta o grafo, emite
+// marcadores internos por módulo/importe e o gerador
+// qualifica cada declaração pelo módulo dono; nome
+// repetido entre módulos não colide, privado não vaza
+// e diagnóstico volta ao arquivo/linha originais pelo
+// mapa da fonte junta. testar compila os blocos teste
+// do módulo raiz com capacidades falsas do subconjunto
+// e roda cada um isolado, como na referência.
 //
 // A língua ainda não tem capacidade de processo nem de
 // código de saída arbitrário (principal devolve 0 ou 1).
@@ -12,7 +19,7 @@
 // prefixo do Diário e sair com o código exato do comando
 // (0, 1 ou 2). É a fronteira nomeada no BOOTSTRAP.md;
 // capacidade Processo própria é o passo seguinte.
-importe "gerador" { ResultadoMotor, analisar_fonte, api_fonte, formatar_fonte }
+importe "gerador" { ResultadoMotor, analisar_fonte, analisar_fonte_testes, api_fonte, formatar_fonte }
 
 função principal(
   argumentos: Argumentos,
@@ -49,15 +56,7 @@ função executar_cli(
     "contexto" => comando_contexto(biblioteca, restantes)
     "api" => comando_api(biblioteca, restantes, leitura)
     "formatar" => comando_formatar(biblioteca, restantes, leitura, escrita)
-    "testar" => {
-      escrever_fluxo(
-        biblioteca,
-        2,
-        "comando 'testar' ainda não existe no motor nativo; " +
-          "blocos teste são pulados sem conferência nesta fatia\n"
-      )
-      sair(biblioteca, 2)
-    }
+    "testar" => comando_testar(biblioteca, restantes, leitura, escrita)
     _ => {
       escrever_fluxo(biblioteca, 2, uso_texto())
       sair(biblioteca, 2)
@@ -76,6 +75,7 @@ função uso_texto() -> Texto {
     "  compilar   gera C e executável nativo (gcc -O2) [arquivo] [-o saída]\n" +
     "             [--perfil rapido|arvore] (padrão: arvore)\n" +
     "  contexto   imprime o pacote de contexto para IA\n" +
+    "  testar     roda os blocos teste do módulo com capacidades falsas\n" +
     "  api        lista itens público com assinaturas\n" +
     "Sem arquivo, usa o principal declarado em aprumo.toml do diretório.\n"
 }
@@ -335,6 +335,8 @@ função manifesto_json(permissoes: Lista<Texto>) -> Texto {
 
 função diagnostico_json(
   arquivo: Texto,
+  linha: Inteiro,
+  trecho: Texto,
   analise: ResultadoMotor
 ) -> Texto {
   retorne se analise.válido {
@@ -348,9 +350,10 @@ função diagnostico_json(
       escapar_json(analise.código_erro) +
       "\",\n      \"gravidade\": \"erro\",\n      \"arquivo\": \"" +
       escapar_json(arquivo) + "\",\n      \"linha\": " +
-      analise.linha.para_texto() + ",\n      \"coluna\": " +
+      linha.para_texto() + ",\n      \"coluna\": " +
       analise.coluna.para_texto() +
-      ",\n      \"trecho\": \"\",\n      \"mensagem\": \"" +
+      ",\n      \"trecho\": \"" + escapar_json(trecho) +
+      "\",\n      \"mensagem\": \"" +
       escapar_json(analise.mensagem) +
       "\",\n      \"esperado\": \"\",\n      \"encontrado\": \"\",\n      \"correção\": null\n    }\n  ]\n}\n"
   }
@@ -373,20 +376,81 @@ função manifesto_linhas_json(permissoes: Lista<Texto>) -> Texto {
   }
 }
 
-// Importe multi-módulo resolvido no CLI do motor: cada
-// importe "caminho" { nomes } lê o módulo vizinho (caminho
-// relativo à pasta do arquivo, .apr acrescentado), resolve
-// os importes dele antes e junta as fontes sem as linhas
-// de importe, dependência primeiro. Ciclo é APR203,
-// módulo inexistente APR202, nome não público APR201 e
-// importação não usada APR206, como na referência. Limite
-// nomeado: nome repetido entre módulos cai no APR204 da
-// fonte junta (sem renomeação por módulo nesta fatia) e a
-// linha do diagnóstico é a da fonte junta.
+// Importe multi-módulo resolvido no CLI do motor em duas
+// passadas. Primeira: coletar o grafo (raiz é o módulo 0,
+// dependência ganha id ao ser descoberta, diamante entra
+// uma vez, ciclo é APR203 e módulo ausente APR202, ambos
+// no arquivo/linha do importe). Segunda: montar a fonte
+// junta dependência primeiro, cada módulo precedido de
+// marcadores internos //§importe§... e //§modulo§... que
+// o gerador lê para qualificar nomes pelo módulo dono e
+// conferir APR201/APR204/APR206 de verdade. Linhas de
+// importe viram linhas em branco (importe pode quebrar
+// em várias linhas até fechar a chave) e marcador
+// forjado pelo usuário é neutralizado. O mapa guarda,
+// por linha da fonte junta, arquivo e linha originais
+// para o diagnóstico não apontar para a fonte junta.
 tipo FonteResolvida = registro {
   fonte: Texto,
-  visitados: Lista<Texto>,
+  erro: Texto,
+  mapa_arquivos: Lista<Texto>,
+  mapa_linhas: Lista<Inteiro>,
+  fontes_arquivos: Lista<Texto>,
+  fontes_textos: Lista<Texto>
+}
+
+tipo ColetaModulos = registro {
+  conhecidos: Lista<Texto>,
+  ids: Lista<Inteiro>,
+  arquivos_ordenados: Lista<Texto>,
+  fontes: Lista<Texto>,
+  importes_importadores: Lista<Texto>,
+  importes_alvos: Lista<Texto>,
+  importes_nomes: Lista<Texto>,
+  importes_linhas: Lista<Inteiro>,
+  proximo_id: Inteiro,
   erro: Texto
+}
+
+função coleta_vazia() -> ColetaModulos {
+  retorne ColetaModulos {
+    conhecidos: Lista.vazia(),
+    ids: Lista.vazia(),
+    arquivos_ordenados: Lista.vazia(),
+    fontes: Lista.vazia(),
+    importes_importadores: Lista.vazia(),
+    importes_alvos: Lista.vazia(),
+    importes_nomes: Lista.vazia(),
+    importes_linhas: Lista.vazia(),
+    proximo_id: 0,
+    erro: ""
+  }
+}
+
+função texto_em(itens: Lista<Texto>, indice: Inteiro) -> Texto {
+  retorne caso itens.obter(indice) {
+    Algum(valor) => valor
+    Nenhum => ""
+  }
+}
+
+função inteiro_em(itens: Lista<Inteiro>, indice: Inteiro) -> Inteiro {
+  retorne caso itens.obter(indice) {
+    Algum(valor) => valor
+    Nenhum => 0
+  }
+}
+
+função id_do_arquivo(coleta: ColetaModulos, arquivo: Texto) -> Inteiro {
+  variável achado = 0
+  para cada conhecido, indice em coleta.conhecidos {
+    se conhecido == arquivo {
+      achado = inteiro_em(coleta.ids, indice)
+    } senão {
+      unidade
+    }
+  }
+  retorne achado
 }
 
 função fatia_de_texto(texto: Texto, inicio: Inteiro, fim: Inteiro) -> Texto {
@@ -467,102 +531,182 @@ função nomes_do_importe(linha: Texto) -> Lista<Texto> {
   }
 }
 
-função sem_linhas_importe(fonte: Texto) -> Texto {
-  variável linhas: Lista<Texto> = Lista.vazia()
-  para cada linha em fonte.separar("\n") {
-    se caminho_do_importe(linha) == "" {
-      linhas = linhas.acrescentar(linha)
+função importe_ja_registrado(
+  coleta: ColetaModulos,
+  importador: Texto,
+  alvo: Texto,
+  nome: Texto
+) -> Lógico {
+  variável achado = falso
+  para cada indice em Intervalo.de(0, coleta.importes_nomes.quantidade()) {
+    se texto_em(coleta.importes_importadores, indice) == importador e
+      texto_em(coleta.importes_alvos, indice) == alvo e
+      texto_em(coleta.importes_nomes, indice) == nome {
+      achado = verdadeiro
     } senão {
       unidade
     }
   }
-  retorne linhas.juntar("\n")
+  retorne achado
 }
 
-função nome_publico_em(fonte: Texto, nome: Texto) -> Lógico {
-  retorne fonte.conter("público função " + nome) ou
-    fonte.conter("público tipo " + nome) ou
-    fonte.conter("público seja " + nome)
+função registrar_importes(
+  coleta: ColetaModulos,
+  importador: Texto,
+  alvo: Texto,
+  nomes: Lista<Texto>,
+  linha: Inteiro
+) -> ColetaModulos {
+  variável atual = coleta
+  para cada nome em nomes {
+    se não importe_ja_registrado(atual, importador, alvo, nome) {
+      atual = atual com {
+        importes_importadores: atual.importes_importadores.acrescentar(
+          importador
+        ),
+        importes_alvos: atual.importes_alvos.acrescentar(alvo),
+        importes_nomes: atual.importes_nomes.acrescentar(nome),
+        importes_linhas: atual.importes_linhas.acrescentar(linha)
+      }
+    } senão {
+      unidade
+    }
+  }
+  retorne atual
 }
 
-função resolver_importes(
+função registrar_e_coletar_importe(
   leitura: LeituraDeArquivos,
   arquivo: Texto,
-  visitados: Lista<Texto>,
-  pilhas: Lista<Texto>
-) -> FonteResolvida {
+  coleta: ColetaModulos,
+  pilhas: Lista<Texto>,
+  texto_importe: Texto,
+  linha_inicio: Inteiro,
+  caminho: Texto
+) -> ColetaModulos {
+  retorne se não texto_importe.conter("{") {
+    coleta com {
+      erro: "erro APR104 em " + arquivo + ", linha " +
+        linha_inicio.para_texto() + ", coluna 1\n" +
+        "  importe sem lista de nomes entre chaves\n"
+    }
+  } senão {
+    seja dependencia = caminho_modulo(arquivo, caminho)
+    seja registrada = registrar_importes(
+      coleta,
+      arquivo,
+      dependencia,
+      nomes_do_importe(texto_importe),
+      linha_inicio
+    )
+    coletar_modulo(
+      leitura,
+      dependencia,
+      registrada,
+      pilhas.acrescentar(arquivo),
+      arquivo,
+      linha_inicio,
+      caminho
+    )
+  }
+}
+
+função coletar_modulo(
+  leitura: LeituraDeArquivos,
+  arquivo: Texto,
+  coleta_inicial: ColetaModulos,
+  pilhas: Lista<Texto>,
+  importador: Texto,
+  linha_importe: Inteiro,
+  caminho_escrito: Texto
+) -> ColetaModulos {
   retorne se pilhas.conter(arquivo) {
-    FonteResolvida {
-      fonte: "",
-      visitados: visitados,
-      erro: "erro APR203 em " + arquivo +
-        "\n  ciclo de importe: " + pilhas.juntar(" -> ") +
+    coleta_inicial com {
+      erro: "erro APR203 em " + importador + ", linha " +
+        linha_importe.para_texto() + ", coluna 1\n" +
+        "  ciclo de importe: " + pilhas.juntar(" -> ") +
         " -> " + arquivo + "\n"
     }
   } senão {
-    se visitados.conter(arquivo) {
-      FonteResolvida { fonte: "", visitados: visitados, erro: "" }
+    se coleta_inicial.conhecidos.conter(arquivo) {
+      coleta_inicial
     } senão {
       caso ler_fonte(leitura, arquivo) {
-        Erro(mensagem) => FonteResolvida {
-          fonte: "",
-          visitados: visitados,
+        Erro(mensagem) => coleta_inicial com {
           erro: se pilhas.está_vazio() {
             mensagem
           } senão {
-            "erro APR202 em " + arquivo +
-              "\n  módulo importado não encontrado: " + arquivo + "\n"
+            "erro APR202 em " + importador + ", linha " +
+              linha_importe.para_texto() + ", coluna 1\n" +
+              "  módulo importado não encontrado: '" +
+              caminho_escrito + "'\n"
           }
         }
         Certo(fonte) => {
-          variável acumulado = ""
-          variável visitados_atual = visitados
-          variável erro_atual = ""
-          seja propria = sem_linhas_importe(fonte)
-          para cada linha em fonte.separar("\n") {
+          variável atual = coleta_inicial com {
+            conhecidos: coleta_inicial.conhecidos.acrescentar(arquivo),
+            ids: coleta_inicial.ids.acrescentar(coleta_inicial.proximo_id),
+            proximo_id: coleta_inicial.proximo_id + 1
+          }
+          variável em_importe = falso
+          variável texto_importe = ""
+          variável linha_inicio = 1
+          para cada linha, indice em fonte.separar("\n") {
             seja caminho = caminho_do_importe(linha)
-            se erro_atual == "" e caminho != "" {
-              seja dependencia = caminho_modulo(arquivo, caminho)
-              seja resolvida = resolver_importes(
-                leitura,
-                dependencia,
-                visitados_atual,
-                pilhas.acrescentar(arquivo)
-              )
-              se resolvida.erro != "" {
-                erro_atual = resolvida.erro
+            se atual.erro == "" e não em_importe e caminho != "" {
+              texto_importe = linha
+              linha_inicio = indice + 1
+              se linha.conter("}") {
+                atual = registrar_e_coletar_importe(
+                  leitura,
+                  arquivo,
+                  atual,
+                  pilhas,
+                  texto_importe,
+                  linha_inicio,
+                  caminho
+                )
               } senão {
-                para cada nome em nomes_do_importe(linha) {
-                  se erro_atual == "" e
-                    não nome_publico_em(resolvida.fonte, nome) e
-                    não visitados_atual.conter(dependencia) {
-                    erro_atual = "erro APR201 em " + arquivo +
-                      "\n  nome não público em " + dependencia +
-                      ": '" + nome + "'\n"
-                  } senão {
-                    se erro_atual == "" e não propria.conter(nome) {
-                      erro_atual = "erro APR206 em " + arquivo +
-                        "\n  importação não usada: '" + nome + "'\n"
-                    } senão {
-                      unidade
-                    }
-                  }
-                }
-                acumulado = acumulado + resolvida.fonte + "\n"
-                visitados_atual = resolvida.visitados
+                em_importe = verdadeiro
               }
             } senão {
-              unidade
+              se atual.erro == "" e em_importe {
+                texto_importe = texto_importe + "\n" + linha
+                se linha.conter("}") {
+                  em_importe = falso
+                  atual = registrar_e_coletar_importe(
+                    leitura,
+                    arquivo,
+                    atual,
+                    pilhas,
+                    texto_importe,
+                    linha_inicio,
+                    caminho_do_importe(texto_importe)
+                  )
+                } senão {
+                  unidade
+                }
+              } senão {
+                unidade
+              }
             }
           }
-          FonteResolvida {
-            fonte: se erro_atual == "" {
-              acumulado + propria
-            } senão {
-              ""
-            },
-            visitados: visitados_atual.acrescentar(arquivo),
-            erro: erro_atual
+          se atual.erro == "" e em_importe {
+            atual = atual com {
+              erro: "erro APR104 em " + arquivo + ", linha " +
+                linha_inicio.para_texto() + ", coluna 1\n" +
+                "  importe sem fechar a lista de nomes\n"
+            }
+          } senão {
+            unidade
+          }
+          se atual.erro == "" {
+            atual com {
+              arquivos_ordenados: atual.arquivos_ordenados.acrescentar(arquivo),
+              fontes: atual.fontes.acrescentar(fonte)
+            }
+          } senão {
+            atual
           }
         }
       }
@@ -570,21 +714,210 @@ função resolver_importes(
   }
 }
 
+função neutralizar_marcador(linha: Texto) -> Texto {
+  seja aparada = linha.aparar()
+  retorne se fatia_de_texto(aparada, 0, 4) == "//§" {
+    "// §" + fatia_de_texto(
+      aparada,
+      4,
+      aparada.para_octetos().quantidade()
+    )
+  } senão {
+    linha
+  }
+}
+
+função montar_resolvida(coleta: ColetaModulos) -> FonteResolvida {
+  variável linhas_juntas: Lista<Texto> = Lista.vazia()
+  variável mapa_arquivos: Lista<Texto> = Lista.vazia()
+  variável mapa_linhas: Lista<Inteiro> = Lista.vazia()
+  para cada arquivo, indice_ordem em coleta.arquivos_ordenados {
+    seja fonte = texto_em(coleta.fontes, indice_ordem)
+    seja id_modulo = id_do_arquivo(coleta, arquivo)
+    para cada indice_importe em Intervalo.de(
+      0,
+      coleta.importes_nomes.quantidade()
+    ) {
+      se texto_em(coleta.importes_importadores, indice_importe) == arquivo {
+        linhas_juntas = linhas_juntas.acrescentar(
+          "//§importe§" + id_modulo.para_texto() + "§" +
+            id_do_arquivo(
+              coleta,
+              texto_em(coleta.importes_alvos, indice_importe)
+            ).para_texto() + "§" +
+            texto_em(coleta.importes_nomes, indice_importe)
+        )
+        mapa_arquivos = mapa_arquivos.acrescentar(arquivo)
+        mapa_linhas = mapa_linhas.acrescentar(
+          inteiro_em(coleta.importes_linhas, indice_importe)
+        )
+      } senão {
+        unidade
+      }
+    }
+    seja deslocamento = linhas_juntas.quantidade() + 1
+    linhas_juntas = linhas_juntas.acrescentar(
+      "//§modulo§" + id_modulo.para_texto() + "§" +
+        deslocamento.para_texto()
+    )
+    mapa_arquivos = mapa_arquivos.acrescentar(arquivo)
+    mapa_linhas = mapa_linhas.acrescentar(1)
+    variável em_importe = falso
+    para cada linha, indice em fonte.separar("\n") {
+      seja caminho = caminho_do_importe(linha)
+      seja linha_saida = se em_importe ou caminho != "" {
+        ""
+      } senão {
+        neutralizar_marcador(linha)
+      }
+      se não em_importe e caminho != "" e não linha.conter("}") {
+        em_importe = verdadeiro
+      } senão {
+        se em_importe e linha.conter("}") {
+          em_importe = falso
+        } senão {
+          unidade
+        }
+      }
+      linhas_juntas = linhas_juntas.acrescentar(linha_saida)
+      mapa_arquivos = mapa_arquivos.acrescentar(arquivo)
+      mapa_linhas = mapa_linhas.acrescentar(indice + 1)
+    }
+  }
+  retorne FonteResolvida {
+    fonte: linhas_juntas.juntar("\n") + "\n",
+    erro: "",
+    mapa_arquivos: mapa_arquivos,
+    mapa_linhas: mapa_linhas,
+    fontes_arquivos: coleta.arquivos_ordenados,
+    fontes_textos: coleta.fontes
+  }
+}
+
 função ler_fonte_com_importes(
   leitura: LeituraDeArquivos,
   arquivo: Texto
-) -> Resultado<Texto, Texto> {
-  seja resolvida = resolver_importes(
+) -> Resultado<FonteResolvida, Texto> {
+  seja coleta = coletar_modulo(
     leitura,
     arquivo,
+    coleta_vazia(),
     Lista.vazia(),
-    Lista.vazia()
+    arquivo,
+    1,
+    arquivo
   )
-  retorne se resolvida.erro == "" {
-    Certo(resolvida.fonte)
+  retorne se coleta.erro == "" {
+    Certo(montar_resolvida(coleta))
   } senão {
-    Erro(resolvida.erro)
+    Erro(coleta.erro)
   }
+}
+
+função arquivo_no_mapa(
+  resolvida: FonteResolvida,
+  linha_junta: Inteiro,
+  padrao: Texto
+) -> Texto {
+  seja achado = texto_em(resolvida.mapa_arquivos, linha_junta - 1)
+  retorne se achado == "" { padrao } senão { achado }
+}
+
+função linha_no_mapa(
+  resolvida: FonteResolvida,
+  linha_junta: Inteiro
+) -> Inteiro {
+  seja achada = inteiro_em(resolvida.mapa_linhas, linha_junta - 1)
+  retorne se achada <= 0 { 1 } senão { achada }
+}
+
+função fonte_original_de(resolvida: FonteResolvida, arquivo: Texto) -> Texto {
+  variável achada = ""
+  para cada conhecido, indice em resolvida.fontes_arquivos {
+    se conhecido == arquivo {
+      achada = texto_em(resolvida.fontes_textos, indice)
+    } senão {
+      unidade
+    }
+  }
+  retorne achada
+}
+
+função diagnostico_resolvido(
+  resolvida: FonteResolvida,
+  arquivo_padrao: Texto,
+  codigo_erro: Texto,
+  mensagem: Texto,
+  linha_junta: Inteiro,
+  coluna: Inteiro
+) -> Texto {
+  seja arquivo = arquivo_no_mapa(resolvida, linha_junta, arquivo_padrao)
+  retorne diagnostico_humano(
+    arquivo,
+    fonte_original_de(resolvida, arquivo),
+    codigo_erro,
+    mensagem,
+    linha_no_mapa(resolvida, linha_junta),
+    coluna
+  )
+}
+
+função diagnostico_raiz_resolvido(
+  resolvida: FonteResolvida,
+  arquivo: Texto,
+  codigo_erro: Texto,
+  mensagem: Texto
+) -> Texto {
+  retorne diagnostico_humano(
+    arquivo,
+    fonte_original_de(resolvida, arquivo),
+    codigo_erro,
+    mensagem,
+    1,
+    1
+  )
+}
+
+função mostrar_erro_codificado_resolvido(
+  biblioteca: BibliotecaEstrangeira,
+  resolvida: FonteResolvida,
+  arquivo: Texto,
+  codificado: Texto
+) -> Unidade {
+  seja partes = codificado.separar("|")
+  seja codigo_erro = caso partes.obter(0) {
+    Algum(valor) => valor
+    Nenhum => "APR104"
+  }
+  seja linha = caso partes.obter(1) {
+    Algum(valor) => caso Inteiro.analisar(valor) {
+      Certo(numero) => numero
+      Erro(_) => 1
+    }
+    Nenhum => 1
+  }
+  seja coluna = caso partes.obter(2) {
+    Algum(valor) => caso Inteiro.analisar(valor) {
+      Certo(numero) => numero
+      Erro(_) => 1
+    }
+    Nenhum => 1
+  }
+  seja mensagem = partes.fatiar(3, partes.quantidade()).juntar("|")
+  escrever_fluxo(
+    biblioteca,
+    2,
+    diagnostico_resolvido(
+      resolvida,
+      arquivo,
+      codigo_erro,
+      mensagem,
+      linha,
+      coluna
+    )
+  )
+  sair(biblioteca, 2)
+  retorne unidade
 }
 
 função comando_verificar(
@@ -610,10 +943,24 @@ função comando_verificar(
           escrever_fluxo(biblioteca, 2, mensagem)
           sair(biblioteca, 2)
         }
-        Certo(fonte) => {
-          seja analise = analisar_fonte(fonte)
+        Certo(resolvida) => {
+          seja analise = analisar_fonte(resolvida.fonte)
           se json {
-            escrever_fluxo(biblioteca, 1, diagnostico_json(arquivo, analise))
+            seja arquivo_erro = arquivo_no_mapa(
+              resolvida,
+              analise.linha,
+              arquivo
+            )
+            seja linha_erro = linha_no_mapa(resolvida, analise.linha)
+            seja trecho_erro = linha_da_fonte(
+              fonte_original_de(resolvida, arquivo_erro),
+              linha_erro
+            )
+            escrever_fluxo(
+              biblioteca,
+              1,
+              diagnostico_json(arquivo_erro, linha_erro, trecho_erro, analise)
+            )
             sair(biblioteca, se analise.válido { 0 } senão { 2 })
           } senão {
             se analise.válido {
@@ -628,9 +975,9 @@ função comando_verificar(
               escrever_fluxo(
                 biblioteca,
                 2,
-                diagnostico_humano(
+                diagnostico_resolvido(
+                  resolvida,
                   arquivo,
-                  fonte,
                   analise.código_erro,
                   analise.mensagem,
                   analise.linha,
@@ -704,11 +1051,11 @@ função comando_api(
           escrever_fluxo(biblioteca, 2, mensagem)
           sair(biblioteca, 2)
         }
-        Certo(fonte) => caso api_fonte(fonte) {
-          Erro(codificado) => mostrar_erro_codificado(
+        Certo(resolvida) => caso api_fonte(resolvida.fonte) {
+          Erro(codificado) => mostrar_erro_codificado_resolvido(
             biblioteca,
+            resolvida,
             arquivo,
-            fonte,
             codificado
           )
           Certo(itens) => {
@@ -763,6 +1110,58 @@ função comando_formatar(
               escrever_fluxo(biblioteca, 1, "formatado: " + arquivo + "\n")
               sair(biblioteca, 0)
             }
+          }
+        }
+      }
+    }
+  }
+}
+
+função comando_testar(
+  biblioteca: BibliotecaEstrangeira,
+  argumentos: Lista<Texto>,
+  leitura: LeituraDeArquivos,
+  escrita: EscritaDeArquivos
+) -> Unidade {
+  retorne se argumentos.quantidade() > 1 {
+    escrever_fluxo(biblioteca, 2, uso_texto())
+    sair(biblioteca, 2)
+  } senão {
+    caso resolver_arquivo(argumentos, leitura) {
+      Erro(mensagem) => {
+        escrever_fluxo(biblioteca, 2, mensagem)
+        sair(biblioteca, 2)
+      }
+      Certo(arquivo) => caso ler_fonte_com_importes(leitura, arquivo) {
+        Erro(mensagem) => {
+          escrever_fluxo(biblioteca, 2, mensagem)
+          sair(biblioteca, 2)
+        }
+        Certo(resolvida) => {
+          seja analise = analisar_fonte_testes(resolvida.fonte, arquivo)
+          se não analise.válido {
+            escrever_fluxo(
+              biblioteca,
+              2,
+              diagnostico_resolvido(
+                resolvida,
+                arquivo,
+                analise.código_erro,
+                analise.mensagem,
+                analise.linha,
+                analise.coluna
+              )
+            )
+            sair(biblioteca, 2)
+          } senão {
+            seja valores: Lista<Texto> = Lista.vazia()
+            executar_gerado(
+              biblioteca,
+              arquivo,
+              analise.código_c,
+              valores,
+              escrita
+            )
           }
         }
       }
@@ -913,15 +1312,15 @@ função compilar_arquivo(
       escrever_fluxo(biblioteca, 2, mensagem)
       sair(biblioteca, 2)
     }
-    Certo(fonte) => {
-      seja analise = analisar_fonte(fonte)
+    Certo(resolvida) => {
+      seja analise = analisar_fonte(resolvida.fonte)
       se não analise.válido {
         escrever_fluxo(
           biblioteca,
           2,
-          diagnostico_humano(
+          diagnostico_resolvido(
+            resolvida,
             arquivo,
-            fonte,
             analise.código_erro,
             analise.mensagem,
             analise.linha,
@@ -934,13 +1333,11 @@ função compilar_arquivo(
           escrever_fluxo(
             biblioteca,
             2,
-            diagnostico_humano(
+            diagnostico_raiz_resolvido(
+              resolvida,
               arquivo,
-              fonte,
               "APR404",
-              "módulo executável sem função principal",
-              1,
-              1
+              "módulo executável sem função principal"
             )
           )
           sair(biblioteca, 2)
@@ -1036,15 +1433,15 @@ função comando_executar(
           escrever_fluxo(biblioteca, 2, mensagem)
           sair(biblioteca, 2)
         }
-        Certo(fonte) => {
-          seja analise = analisar_fonte(fonte)
+        Certo(resolvida) => {
+          seja analise = analisar_fonte(resolvida.fonte)
           se não analise.válido {
             escrever_fluxo(
               biblioteca,
               2,
-              diagnostico_humano(
+              diagnostico_resolvido(
+                resolvida,
                 arquivo,
-                fonte,
                 analise.código_erro,
                 analise.mensagem,
                 analise.linha,
@@ -1057,13 +1454,11 @@ função comando_executar(
               escrever_fluxo(
                 biblioteca,
                 2,
-                diagnostico_humano(
+                diagnostico_raiz_resolvido(
+                  resolvida,
                   arquivo,
-                  fonte,
                   "APR404",
-                  "módulo executável sem função principal",
-                  1,
-                  1
+                  "módulo executável sem função principal"
                 )
               )
               sair(biblioteca, 2)

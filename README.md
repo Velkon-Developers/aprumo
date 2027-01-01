@@ -92,7 +92,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 171/171** no projeto (rodada de 01/01/2027, já com o Corvo Pet); neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
+v0.2 em construção aberta. **Suíte de conformidade: 173/173** no projeto (rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas); neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -109,18 +109,24 @@ tipo: imagem, cena, fonte tipográfica e HTML nascem de código
 
 **Caminho nativo sem Python.** A própria ferramenta — escrita
 em Aprumo — roda como executável nativo, provado sem `python3`
-no caminho: `verificar`, `compilar`, `executar`, `contexto`,
-`api` e `formatar` funcionam, e o executável gerado roda. O
+no caminho: `verificar`, `compilar`, `executar`, `testar`,
+`contexto`, `api` e `formatar` funcionam, e o executável gerado roda. O
 compilador C do sistema continua sendo chamado para o passo
 final, como em qualquer linguagem que gera C.
 
 **Ponto fixo fechado (01/01/2027):** o motor em Aprumo compila
 a si mesmo — geração 1 e geração 2 geram C idêntico byte a byte
-(SHA-256 em `motor/BOOTSTRAP.md`), com `importe` multi-módulo,
-`Octetos` e `Estrangeiras` no subconjunto do motor. Limites
-nomeados: flutuante estrangeiro recusa sem libffi, nome repetido
-entre módulos cai no APR204 da fonte junta e `testar` ainda não
-existe no motor. A ferramenta em Python deste pacote segue como
+(SHA-256 `1aaeec8f…` em `motor/BOOTSTRAP.md`; C de 1.963.884
+bytes, executável de 3.179.504 bytes), com `importe`
+multi-módulo com espaço de nomes de verdade (mesmo nome em
+módulos diferentes não colide), `Octetos` e `Estrangeiras` —
+inclusive flutuante estrangeiro sem libffi, por despacho
+tipado — no subconjunto do motor, e `testar` rodando cada
+teste isolado, com capacidades falsas só dentro de teste.
+Limites nomeados: fora do subconjunto (`Decimal`, `Mapa`
+geral, arte/vídeo/fonte, rede, relógio) recusa `APR603`
+nomeando; sombreamento local de nome de módulo e tipo
+declarado depois do uso ainda divergem da referência. A ferramenta em Python deste pacote segue como
 **legado de bootstrap** e referência que julga a equivalência;
 ela não é a língua, é o andaime declarado.
 

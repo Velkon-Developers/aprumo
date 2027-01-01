@@ -135,7 +135,7 @@ small/fast programs — linear arena, seal as travel ticket.
 
 ## Status
 
-v0.2, built in the open. **Conformance suite: 171/171** in the project (2027-01-01 run, including Corvo Pet); in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
+v0.2, built in the open. **Conformance suite: 173/173** in the project (2027-01-01 run, including Corvo Pet and fake foreign capabilities); in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
 Capabilities as parameters, errors as values
 (`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
 via `resultado(...)`, local and context-driven inference, a
@@ -148,18 +148,24 @@ from `.apr` code, as `provas/` and `site/` demonstrate.
 **Native path without Python.** The toolchain itself — written
 in Aprumo — runs as a native executable, proven with no
 `python3` on the path: `verificar` (check), `compilar`
-(compile), `executar` (run), `contexto` (context), `api` and
-`formatar` (format) all work, and the generated executable
+(compile), `executar` (run), `testar` (test), `contexto`
+(context), `api` and `formatar` (format) all work, and the generated executable
 runs. The system C compiler is still invoked for the final
 step, as in any language that emits C.
 
 **Fixed point closed (2027-01-01):** the Aprumo engine compiles
-itself — generations 1 and 2 emit byte-identical C (SHA-256 in
-`motor/BOOTSTRAP.md`), with multi-module `importe`, `Octetos`
-and `Estrangeiras` in the engine subset. Named limits: foreign
-floats refuse without libffi, duplicate names across modules
-fall to APR204 on the joined source, and `testar` does not yet
-exist in the engine. The Python toolchain remains the declared
+itself — generations 1 and 2 emit byte-identical C (SHA-256
+`1aaeec8f…` in `motor/BOOTSTRAP.md`; 1,963,884-byte C,
+3,179,504-byte executable), with multi-module `importe` and a
+real namespace (the same name in different modules does not
+collide), `Octetos` and `Estrangeiras` — including foreign
+floats without libffi, via typed dispatch — in the engine
+subset, and `testar` running each test in isolation, with fake
+capabilities only inside tests. Named limits: outside the
+subset (`Decimal`, general `Mapa`, art/video/font, network,
+clock) refuses with `APR603` naming the limit; local shadowing
+of a module name and types declared after use still diverge
+from the reference. The Python toolchain remains the declared
 bootstrap scaffolding and equivalence reference.
 
 **Layered context and seals:** `aprumo contexto nucleo`

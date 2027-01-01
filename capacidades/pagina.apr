@@ -54,18 +54,18 @@ função montar_pagina() -> Página {
       Elemento.cartão("9,2 MiB nos três", "Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão."),
       Elemento.cartão("0,14–0,22 s — verificar/testar (v0.2)", "Mediana de 3 repetições nos exemplos, 01/01/2027, sem adversário. Compilar a saudação ponta a ponta: 1,958 s, binário de 40.072 bytes."),
       Elemento.cartão("pass@1 6/6 com 2.269 tokens (v0.2)", "Eval cego com modelo pequeno, tarefas novas e testes ocultos: contexto enxuto por tarefa contra 7.220 tokens do núcleo inteiro. Amostra pequena, um modelo, uma rodada."),
-      Elemento.cartão("Suíte de conformidade da v0.2", "171/171 no projeto na rodada de 01/01/2027, já com o Corvo Pet (no pacote público, 168/168 executáveis mais 1 prova de codificação inválida nomeada). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.")
+      Elemento.cartão("Suíte de conformidade da v0.2", "173/173 no projeto na rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas (no pacote público, 168/168 executáveis mais 1 prova de codificação inválida nomeada). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.")
     ]).com_classe("grade"),
     Elemento.parágrafo("Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco; e a tabela comparativa é de 31/12/2026 — as medições novas da v0.2 são da própria ferramenta, sem adversário, e não confirmam nem atualizam o comparativo. Velocidade aqui é medição, nunca promessa. Fontes, método e bruto em benchmarks/ do repositório.").com_classe("destaque")
   ])
   seja motor = Elemento.seção("motor", [
     Elemento.título(2, "Motor próprio, sem Python — ponto fixo fechado"),
-    Elemento.parágrafo("A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo, roda como executável nativo sem python3 no caminho e, em 01/01/2027, fechou o ponto fixo: o motor compila a si mesmo e o C da geração 1 e da geração 2 é idêntico byte a byte (SHA-256 em motor/BOOTSTRAP.md do repositório; C de 1.226.808 bytes, executável de ~1,79 MB, ~37–46 s por geração nesta máquina). O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C. A ferramenta em Python segue como legado de bootstrap e referência que julga a equivalência — andaime declarado, não a língua."),
+    Elemento.parágrafo("A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo, roda como executável nativo sem python3 no caminho e, em 01/01/2027, fechou o ponto fixo: o motor compila a si mesmo e o C da geração 1 e da geração 2 é idêntico byte a byte (SHA-256 em motor/BOOTSTRAP.md do repositório; C de 1.963.884 bytes, executável de 3.179.504 bytes, ~1 min 23 s a 1 min 36 s por geração nesta máquina; refeito em 01/01/2027 depois de fechar os três limites que faltavam). O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C. A ferramenta em Python segue como legado de bootstrap e referência que julga a equivalência — andaime declarado, não a língua."),
     Elemento.lista([
-      "verificar, compilar, executar, formatar, contexto e api no motor nativo",
-      "importe multi-módulo, Octetos e Estrangeiras no subconjunto do motor",
+      "verificar, compilar, executar, testar, formatar, contexto e api no motor nativo — teste conferido sempre, capacidades falsas só dentro de teste",
+      "importe multi-módulo com espaço de nomes de verdade (mesmo nome em módulos diferentes não colide), Octetos e Estrangeiras — inclusive flutuante estrangeiro sem libffi, por despacho tipado — no subconjunto do motor",
       "fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio",
-      "limites nomeados: testar ainda não existe no motor, flutuante estrangeiro recusa sem libffi e nome repetido entre módulos cai no APR204 da fonte junta"
+      "limites nomeados: fora do subconjunto do motor (Decimal, Mapa geral, arte/vídeo/fonte, rede, relógio) recusa APR603 nomeando; sombreamento local de nome de módulo e tipo declarado depois do uso ainda divergem da referência"
     ])
   ])
   seja video = Elemento.seção("video", [
@@ -182,7 +182,9 @@ teste "apresentação completa, Velkon, estado v0.2" {
   verifique html.conter("86,5 ms")
   verifique html.conter("Motor próprio, sem Python — ponto fixo fechado")
   verifique html.conter("o motor compila a si mesmo")
-  verifique html.conter("171/171")
+  verifique html.conter("173/173")
+  verifique html.conter("flutuante estrangeiro sem libffi")
+  verifique html.conter("3.179.504")
   verifique html.conter("2.269 tokens")
   verifique html.conter("sem novo x1")
   verifique html.conter("github.com/Velkon-Developers/aprumo")
