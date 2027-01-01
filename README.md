@@ -11,7 +11,7 @@
 externa: é [`provas/corvo-v3.apr`](provas/corvo-v3.apr)
 calculando luz, material e pena na própria língua, e o PNG é
 codificado por ela. O reel de apresentação idem:
-[vídeo](provas/video-v3.mp4) ·
+[vídeo](https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3.mp4) ·
 [fonte .apr](provas/video-v3.apr).*
 
 ```apr
