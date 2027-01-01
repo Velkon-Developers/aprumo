@@ -1,6 +1,6 @@
 # Aprumo — auditoria de potência e realismo (fatia 16)
 
-Data: 31/12/2026. Pedido de o autor: imagem mais potente e
+Data: 31/12/2026. Pedido do autor: imagem mais potente e
 realista que a v2, mistura/blending elaborado, produzir além —
 sem contornar falta em silêncio. Auditoria feita antes de
 implementar, olhando `casa/imagem-v2.apr`, a especificação

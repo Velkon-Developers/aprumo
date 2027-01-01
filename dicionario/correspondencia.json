@@ -1,1622 +1,2173 @@
 {
- "descricao": "Correspondência inglês -> Aprumo por contexto: o material em que a IA foi treinada, traduzido termo a termo para português, sem perder o conceito. Um termo em inglês num contexto tem exatamente um equivalente na Aprumo; a mesma palavra em outro contexto pode ter outro equivalente (exception mecanismo de erro não existe; exception regra de acesso é exceção). Sinônimo em inglês cai no mesmo equivalente do seu contexto.",
- "entradas": [
-  {
-   "aprumo": "função",
-   "categoria": "palavra-chave",
-   "ingles": "fn / function / def"
-  },
-  {
-   "aprumo": "seja",
-   "categoria": "palavra-chave",
-   "ingles": "let / const",
-   "nota": "constante; imutável por padrão"
-  },
-  {
-   "aprumo": "variável",
-   "categoria": "palavra-chave",
-   "ingles": "var / mut",
-   "nota": "só local, nunca global"
-  },
-  {
-   "aprumo": "retorne",
-   "categoria": "palavra-chave",
-   "ingles": "return"
-  },
-  {
-   "aprumo": "se",
-   "categoria": "palavra-chave",
-   "ingles": "if"
-  },
-  {
-   "aprumo": "senão",
-   "categoria": "palavra-chave",
-   "ingles": "else",
-   "nota": "obrigatório: se é expressão"
-  },
-  {
-   "aprumo": "caso",
-   "categoria": "palavra-chave",
-   "ingles": "match / switch",
-   "nota": "exaustivo, conferido pelo compilador"
-  },
-  {
-   "aprumo": "tente",
-   "categoria": "palavra-chave",
-   "ingles": "try",
-   "nota": "propagate, ? operator; propaga Resultado/Opcional, não é exceção"
-  },
-  {
-   "aprumo": "módulo",
-   "categoria": "palavra-chave",
-   "ingles": "module"
-  },
-  {
-   "aprumo": "importe",
-   "categoria": "palavra-chave",
-   "ingles": "import / use",
-   "nota": "sempre nomeado, sem curinga"
-  },
-  {
-   "aprumo": "tipo",
-   "categoria": "palavra-chave",
-   "ingles": "type"
-  },
-  {
-   "aprumo": "registro",
-   "categoria": "palavra-chave",
-   "ingles": "struct / record / class",
-   "nota": "data only; sem herança, sem método escondido"
-  },
-  {
-   "aprumo": "variantes",
-   "categoria": "palavra-chave",
-   "ingles": "enum / union / sum type"
-  },
-  {
-   "aprumo": "distinto",
-   "categoria": "palavra-chave",
-   "ingles": "newtype / distinct type"
-  },
-  {
-   "aprumo": "público",
-   "categoria": "palavra-chave",
-   "ingles": "public / export"
-  },
-  {
-   "aprumo": "(padrão, sem palavra)",
-   "categoria": "palavra-chave",
-   "ingles": "private",
-   "nota": "o que não é público já é privado"
-  },
-  {
-   "aprumo": "teste",
-   "categoria": "palavra-chave",
-   "ingles": "test",
-   "contexto": "palavra-chave no código"
-  },
-  {
-   "aprumo": "verifique",
-   "categoria": "palavra-chave",
-   "ingles": "assert"
-  },
-  {
-   "aprumo": "principal",
-   "categoria": "palavra-chave",
-   "ingles": "main",
-   "nota": "declara as capacidades que o hospedeiro entrega"
-  },
-  {
-   "aprumo": "verdadeiro",
-   "categoria": "palavra-chave",
-   "ingles": "true"
-  },
-  {
-   "aprumo": "falso",
-   "categoria": "palavra-chave",
-   "ingles": "false"
-  },
-  {
-   "aprumo": "e",
-   "categoria": "palavra-chave",
-   "ingles": "and"
-  },
-  {
-   "aprumo": "ou",
-   "categoria": "palavra-chave",
-   "ingles": "or"
-  },
-  {
-   "aprumo": "não",
-   "categoria": "palavra-chave",
-   "ingles": "not"
-  },
-  {
-   "aprumo": "escopo",
-   "categoria": "palavra-chave",
-   "ingles": "scope",
-   "nota": "concorrência estruturada, fase 2"
-  },
-  {
-   "aprumo": "dispare",
-   "categoria": "palavra-chave",
-   "ingles": "spawn",
-   "nota": "só dentro de escopo, nada solto"
-  },
-  {
-   "aprumo": "aguarde",
-   "categoria": "palavra-chave",
-   "ingles": "await"
-  },
-  {
-   "aprumo": "(sem palavra)",
-   "categoria": "conceito",
-   "ingles": "async",
-   "nota": "sem coloração assíncrona: tarefa mora no escopo"
-  },
-  {
-   "aprumo": "Texto",
-   "categoria": "tipo",
-   "ingles": "string / str"
-  },
-  {
-   "aprumo": "Inteiro",
-   "categoria": "tipo",
-   "ingles": "int / integer"
-  },
-  {
-   "aprumo": "Flutuante",
-   "categoria": "tipo",
-   "ingles": "float / double",
-   "nota": "nunca para dinheiro"
-  },
-  {
-   "aprumo": "Decimal",
-   "categoria": "tipo",
-   "ingles": "decimal / money"
-  },
-  {
-   "aprumo": "Lógico",
-   "categoria": "tipo",
-   "ingles": "bool / boolean"
-  },
-  {
-   "aprumo": "Octetos",
-   "categoria": "tipo",
-   "ingles": "bytes / bytearray"
-  },
-  {
-   "aprumo": "Data",
-   "categoria": "tipo",
-   "ingles": "date / datetime"
-  },
-  {
-   "aprumo": "Duração",
-   "categoria": "tipo",
-   "ingles": "duration"
-  },
-  {
-   "aprumo": "Unidade",
-   "categoria": "tipo",
-   "ingles": "unit / void / NoneType"
-  },
-  {
-   "aprumo": "Lista",
-   "categoria": "tipo",
-   "ingles": "list / array / vec"
-  },
-  {
-   "aprumo": "Mapa",
-   "categoria": "tipo",
-   "ingles": "map / dict / hashmap",
-   "contexto": "tipo coleção chave-valor"
-  },
-  {
-   "aprumo": "Conjunto",
-   "categoria": "tipo",
-   "ingles": "set"
-  },
-  {
-   "aprumo": "Opcional",
-   "categoria": "tipo",
-   "ingles": "option / maybe / optional"
-  },
-  {
-   "aprumo": "Resultado",
-   "categoria": "tipo",
-   "ingles": "result / either"
-  },
-  {
-   "aprumo": "Algum",
-   "categoria": "construtor",
-   "ingles": "some"
-  },
-  {
-   "aprumo": "Nenhum",
-   "categoria": "construtor",
-   "ingles": "none / null / nil / undefined",
-   "nota": "só dentro de Opcional; nulo solto não existe"
-  },
-  {
-   "aprumo": "Certo",
-   "categoria": "construtor",
-   "ingles": "ok"
-  },
-  {
-   "aprumo": "Erro",
-   "categoria": "construtor",
-   "ingles": "err / error value"
-  },
-  {
-   "ingles": "exception / throw / raise",
-   "contexto": "mecanismo de erro da linguagem",
-   "aprumo": "(não existe)",
-   "categoria": "conceito",
-   "nota": "tradução literal: exceção; conceito recusado, erro esperado é Resultado"
-  },
-  {
-   "ingles": "exception / exemption",
-   "contexto": "regra guardada como dado, permissão, acesso",
-   "aprumo": "exceção",
-   "categoria": "conceito",
-   "nota": "tipo variantes com ExceçãoPara(Admin), tratada no caso"
-  },
-  {
-   "ingles": "exception / unless",
-   "contexto": "regra escrita como lógica no código",
-   "aprumo": "se / caso",
-   "categoria": "conceito",
-   "nota": "em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção"
-  },
-  {
-   "aprumo": "(não existe)",
-   "categoria": "conceito",
-   "ingles": "any / dynamic",
-   "nota": "tipo sempre declarado ou inferido com nome"
-  },
-  {
-   "aprumo": "LeituraDeArquivos",
-   "categoria": "capacidade",
-   "ingles": "filesystem read / fs read"
-  },
-  {
-   "aprumo": "EscritaDeArquivos",
-   "categoria": "capacidade",
-   "ingles": "filesystem write / fs write"
-  },
-  {
-   "aprumo": "Rede",
-   "categoria": "capacidade",
-   "ingles": "network / http client"
-  },
-  {
-   "aprumo": "Relógio",
-   "categoria": "capacidade",
-   "ingles": "clock / time source"
-  },
-  {
-   "aprumo": "Aleatório",
-   "categoria": "capacidade",
-   "ingles": "random / rng"
-  },
-  {
-   "aprumo": "Ambiente",
-   "categoria": "capacidade",
-   "ingles": "environment variables / env"
-  },
-  {
-   "aprumo": "Diário",
-   "categoria": "capacidade",
-   "ingles": "logger / log",
-   "nota": "registrar/avisar no diário de eventos"
-  },
-  {
-   "aprumo": "Argumentos",
-   "categoria": "capacidade",
-   "ingles": "command line arguments / argv / args",
-   "nota": "Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste"
-  },
-  {
-   "aprumo": "falsa",
-   "categoria": "capacidade",
-   "ingles": "fake / mock / stub",
-   "nota": "capability; ex.: LeituraDeArquivos.falsa([...]) em teste"
-  },
-  {
-   "aprumo": "restrita_a",
-   "categoria": "capacidade",
-   "ingles": "capability narrowing / restrict"
-  },
-  {
-   "aprumo": "ler_texto",
-   "categoria": "método",
-   "ingles": "read_text / read_file"
-  },
-  {
-   "aprumo": "escrever_texto",
-   "categoria": "método",
-   "ingles": "write_text / write_file"
-  },
-  {
-   "aprumo": "aparar",
-   "categoria": "método",
-   "ingles": "trim / strip"
-  },
-  {
-   "aprumo": "quantidade",
-   "categoria": "método",
-   "ingles": "length / size / count / len",
-   "nota": "um nome só para os quatro sinônimos"
-  },
-  {
-   "aprumo": "separar",
-   "categoria": "método",
-   "ingles": "split"
-  },
-  {
-   "aprumo": "juntar",
-   "categoria": "método",
-   "ingles": "join"
-  },
-  {
-   "aprumo": "conter",
-   "categoria": "método",
-   "ingles": "contains / includes"
-  },
-  {
-   "aprumo": "chaves",
-   "categoria": "método",
-   "ingles": "keys"
-  },
-  {
-   "aprumo": "valores",
-   "categoria": "método",
-   "ingles": "values"
-  },
-  {
-   "aprumo": "obter",
-   "categoria": "método",
-   "ingles": "get",
-   "nota": "map; devolve Opcional, nunca nulo"
-  },
-  {
-   "aprumo": "analisar",
-   "categoria": "método",
-   "ingles": "parse",
-   "nota": "devolve Resultado"
-  },
-  {
-   "aprumo": "para_texto",
-   "categoria": "método",
-   "ingles": "format",
-   "nota": "value to text",
-   "contexto": "valor virando texto"
-  },
-  {
-   "aprumo": "transformar",
-   "categoria": "método",
-   "ingles": "map",
-   "nota": "transform each",
-   "contexto": "transformar cada item da lista"
-  },
-  {
-   "aprumo": "filtrar",
-   "categoria": "método",
-   "ingles": "filter"
-  },
-  {
-   "aprumo": "reduzir",
-   "categoria": "método",
-   "ingles": "reduce / fold"
-  },
-  {
-   "aprumo": "buscar",
-   "categoria": "método",
-   "ingles": "find / search",
-   "nota": "devolve Opcional"
-  },
-  {
-   "aprumo": "ordenar",
-   "categoria": "método",
-   "ingles": "sort"
-  },
-  {
-   "aprumo": "primeiro",
-   "categoria": "método",
-   "ingles": "first / head",
-   "nota": "devolve Opcional"
-  },
-  {
-   "aprumo": "último",
-   "categoria": "método",
-   "ingles": "last",
-   "nota": "devolve Opcional"
-  },
-  {
-   "aprumo": "está_vazio",
-   "categoria": "método",
-   "ingles": "is_empty"
-  },
-  {
-   "aprumo": "acrescentar",
-   "categoria": "método",
-   "ingles": "push / append / add",
-   "nota": "devolve coleção nova, não muta"
-  },
-  {
-   "aprumo": "remover",
-   "categoria": "método",
-   "ingles": "remove / delete",
-   "nota": "devolve coleção nova"
-  },
-  {
-   "aprumo": "agora",
-   "categoria": "método",
-   "ingles": "now",
-   "nota": "clock"
-  },
-  {
-   "aprumo": "hoje",
-   "categoria": "método",
-   "ingles": "today"
-  },
-  {
-   "aprumo": "escolher",
-   "categoria": "método",
-   "ingles": "choose / pick",
-   "nota": "random"
-  },
-  {
-   "aprumo": "embaralhar",
-   "categoria": "método",
-   "ingles": "shuffle"
-  },
-  {
-   "aprumo": "semente",
-   "categoria": "método",
-   "ingles": "seed",
-   "nota": "random"
-  },
-  {
-   "aprumo": "mudar_nome",
-   "categoria": "método",
-   "ingles": "rename",
-   "nota": "file; renomear não está no dicionário; composto verbo_objeto"
-  },
-  {
-   "aprumo": "existe",
-   "categoria": "método",
-   "ingles": "exists",
-   "nota": "file"
-  },
-  {
-   "aprumo": "caminho",
-   "categoria": "conceito",
-   "ingles": "path"
-  },
-  {
-   "aprumo": "pasta",
-   "categoria": "conceito",
-   "ingles": "folder / directory"
-  },
-  {
-   "aprumo": "arquivo",
-   "categoria": "conceito",
-   "ingles": "file"
-  },
-  {
-   "aprumo": "aprumo verificar",
-   "categoria": "comando",
-   "ingles": "check",
-   "nota": "command"
-  },
-  {
-   "aprumo": "aprumo formatar",
-   "categoria": "comando",
-   "ingles": "format",
-   "nota": "command",
-   "contexto": "comando da ferramenta"
-  },
-  {
-   "aprumo": "aprumo testar",
-   "categoria": "comando",
-   "ingles": "test",
-   "nota": "command",
-   "contexto": "comando da ferramenta"
-  },
-  {
-   "aprumo": "aprumo executar",
-   "categoria": "comando",
-   "ingles": "run",
-   "nota": "command"
-  },
-  {
-   "aprumo": "aprumo contexto",
-   "categoria": "comando",
-   "ingles": "context pack for AI",
-   "nota": "gramática + assinaturas + esta correspondência, num arquivo só"
-  },
-  {
-   "aprumo": "aprumo api",
-   "categoria": "comando",
-   "ingles": "api listing"
-  },
-  {
-   "ingles": "checked arithmetic",
-   "contexto": "conta que pode falhar ou estourar",
-   "aprumo": "resultado(...)",
-   "categoria": "conceito",
-   "nota": "dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto"
-  },
-  {
-   "ingles": "decimal literal",
-   "contexto": "literal Decimal no código",
-   "aprumo": "19_90",
-   "categoria": "conceito",
-   "nota": "sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00"
-  },
-  {
-   "ingles": "scientific notation / exponent notation",
-   "contexto": "magnitude de número",
-   "aprumo": "número com escala (64 milhões, 1_5 bilhões)",
-   "categoria": "conceito",
-   "nota": "mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7"
-  },
-  {
-   "ingles": "percent / percentage",
-   "contexto": "razão exata",
-   "aprumo": "10%",
-   "categoria": "conceito",
-   "nota": "literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)"
-  },
-  {
-   "ingles": "vocabulary restriction / allowlist arguments",
-   "contexto": "argumentos de linha de comando",
-   "aprumo": "restritos_ao_vocabulario",
-   "categoria": "capacidade",
-   "nota": "canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado"
-  },
-  {
-   "ingles": "synonym",
-   "contexto": "vocabulário declarado",
-   "aprumo": "sinônimo",
-   "categoria": "conceito",
-   "nota": "do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação"
-  },
-  {
-   "ingles": "acronym / abbreviation",
-   "contexto": "vocabulário declarado",
-   "aprumo": "abreviação",
-   "categoria": "conceito",
-   "nota": "forma declarada ou prefixo único de pelo menos três letras"
-  },
-  {
-   "ingles": "build profile / release mode",
-   "contexto": "escolha no início do projeto",
-   "aprumo": "--perfil rapido / --perfil arvore",
-   "categoria": "ferramenta",
-   "nota": "bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica"
-  },
-  {
-   "ingles": "generational handle / version stamp",
-   "contexto": "referência a fileira montada",
-   "aprumo": "bilhete",
-   "categoria": "conceito",
-   "nota": "geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada"
-  },
-  {
-   "aprumo": "seno",
-   "categoria": "método",
-   "ingles": "sin",
-   "nota": "Flutuante, ângulo em radiano: x.seno()"
-  },
-  {
-   "aprumo": "cosseno",
-   "categoria": "método",
-   "ingles": "cos",
-   "nota": "Flutuante, ângulo em radiano: x.cosseno()"
-  },
-  {
-   "aprumo": "tangente",
-   "categoria": "método",
-   "ingles": "tan",
-   "nota": "Flutuante, ângulo em radiano: x.tangente()"
-  },
-  {
-   "aprumo": "arco_seno",
-   "categoria": "método",
-   "ingles": "asin",
-   "nota": "fora de [-1, 1] devolve não-número"
-  },
-  {
-   "aprumo": "arco_cosseno",
-   "categoria": "método",
-   "ingles": "acos",
-   "nota": "fora de [-1, 1] devolve não-número"
-  },
-  {
-   "aprumo": "arco_tangente",
-   "categoria": "método",
-   "ingles": "atan"
-  },
-  {
-   "aprumo": "arco_tangente2",
-   "categoria": "método",
-   "ingles": "atan2",
-   "nota": "y.arco_tangente2(x), quadrante pelos sinais"
-  },
-  {
-   "aprumo": "exponencial",
-   "categoria": "método",
-   "ingles": "exp",
-   "nota": "grande demais devolve infinito"
-  },
-  {
-   "aprumo": "logaritmo",
-   "categoria": "método",
-   "ingles": "log / ln",
-   "nota": "natural; log(0) é -infinito, negativo é não-número"
-  },
-  {
-   "aprumo": "logaritmo10",
-   "categoria": "método",
-   "ingles": "log10"
-  },
-  {
-   "aprumo": "logaritmo2",
-   "categoria": "método",
-   "ingles": "log2"
-  },
-  {
-   "aprumo": "potência",
-   "categoria": "método",
-   "ingles": "pow",
-   "nota": "base.potência(expoente); inválida devolve não-número"
-  },
-  {
-   "aprumo": "raiz_quadrada",
-   "categoria": "método",
-   "ingles": "sqrt",
-   "nota": "negativo devolve não-número"
-  },
-  {
-   "aprumo": "raiz_cúbica",
-   "categoria": "método",
-   "ingles": "cbrt",
-   "nota": "aceita negativo"
-  },
-  {
-   "aprumo": "hipotenusa",
-   "categoria": "método",
-   "ingles": "hypot",
-   "nota": "a.hipotenusa(b), sem estouro intermediário"
-  },
-  {
-   "aprumo": "absoluto",
-   "categoria": "método",
-   "ingles": "abs",
-   "nota": "Flutuante e Inteiro; Inteiro no menor valor é estouro definido"
-  },
-  {
-   "aprumo": "sinal",
-   "categoria": "método",
-   "ingles": "sign / signum",
-   "nota": "mesmo tipo: -1, zero ou 1"
-  },
-  {
-   "aprumo": "mínimo",
-   "categoria": "método",
-   "ingles": "min",
-   "nota": "dois valores; Flutuante propaga não-número"
-  },
-  {
-   "aprumo": "máximo",
-   "categoria": "método",
-   "ingles": "max",
-   "nota": "dois valores; Flutuante propaga não-número"
-  },
-  {
-   "aprumo": "limitar",
-   "categoria": "método",
-   "ingles": "clamp",
-   "nota": "x.limitar(mínimo, máximo)"
-  },
-  {
-   "aprumo": "piso",
-   "categoria": "método",
-   "ingles": "floor",
-   "nota": "devolve Flutuante"
-  },
-  {
-   "aprumo": "teto",
-   "categoria": "método",
-   "ingles": "ceil",
-   "nota": "devolve Flutuante"
-  },
-  {
-   "aprumo": "arredondar",
-   "categoria": "método",
-   "ingles": "round",
-   "nota": "meio-para-par, documentado; devolve Flutuante"
-  },
-  {
-   "aprumo": "truncar",
-   "categoria": "método",
-   "ingles": "trunc",
-   "nota": "em direção a zero; devolve Flutuante"
-  },
-  {
-   "aprumo": "fração",
-   "categoria": "método",
-   "ingles": "fract",
-   "nota": "parte fracionária com o sinal do valor"
-  },
-  {
-   "aprumo": "módulo_euclidiano",
-   "categoria": "método",
-   "ingles": "euclidean modulo / rem_euclid",
-   "nota": "resto nunca negativo; Inteiro e Flutuante"
-  },
-  {
-   "aprumo": "interpolar",
-   "categoria": "método",
-   "ingles": "lerp",
-   "nota": "Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola"
-  },
-  {
-   "aprumo": "passo_suave",
-   "categoria": "método",
-   "ingles": "smoothstep",
-   "nota": "Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]"
-  },
-  {
-   "aprumo": "Flutuante.pi()",
-   "categoria": "conceito",
-   "ingles": "pi",
-   "nota": "constante nomeada sem capacidade; nunca aproximação digitada"
-  },
-  {
-   "aprumo": "Flutuante.tau()",
-   "categoria": "conceito",
-   "ingles": "tau",
-   "nota": "exatamente o dobro de pi em double"
-  },
-  {
-   "aprumo": "Flutuante.e()",
-   "categoria": "conceito",
-   "ingles": "Euler's number",
-   "nota": "constante nomeada; e sozinho é a conjunção da língua"
-  },
-  {
-   "aprumo": "Flutuante.proporção_áurea()",
-   "categoria": "conceito",
-   "ingles": "golden ratio",
-   "nota": "(1 + raiz(5)) / 2 em double"
-  },
-  {
-   "aprumo": "Flutuante.infinito()",
-   "categoria": "conceito",
-   "ingles": "infinity",
-   "nota": "valor especial de Flutuante, sem capacidade"
-  },
-  {
-   "aprumo": "Flutuante.não_número()",
-   "categoria": "conceito",
-   "ingles": "NaN",
-   "nota": "diferente de si mesmo; domínio inválido devolve direto"
-  },
-  {
-   "aprumo": "é_finito",
-   "categoria": "método",
-   "ingles": "is_finite"
-  },
-  {
-   "aprumo": "é_infinito",
-   "categoria": "método",
-   "ingles": "is_infinite"
-  },
-  {
-   "aprumo": "é_não_número",
-   "categoria": "método",
-   "ingles": "is_nan"
-  },
-  {
-   "aprumo": "para_flutuante",
-   "categoria": "método",
-   "ingles": "to_float / as f64",
-   "nota": "Inteiro/Decimal para Flutuante: double mais próximo, escrito no código"
-  },
-  {
-   "aprumo": "para_inteiro",
-   "categoria": "método",
-   "ingles": "float to int conversion",
-   "nota": "Flutuante para Inteiro: trunca e devolve Resultado"
-  },
-  {
-   "aprumo": "para_decimal",
-   "categoria": "método",
-   "ingles": "float to decimal conversion",
-   "nota": "Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado"
-  },
-  {
-   "aprumo": "para cada",
-   "categoria": "palavra-chave",
-   "ingles": "for each / for loop",
-   "nota": "uma forma só; com índice: para cada nome, índice em coleção"
-  },
-  {
-   "aprumo": "pare",
-   "categoria": "palavra-chave",
-   "ingles": "break",
-   "nota": "só dentro de para cada; fora é APR509"
-  },
-  {
-   "aprumo": "continue",
-   "categoria": "palavra-chave",
-   "ingles": "continue",
-   "nota": "só dentro de para cada; fora é APR509"
-  },
-  {
-   "aprumo": "Intervalo",
-   "categoria": "tipo",
-   "ingles": "range",
-   "nota": "Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro"
-  },
-  {
-   "aprumo": "para cada nome, índice em",
-   "categoria": "conceito",
-   "ingles": "enumerate",
-   "nota": "enumerar é a forma com índice do para cada, sem método concorrente"
-  },
-  {
-   "aprumo": "(sem método)",
-   "categoria": "conceito",
-   "ingles": "zip",
-   "nota": "parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par"
-  },
-  {
-   "aprumo": "Grade",
-   "categoria": "tipo",
-   "ingles": "grid / matrix",
-   "nota": "Grade<T> largura × altura, ordem de leitura; para cada entrega linha"
-  },
-  {
-   "aprumo": "fatiar",
-   "categoria": "método",
-   "ingles": "slice",
-   "nota": "índices presos ao intervalo da lista (clamp), nunca quebra"
-  },
-  {
-   "aprumo": "inverter",
-   "categoria": "método",
-   "ingles": "reverse",
-   "nota": "devolve lista nova"
-  },
-  {
-   "aprumo": "concatenar",
-   "categoria": "método",
-   "ingles": "concat",
-   "nota": "devolve lista nova"
-  },
-  {
-   "aprumo": "gerar",
-   "categoria": "método",
-   "ingles": "generate",
-   "nota": "Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)"
-  },
-  {
-   "aprumo": "repetir",
-   "categoria": "método",
-   "ingles": "repeat",
-   "nota": "Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia"
-  },
-  {
-   "aprumo": "inserir",
-   "categoria": "método",
-   "ingles": "insert",
-   "nota": "fora de 0 até a quantidade devolve Nenhum"
-  },
-  {
-   "aprumo": "vizinhos",
-   "categoria": "método",
-   "ingles": "neighbors",
-   "nota": "4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo"
-  },
-  {
-   "aprumo": "largura",
-   "categoria": "método",
-   "ingles": "width",
-   "nota": "Grade.largura()"
-  },
-  {
-   "aprumo": "altura",
-   "categoria": "método",
-   "ingles": "height",
-   "nota": "Grade.altura()"
-  },
-  {
-   "aprumo": "passo",
-   "categoria": "método",
-   "ingles": "step",
-   "nota": "Intervalo.com_passo(início, fim, passo); passo zero é vazio"
-  },
-  {
-   "aprumo": "Cor",
-   "categoria": "tipo",
-   "ingles": "color",
-   "nota": "canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa"
-  },
-  {
-   "aprumo": "alfa",
-   "categoria": "conceito",
-   "ingles": "alpha",
-   "nota": "alfa reto 0-255; sobre(fundo) compõe, com_alfa troca"
-  },
-  {
-   "aprumo": "Gradiente",
-   "categoria": "tipo",
-   "ingles": "gradient",
-   "nota": "linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)"
-  },
-  {
-   "aprumo": "Parada",
-   "categoria": "tipo",
-   "ingles": "gradient stop / color stop",
-   "nota": "Parada.de(posição, cor)"
-  },
-  {
-   "aprumo": "Ponto",
-   "categoria": "tipo",
-   "ingles": "point",
-   "nota": "posição x/y Flutuante; y para baixo na tela"
-  },
-  {
-   "aprumo": "Vetor",
-   "categoria": "tipo",
-   "ingles": "vector",
-   "nota": "deslocamento x/y; comprimento, normalizar, girar"
-  },
-  {
-   "aprumo": "Transformação",
-   "categoria": "tipo",
-   "ingles": "transform / affine transform",
-   "nota": "identidade, transladar, girar, escalar, cisalhar, compor, aplicar"
-  },
-  {
-   "aprumo": "Imagem",
-   "categoria": "tipo",
-   "ingles": "image / canvas / bitmap",
-   "nota": "grade de Cor desenhável; desenho devolve imagem nova em lote"
-  },
-  {
-   "aprumo": "desenhar",
-   "categoria": "conceito",
-   "ingles": "draw / paint / render",
-   "nota": "métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono"
-  },
-  {
-   "aprumo": "linha",
-   "categoria": "método",
-   "ingles": "line / stroke",
-   "nota": "Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas"
-  },
-  {
-   "aprumo": "retângulo",
-   "categoria": "método",
-   "ingles": "rectangle / rect",
-   "nota": "preenchido; retângulo_contorno é a moldura"
-  },
-  {
-   "aprumo": "círculo",
-   "categoria": "método",
-   "ingles": "circle",
-   "nota": "preenchido; círculo_contorno é o anel"
-  },
-  {
-   "aprumo": "elipse",
-   "categoria": "método",
-   "ingles": "ellipse",
-   "nota": "centro, raio_x, raio_y, rotação em radiano"
-  },
-  {
-   "aprumo": "polígono",
-   "categoria": "método",
-   "ingles": "polygon",
-   "nota": "preenchido pela regra par-ímpar; triângulo é o caso de três pontos"
-  },
-  {
-   "aprumo": "cobertura",
-   "categoria": "conceito",
-   "ingles": "antialiasing / coverage / supersampling",
-   "nota": "superamostragem fixa 4x4, alfa efetivo = alfa × cobertura"
-  },
-  {
-   "aprumo": "preencher",
-   "categoria": "método",
-   "ingles": "fill",
-   "nota": "compõe alfa sobre o já pintado, não substitui"
-  },
-  {
-   "aprumo": "contorno",
-   "categoria": "conceito",
-   "ingles": "outline / stroke (shape)",
-   "nota": "retângulo_contorno e círculo_contorno"
-  },
-  {
-   "aprumo": "Ruído",
-   "categoria": "tipo",
-   "ingles": "noise / value noise / fbm",
-   "nota": "Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico"
-  },
-  {
-   "aprumo": "selo",
-   "categoria": "método",
-   "ingles": "hash / hashCode",
-   "nota": "hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico"
-  },
-  {
-   "aprumo": "crc32",
-   "categoria": "método",
-   "ingles": "crc / crc32 / checksum",
-   "nota": "Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem"
-  },
-  {
-   "aprumo": "comprimir",
-   "categoria": "método",
-   "ingles": "deflate / compress / zlib",
-   "nota": "formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão"
-  },
-  {
-   "aprumo": "descomprimir",
-   "categoria": "método",
-   "ingles": "inflate / decompress / unzip",
-   "nota": "teto de 256 MiB contra bomba de descompressão"
-  },
-  {
-   "aprumo": "para_png",
-   "categoria": "método",
-   "ingles": "png / encode png / save png",
-   "nota": "Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos"
-  },
-  {
-   "aprumo": "ler_texto",
-   "categoria": "método",
-   "ingles": "read file / readFile",
-   "nota": "LeituraDeArquivos.ler_texto, caminho relativo restrito"
-  },
-  {
-   "aprumo": "escrever_texto",
-   "categoria": "método",
-   "ingles": "write file / writeFile",
-   "nota": "EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG"
-  },
-  {
-   "aprumo": "flutuante",
-   "categoria": "método",
-   "ingles": "random float / random()",
-   "nota": "Aleatório.flutuante() em [0,1) determinístico da semente"
-  },
-  {
-   "aprumo": "e_bits",
-   "categoria": "método",
-   "ingles": "bitwise and / &",
-   "nota": "bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits"
-  },
-  {
-   "aprumo": "deslocar_esquerda",
-   "categoria": "método",
-   "ingles": "shift left / <<",
-   "nota": "deslocar_direita é aritmético; fora de 0-63 é definido"
-  },
-  {
-   "aprumo": "para_hexadecimal",
-   "categoria": "método",
-   "ingles": "hex / to hex",
-   "nota": "Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo"
-  },
-  {
-   "aprumo": "maior_primeiro",
-   "categoria": "conceito",
-   "ingles": "big-endian / byte order",
-   "nota": "maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian"
-  },
-  {
-   "aprumo": "comprimento",
-   "categoria": "método",
-   "ingles": "length / magnitude / norm (vector)",
-   "nota": "Vetor.comprimento(); quantidade continua sendo o tamanho de coleção"
-  },
-  {
-   "aprumo": "ângulo",
-   "categoria": "conceito",
-   "ingles": "angle / radians",
-   "nota": "ângulo sempre em radiano; grau não tem forma canônica"
-  },
-  {
-   "aprumo": "Mistura",
-   "categoria": "tipo",
-   "ingles": "blend mode",
-   "nota": "modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto"
-  },
-  {
-   "aprumo": "misturar",
-   "categoria": "método",
-   "ingles": "blend",
-   "nota": "Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)"
-  },
-  {
-   "aprumo": "Luz",
-   "categoria": "tipo",
-   "ingles": "light / directional light",
-   "nota": "Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz"
-  },
-  {
-   "aprumo": "Material",
-   "categoria": "tipo",
-   "ingles": "material / PBR material",
-   "nota": "Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)"
-  },
-  {
-   "aprumo": "sombrear",
-   "categoria": "método",
-   "ingles": "shade / lighting",
-   "nota": "Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência"
-  },
-  {
-   "aprumo": "MontadorDeImagem",
-   "categoria": "tipo",
-   "ingles": "canvas builder / batch drawing",
-   "nota": "montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade"
-  },
-  {
-   "aprumo": "congelar",
-   "categoria": "método",
-   "ingles": "freeze / build",
-   "nota": "MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável"
-  },
-  {
-   "aprumo": "desfocar",
-   "categoria": "método",
-   "ingles": "blur",
-   "nota": "Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa"
-  },
-  {
-   "aprumo": "brilho",
-   "categoria": "método",
-   "ingles": "glow / bloom",
-   "nota": "Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância"
-  },
-  {
-   "aprumo": "mapear_tom",
-   "categoria": "método",
-   "ingles": "tone mapping",
-   "nota": "Imagem.mapear_tom(exposição, contraste, saturação) fílmico"
-  },
-  {
-   "aprumo": "vinheta",
-   "categoria": "método",
-   "ingles": "vignette",
-   "nota": "Imagem.vinheta(força, suavidade) por distância ao centro"
-  },
-  {
-   "aprumo": "névoa",
-   "categoria": "método",
-   "ingles": "fog / atmospheric perspective",
-   "nota": "Imagem.névoa(cor, força, base): véu em passo suave até o chão"
-  },
-  {
-   "aprumo": "iluminar_relevo",
-   "categoria": "método",
-   "ingles": "bump mapping",
-   "nota": "Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído"
-  },
-  {
-   "aprumo": "textura_ruído",
-   "categoria": "método",
-   "ingles": "noise texture",
-   "nota": "Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo"
-  },
-  {
-   "aprumo": "luminância",
-   "categoria": "método",
-   "ingles": "luminance",
-   "nota": "Cor.luminância() Rec. 709 sobre canal normalizado"
-  },
-  {
-   "aprumo": "iridescente",
-   "categoria": "método",
-   "ingles": "iridescence",
-   "nota": "Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel"
-  },
-  {
-   "aprumo": "fbm_torcido",
-   "categoria": "método",
-   "ingles": "domain warping",
-   "nota": "Ruído.fbm_torcido(x, y, oitavas, torção) determinístico"
-  },
-  {
-   "aprumo": "crista",
-   "categoria": "método",
-   "ingles": "ridged noise",
-   "nota": "Ruído.crista em [-1,1]; turbulência é |fbm| mapeado"
-  },
-  {
-   "ingles": "foreign function interface / FFI",
-   "aprumo": "a intérprete",
-   "categoria": "intérprete",
-   "nota": "categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)"
-  },
-  {
-   "ingles": "dynamic library / shared library",
-   "aprumo": "BibliotecaEstrangeira",
-   "categoria": "intérprete",
-   "nota": "aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção"
-  },
-  {
-   "ingles": "symbol / exported function",
-   "aprumo": "declarar",
-   "categoria": "intérprete",
-   "nota": "biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado"
-  },
-  {
-   "ingles": "function signature / prototype",
-   "aprumo": "assinatura",
-   "categoria": "intérprete",
-   "nota": "declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos"
-  },
-  {
-   "ingles": "handle",
-   "aprumo": "bilhete",
-   "categoria": "intérprete",
-   "nota": "posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada"
-  },
-  {
-   "ingles": "null pointer",
-   "aprumo": "Nenhum",
-   "categoria": "intérprete",
-   "nota": "retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo"
-  },
-  {
-   "ingles": "out parameter",
-   "aprumo": "célula",
-   "categoria": "intérprete",
-   "nota": "ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação"
-  },
-  {
-   "ingles": "buffer",
-   "aprumo": "memória",
-   "categoria": "intérprete",
-   "nota": "ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa"
-  },
-  {
-   "ingles": "struct layout / field offset",
-   "aprumo": "planta estrangeira",
-   "categoria": "intérprete",
-   "nota": "deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado"
-  },
-  {
-   "ingles": "calling convention / ABI",
-   "aprumo": "assinatura declarada",
-   "categoria": "intérprete",
-   "nota": "a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada"
-  },
-  {
-   "ingles": "callback",
-   "aprumo": "fora nomeado",
-   "categoria": "intérprete",
-   "nota": "callback estrangeiro não entrou na fatia 17; contorção é cliente extern \"C\" sem callback"
-  },
-  {
-   "ingles": "variadic function",
-   "aprumo": "fora nomeado",
-   "categoria": "intérprete",
-   "nota": "variádica não entrou; declare a forma fixa que a negociação usa"
-  },
-  {
-   "ingles": "exception (foreign)",
-   "aprumo": "Resultado",
-   "categoria": "intérprete",
-   "nota": "estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado"
-  },
-  {
-   "ingles": "wrapper / binding",
-   "aprumo": "intérprete",
-   "categoria": "intérprete",
-   "nota": "módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele"
-  },
-  {
-   "ingles": "enhance / sharpen / blur (image filter)",
-   "aprumo": "efeito pronto",
-   "categoria": "intérprete",
-   "nota": "produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo"
-  },
-  {
-   "ingles": "scene",
-   "aprumo": "Cena",
-   "categoria": "construtor",
-   "nota": "cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova"
-  },
-  {
-   "ingles": "render / ray tracing",
-   "aprumo": "Cena.renderizar",
-   "categoria": "construtor",
-   "nota": "traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas"
-  },
-  {
-   "ingles": "camera / field of view",
-   "aprumo": "Câmera.de",
-   "categoria": "construtor",
-   "nota": "posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]"
-  },
-  {
-   "ingles": "geometry / solid",
-   "aprumo": "Forma",
-   "categoria": "construtor",
-   "nota": "sólido fechado por construtor; forma inválida nunca é acertada pelo raio"
-  },
-  {
-   "ingles": "sphere",
-   "aprumo": "Forma.esfera",
-   "categoria": "construtor",
-   "nota": "centro, raio e superfície"
-  },
-  {
-   "ingles": "ellipsoid",
-   "aprumo": "Forma.elipsoide",
-   "categoria": "construtor",
-   "nota": "centro, raios por eixo e superfície; copa e corpo nascem daqui"
-  },
-  {
-   "ingles": "box",
-   "aprumo": "Forma.caixa",
-   "categoria": "construtor",
-   "nota": "caixa alinhada aos eixos: centro e meias-medidas"
-  },
-  {
-   "ingles": "plane / ground plane",
-   "aprumo": "Forma.plano",
-   "categoria": "construtor",
-   "nota": "plano infinito por ponto e normal; chão da cena"
-  },
-  {
-   "ingles": "cylinder",
-   "aprumo": "Forma.cilindro",
-   "categoria": "construtor",
-   "nota": "cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore"
-  },
-  {
-   "ingles": "triangle / mesh face",
-   "aprumo": "Forma.triângulo",
-   "categoria": "construtor",
-   "nota": "triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado"
-  },
-  {
-   "ingles": "texture (procedural)",
-   "aprumo": "Textura",
-   "categoria": "construtor",
-   "nota": "textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa"
-  },
-  {
-   "ingles": "surface / shader",
-   "aprumo": "Superfície",
-   "categoria": "construtor",
-   "nota": "material + textura; albedo é cor da textura multiplicada pela cor_base do material"
-  },
-  {
-   "ingles": "bump mapping / normal perturbation",
-   "aprumo": "Material.relevo",
-   "categoria": "construtor",
-   "nota": "gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore"
-  },
-  {
-   "ingles": "point light",
-   "aprumo": "Luz3.pontual",
-   "categoria": "construtor",
-   "nota": "atenua com intensidade/(1+0,05·d²)"
-  },
-  {
-   "ingles": "directional light (3D)",
-   "aprumo": "Luz3.direcional",
-   "categoria": "construtor",
-   "nota": "direção da superfície para a luz, sem atenuação"
-  },
-  {
-   "ingles": "ambient light",
-   "aprumo": "Luz3.ambiente",
-   "categoria": "construtor",
-   "nota": "soma sem direção, além da base fixa de 5% do albedo"
-  },
-  {
-   "ingles": "shadow ray / cast shadow",
-   "aprumo": "sombra projetada",
-   "categoria": "construtor",
-   "nota": "raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz"
-  },
-  {
-   "ingles": "reflection bounce",
-   "aprumo": "rebote de reflexo",
-   "categoria": "construtor",
-   "nota": "raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade"
-  },
-  {
-   "ingles": "albedo / diffuse color",
-   "aprumo": "albedo",
-   "categoria": "construtor",
-   "nota": "cor da textura × cor_base do material, canal a canal"
-  },
-  {
-   "ingles": "vector3 / point3",
-   "aprumo": "Vetor3 / Ponto3",
-   "categoria": "construtor",
-   "nota": "deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor"
-  },
-  {
-   "ingles": "mesh",
-   "aprumo": "Forma.malha",
-   "categoria": "construtor",
-   "nota": "vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado"
-  },
-  {
-   "ingles": "vertex / index buffer",
-   "aprumo": "vértices / triângulos",
-   "categoria": "construtor",
-   "nota": "dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia"
-  },
-  {
-   "ingles": "smooth normal / vertex normal",
-   "aprumo": "normal suave",
-   "categoria": "construtor",
-   "nota": "calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo"
-  },
-  {
-   "ingles": "winding order",
-   "aprumo": "ordem anti-horária de fora",
-   "categoria": "construtor",
-   "nota": "é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa"
-  },
-  {
-   "ingles": "group / object / prefab",
-   "aprumo": "Forma.grupo",
-   "categoria": "construtor",
-   "nota": "objeto reutilizável definido uma vez: várias formas e malhas como um valor só"
-  },
-  {
-   "ingles": "instance / transform (position rotation scale)",
-   "aprumo": "Forma.transformada",
-   "categoria": "construtor",
-   "nota": "instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta"
-  },
-  {
-   "ingles": "latent space / weights (generative model)",
-   "aprumo": "saber latente nos pesos",
-   "categoria": "construtor",
-   "nota": "o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo"
-  },
-  {
-   "ingles": "transmission / refraction (glass)",
-   "aprumo": "Material.vidro / transmissão",
-   "categoria": "construtor",
-   "nota": "o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel"
-  },
-  {
-   "ingles": "subsurface scattering (skin)",
-   "aprumo": "Material.pele / subsuperfície",
-   "categoria": "construtor",
-   "nota": "difusa abraça além do terminador e luz de trás vaza pela borda"
-  },
-  {
-   "ingles": "anisotropy (hair, brushed metal)",
-   "aprumo": "Material.cabelo / anisotropia",
-   "categoria": "construtor",
-   "nota": "brilho estica ao longo da tangente, não ponto redondo"
-  },
-  {
-   "ingles": "fabric / cloth material",
-   "aprumo": "Material.tecido",
-   "categoria": "construtor",
-   "nota": "fosco, relevo alto, subsuperfície leve"
-  },
-  {
-   "ingles": "worn metal / roughness map look",
-   "aprumo": "Material.metal_gasto",
-   "categoria": "construtor",
-   "nota": "metal com rugosidade e relevo de desgaste"
-  },
-  {
-   "ingles": "physical material / PBR material",
-   "aprumo": "Material.físico",
-   "categoria": "construtor",
-   "nota": "rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado"
-  },
-  {
-   "ingles": "area light / soft shadow",
-   "aprumo": "Luz3.área",
-   "categoria": "construtor",
-   "nota": "janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos"
-  },
-  {
-   "ingles": "depth of field / aperture / focal distance",
-   "aprumo": "Câmera.fotográfica",
-   "categoria": "construtor",
-   "nota": "abertura e foco: amostras no disco da lente convergem no plano de foco"
-  },
-  {
-   "ingles": "overlay / composite layer",
-   "aprumo": "Imagem.sobrepor",
-   "categoria": "método",
-   "nota": "camada com deslocamento e opacidade sobre o render"
-  },
-  {
-   "ingles": "text rendering / bitmap font",
-   "aprumo": "Imagem.texto",
-   "categoria": "método",
-   "nota": "fonte 5x7 embutida como dado; acento cai para a letra base nesta versão"
-  },
-  {
-   "ingles": "bounding sphere (acceleration)",
-   "aprumo": "esfera envolvente",
-   "categoria": "conceito",
-   "nota": "malha, grupo e transformada cortam o raio antes de testar cada triângulo"
-  },
-  {
-   "ingles": "video / movie",
-   "aprumo": "Vídeo",
-   "categoria": "tipo",
-   "nota": "quadros + ritmo como dado, ritmo preso em 1-60"
-  },
-  {
-   "ingles": "frame",
-   "aprumo": "quadro",
-   "categoria": "conceito",
-   "nota": "imagem de um instante; cena é função do tempo"
-  },
-  {
-   "ingles": "frame rate / fps",
-   "aprumo": "quadros_por_segundo",
-   "categoria": "conceito",
-   "nota": "ritmo do vídeo como dado declarado"
-  },
-  {
-   "ingles": "animation / animate",
-   "aprumo": "animação por tempo",
-   "categoria": "conceito",
-   "nota": "quadro calculado de t: posição, rotação, escala, luz e câmera"
-  },
-  {
-   "ingles": "easing / ease in-out",
-   "aprumo": "suavizar",
-   "categoria": "método",
-   "nota": "parte.suavizar() é suavização cúbica presa em 0-1"
-  },
-  {
-   "ingles": "GIF encoding",
-   "aprumo": "Vídeo.para_gif",
-   "categoria": "método",
-   "nota": "GIF89a nosso: paleta 3-3-2, pontilhamento determinístico, LZW próprio"
-  },
-  {
-   "ingles": "dithering (Floyd-Steinberg)",
-   "aprumo": "pontilhamento",
-   "categoria": "conceito",
-   "nota": "erro de cor distribuído aos vizinhos, determinístico"
-  },
-  {
-   "ingles": "loop (video)",
-   "aprumo": "laço infinito",
-   "categoria": "conceito",
-   "nota": "GIF repete sem fim pelo bloco NETSCAPE"
-  },
-  {
-   "ingles": "motion blur",
-   "aprumo": "borrão de movimento",
-   "categoria": "conceito",
-   "nota": "fora nomeado: contorno é subquadros misturados"
-  },
-  {
-   "ingles": "keyframe / timeline",
-   "aprumo": "quadro-chave / linha do tempo",
-   "categoria": "conceito",
-   "nota": "fora nomeado nesta fatia; tempo é número do programa"
-  }
- ]
+  "descricao": "Correspondência inglês -> Aprumo por contexto: o material em que a IA foi treinada, traduzido termo a termo para português, sem perder o conceito. Um termo em inglês num contexto tem exatamente um equivalente na Aprumo; a mesma palavra em outro contexto pode ter outro equivalente (exception mecanismo de erro não existe; exception regra de acesso é exceção). Sinônimo em inglês cai no mesmo equivalente do seu contexto.",
+  "entradas": [
+    {
+      "ingles": "fn / function / def",
+      "categoria": "palavra-chave",
+      "aprumo": "função"
+    },
+    {
+      "ingles": "let / const",
+      "categoria": "palavra-chave",
+      "aprumo": "seja",
+      "nota": "constante; imutável por padrão"
+    },
+    {
+      "ingles": "var / mut",
+      "categoria": "palavra-chave",
+      "aprumo": "variável",
+      "nota": "só local, nunca global"
+    },
+    {
+      "ingles": "return",
+      "categoria": "palavra-chave",
+      "aprumo": "retorne"
+    },
+    {
+      "ingles": "if",
+      "categoria": "palavra-chave",
+      "aprumo": "se"
+    },
+    {
+      "ingles": "else",
+      "categoria": "palavra-chave",
+      "aprumo": "senão",
+      "nota": "obrigatório: se é expressão"
+    },
+    {
+      "ingles": "match / switch",
+      "categoria": "palavra-chave",
+      "aprumo": "caso",
+      "nota": "exaustivo, conferido pelo compilador"
+    },
+    {
+      "ingles": "try",
+      "categoria": "palavra-chave",
+      "aprumo": "tente",
+      "nota": "propagate, ? operator; propaga Resultado/Opcional, não é exceção"
+    },
+    {
+      "ingles": "module",
+      "categoria": "palavra-chave",
+      "aprumo": "módulo"
+    },
+    {
+      "ingles": "import / use",
+      "categoria": "palavra-chave",
+      "aprumo": "importe",
+      "nota": "sempre nomeado, sem curinga"
+    },
+    {
+      "ingles": "type",
+      "categoria": "palavra-chave",
+      "aprumo": "tipo"
+    },
+    {
+      "ingles": "struct / record / class",
+      "categoria": "palavra-chave",
+      "aprumo": "registro",
+      "nota": "data only; sem herança, sem método escondido"
+    },
+    {
+      "ingles": "enum / union / sum type",
+      "categoria": "palavra-chave",
+      "aprumo": "variantes"
+    },
+    {
+      "ingles": "newtype / distinct type",
+      "categoria": "palavra-chave",
+      "aprumo": "distinto"
+    },
+    {
+      "ingles": "public / export",
+      "categoria": "palavra-chave",
+      "aprumo": "público"
+    },
+    {
+      "ingles": "private",
+      "categoria": "palavra-chave",
+      "aprumo": "(padrão, sem palavra)",
+      "nota": "o que não é público já é privado"
+    },
+    {
+      "ingles": "test",
+      "categoria": "palavra-chave",
+      "aprumo": "teste"
+    },
+    {
+      "ingles": "assert",
+      "categoria": "palavra-chave",
+      "aprumo": "verifique"
+    },
+    {
+      "ingles": "main",
+      "categoria": "palavra-chave",
+      "aprumo": "principal",
+      "nota": "declara as capacidades que o hospedeiro entrega"
+    },
+    {
+      "ingles": "true",
+      "categoria": "palavra-chave",
+      "aprumo": "verdadeiro"
+    },
+    {
+      "ingles": "false",
+      "categoria": "palavra-chave",
+      "aprumo": "falso"
+    },
+    {
+      "ingles": "and",
+      "categoria": "palavra-chave",
+      "aprumo": "e"
+    },
+    {
+      "ingles": "or",
+      "categoria": "palavra-chave",
+      "aprumo": "ou"
+    },
+    {
+      "ingles": "not",
+      "categoria": "palavra-chave",
+      "aprumo": "não"
+    },
+    {
+      "ingles": "scope",
+      "categoria": "palavra-chave",
+      "aprumo": "escopo",
+      "nota": "concorrência estruturada, fase 2"
+    },
+    {
+      "ingles": "spawn",
+      "categoria": "palavra-chave",
+      "aprumo": "dispare",
+      "nota": "só dentro de escopo, nada solto"
+    },
+    {
+      "ingles": "await",
+      "categoria": "palavra-chave",
+      "aprumo": "aguarde"
+    },
+    {
+      "ingles": "async",
+      "categoria": "conceito",
+      "aprumo": "(sem palavra)",
+      "nota": "sem coloração assíncrona: tarefa mora no escopo"
+    },
+    {
+      "ingles": "string / str",
+      "categoria": "tipo",
+      "aprumo": "Texto"
+    },
+    {
+      "ingles": "int / integer",
+      "categoria": "tipo",
+      "aprumo": "Inteiro"
+    },
+    {
+      "ingles": "float / double",
+      "categoria": "tipo",
+      "aprumo": "Flutuante",
+      "nota": "nunca para dinheiro"
+    },
+    {
+      "ingles": "decimal / money",
+      "categoria": "tipo",
+      "aprumo": "Decimal"
+    },
+    {
+      "ingles": "bool / boolean",
+      "categoria": "tipo",
+      "aprumo": "Lógico"
+    },
+    {
+      "ingles": "bytes / bytearray",
+      "categoria": "tipo",
+      "aprumo": "Octetos"
+    },
+    {
+      "ingles": "date / datetime",
+      "categoria": "tipo",
+      "aprumo": "Data"
+    },
+    {
+      "ingles": "duration",
+      "categoria": "tipo",
+      "aprumo": "Duração"
+    },
+    {
+      "ingles": "unit / void / NoneType",
+      "categoria": "tipo",
+      "aprumo": "Unidade"
+    },
+    {
+      "ingles": "list / array / vec",
+      "categoria": "tipo",
+      "aprumo": "Lista"
+    },
+    {
+      "ingles": "map / dict / hashmap",
+      "categoria": "tipo",
+      "aprumo": "Mapa"
+    },
+    {
+      "ingles": "set",
+      "categoria": "tipo",
+      "aprumo": "Conjunto"
+    },
+    {
+      "ingles": "option / maybe / optional",
+      "categoria": "tipo",
+      "aprumo": "Opcional"
+    },
+    {
+      "ingles": "result / either",
+      "categoria": "tipo",
+      "aprumo": "Resultado"
+    },
+    {
+      "ingles": "some",
+      "categoria": "construtor",
+      "aprumo": "Algum"
+    },
+    {
+      "ingles": "none / null / nil / undefined",
+      "categoria": "construtor",
+      "aprumo": "Nenhum",
+      "nota": "só dentro de Opcional; nulo solto não existe"
+    },
+    {
+      "ingles": "ok",
+      "categoria": "construtor",
+      "aprumo": "Certo"
+    },
+    {
+      "ingles": "err / error value",
+      "categoria": "construtor",
+      "aprumo": "Erro"
+    },
+    {
+      "ingles": "exception / throw / raise",
+      "categoria": "conceito",
+      "aprumo": "(não existe)",
+      "nota": "tradução literal: exceção; conceito recusado, erro esperado é Resultado"
+    },
+    {
+      "ingles": "exception / exemption",
+      "categoria": "conceito",
+      "aprumo": "exceção",
+      "nota": "tipo variantes com ExceçãoPara(Admin), tratada no caso"
+    },
+    {
+      "ingles": "exception / unless",
+      "categoria": "conceito",
+      "aprumo": "se / caso",
+      "nota": "em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção"
+    },
+    {
+      "ingles": "any / dynamic",
+      "categoria": "conceito",
+      "aprumo": "(não existe)",
+      "nota": "tipo sempre declarado ou inferido com nome; dado de intercâmbio é tipado pelo registro, mapa solto não entra (7.17)"
+    },
+    {
+      "ingles": "filesystem read / fs read",
+      "categoria": "capacidade",
+      "aprumo": "LeituraDeArquivos"
+    },
+    {
+      "ingles": "filesystem write / fs write",
+      "categoria": "capacidade",
+      "aprumo": "EscritaDeArquivos"
+    },
+    {
+      "ingles": "network / http client",
+      "categoria": "capacidade",
+      "aprumo": "Rede"
+    },
+    {
+      "ingles": "clock / time source",
+      "categoria": "capacidade",
+      "aprumo": "Relógio"
+    },
+    {
+      "ingles": "random / rng",
+      "categoria": "capacidade",
+      "aprumo": "Aleatório"
+    },
+    {
+      "ingles": "environment variables / env",
+      "categoria": "capacidade",
+      "aprumo": "Ambiente"
+    },
+    {
+      "ingles": "logger / log",
+      "categoria": "capacidade",
+      "aprumo": "Diário",
+      "nota": "registrar/avisar no diário de eventos"
+    },
+    {
+      "ingles": "command line arguments / argv / args",
+      "categoria": "capacidade",
+      "aprumo": "Argumentos",
+      "nota": "Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste"
+    },
+    {
+      "ingles": "fake / mock / stub",
+      "categoria": "capacidade",
+      "aprumo": "falsa",
+      "nota": "capability; ex.: LeituraDeArquivos.falsa([...]) em teste"
+    },
+    {
+      "ingles": "capability narrowing / restrict",
+      "categoria": "capacidade",
+      "aprumo": "restrita_a"
+    },
+    {
+      "ingles": "read_text / read_file",
+      "categoria": "método",
+      "aprumo": "ler_texto"
+    },
+    {
+      "ingles": "write_text / write_file",
+      "categoria": "método",
+      "aprumo": "escrever_texto"
+    },
+    {
+      "ingles": "trim / strip",
+      "categoria": "método",
+      "aprumo": "aparar"
+    },
+    {
+      "ingles": "length / size / count / len",
+      "categoria": "método",
+      "aprumo": "quantidade",
+      "nota": "um nome só para os quatro sinônimos"
+    },
+    {
+      "ingles": "split",
+      "categoria": "método",
+      "aprumo": "separar"
+    },
+    {
+      "ingles": "join",
+      "categoria": "método",
+      "aprumo": "juntar"
+    },
+    {
+      "ingles": "contains / includes",
+      "categoria": "método",
+      "aprumo": "conter"
+    },
+    {
+      "ingles": "keys",
+      "categoria": "método",
+      "aprumo": "chaves"
+    },
+    {
+      "ingles": "values",
+      "categoria": "método",
+      "aprumo": "valores"
+    },
+    {
+      "ingles": "get",
+      "categoria": "método",
+      "aprumo": "obter",
+      "nota": "map; devolve Opcional, nunca nulo"
+    },
+    {
+      "ingles": "parse",
+      "categoria": "método",
+      "aprumo": "analisar",
+      "nota": "devolve Resultado"
+    },
+    {
+      "ingles": "format",
+      "categoria": "método",
+      "aprumo": "para_texto",
+      "nota": "value to text"
+    },
+    {
+      "ingles": "map",
+      "categoria": "método",
+      "aprumo": "transformar",
+      "nota": "transform each"
+    },
+    {
+      "ingles": "filter",
+      "categoria": "método",
+      "aprumo": "filtrar"
+    },
+    {
+      "ingles": "reduce / fold",
+      "categoria": "método",
+      "aprumo": "reduzir"
+    },
+    {
+      "ingles": "find / search",
+      "categoria": "método",
+      "aprumo": "buscar",
+      "nota": "devolve Opcional"
+    },
+    {
+      "ingles": "sort",
+      "categoria": "método",
+      "aprumo": "ordenar"
+    },
+    {
+      "ingles": "first / head",
+      "categoria": "método",
+      "aprumo": "primeiro",
+      "nota": "devolve Opcional"
+    },
+    {
+      "ingles": "last",
+      "categoria": "método",
+      "aprumo": "último",
+      "nota": "devolve Opcional"
+    },
+    {
+      "ingles": "is_empty",
+      "categoria": "método",
+      "aprumo": "está_vazio"
+    },
+    {
+      "ingles": "push / append / add",
+      "categoria": "método",
+      "aprumo": "acrescentar",
+      "nota": "devolve coleção nova, não muta"
+    },
+    {
+      "ingles": "remove / delete",
+      "categoria": "método",
+      "aprumo": "remover",
+      "nota": "devolve coleção nova"
+    },
+    {
+      "ingles": "now",
+      "categoria": "método",
+      "aprumo": "agora",
+      "nota": "clock"
+    },
+    {
+      "ingles": "today",
+      "categoria": "método",
+      "aprumo": "hoje"
+    },
+    {
+      "ingles": "choose / pick",
+      "categoria": "método",
+      "aprumo": "escolher",
+      "nota": "random"
+    },
+    {
+      "ingles": "shuffle",
+      "categoria": "método",
+      "aprumo": "embaralhar"
+    },
+    {
+      "ingles": "seed",
+      "categoria": "método",
+      "aprumo": "semente",
+      "nota": "random"
+    },
+    {
+      "ingles": "rename",
+      "categoria": "método",
+      "aprumo": "mudar_nome",
+      "nota": "file; renomear não está no dicionário; composto verbo_objeto"
+    },
+    {
+      "ingles": "exists",
+      "categoria": "método",
+      "aprumo": "existe",
+      "nota": "file"
+    },
+    {
+      "ingles": "path",
+      "categoria": "conceito",
+      "aprumo": "caminho"
+    },
+    {
+      "ingles": "folder / directory",
+      "categoria": "conceito",
+      "aprumo": "pasta"
+    },
+    {
+      "ingles": "file",
+      "categoria": "conceito",
+      "aprumo": "arquivo"
+    },
+    {
+      "ingles": "check",
+      "categoria": "comando",
+      "aprumo": "aprumo verificar",
+      "nota": "command"
+    },
+    {
+      "ingles": "format",
+      "categoria": "comando",
+      "aprumo": "aprumo formatar",
+      "nota": "command"
+    },
+    {
+      "ingles": "test",
+      "categoria": "comando",
+      "aprumo": "aprumo testar",
+      "nota": "command"
+    },
+    {
+      "ingles": "run",
+      "categoria": "comando",
+      "aprumo": "aprumo executar",
+      "nota": "command"
+    },
+    {
+      "ingles": "context pack for AI",
+      "categoria": "comando",
+      "aprumo": "aprumo contexto",
+      "nota": "gramática + assinaturas + esta correspondência, num arquivo só"
+    },
+    {
+      "ingles": "api listing",
+      "categoria": "comando",
+      "aprumo": "aprumo api"
+    },
+    {
+      "ingles": "checked arithmetic",
+      "categoria": "conceito",
+      "aprumo": "resultado(...)",
+      "nota": "dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto"
+    },
+    {
+      "ingles": "decimal literal",
+      "categoria": "conceito",
+      "aprumo": "19_90",
+      "nota": "sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00"
+    },
+    {
+      "ingles": "scientific notation / exponent notation",
+      "categoria": "conceito",
+      "aprumo": "número com escala (64 milhões, 1_5 bilhões)",
+      "nota": "mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7"
+    },
+    {
+      "ingles": "percent / percentage",
+      "categoria": "conceito",
+      "aprumo": "10%",
+      "nota": "literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)"
+    },
+    {
+      "ingles": "vocabulary restriction / allowlist arguments",
+      "categoria": "capacidade",
+      "aprumo": "restritos_ao_vocabulario",
+      "nota": "canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado"
+    },
+    {
+      "ingles": "synonym",
+      "categoria": "conceito",
+      "aprumo": "sinônimo",
+      "nota": "do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação"
+    },
+    {
+      "ingles": "acronym / abbreviation",
+      "categoria": "conceito",
+      "aprumo": "abreviação",
+      "nota": "forma declarada ou prefixo único de pelo menos três letras"
+    },
+    {
+      "ingles": "build profile / release mode",
+      "categoria": "ferramenta",
+      "aprumo": "--perfil rapido / --perfil arvore",
+      "nota": "bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica"
+    },
+    {
+      "ingles": "generational handle / version stamp",
+      "categoria": "conceito",
+      "aprumo": "bilhete",
+      "nota": "geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada"
+    },
+    {
+      "ingles": "sin",
+      "categoria": "método",
+      "aprumo": "seno",
+      "nota": "Flutuante, ângulo em radiano: x.seno()"
+    },
+    {
+      "ingles": "cos",
+      "categoria": "método",
+      "aprumo": "cosseno",
+      "nota": "Flutuante, ângulo em radiano: x.cosseno()"
+    },
+    {
+      "ingles": "tan",
+      "categoria": "método",
+      "aprumo": "tangente",
+      "nota": "Flutuante, ângulo em radiano: x.tangente()"
+    },
+    {
+      "ingles": "asin",
+      "categoria": "método",
+      "aprumo": "arco_seno",
+      "nota": "fora de [-1, 1] devolve não-número"
+    },
+    {
+      "ingles": "acos",
+      "categoria": "método",
+      "aprumo": "arco_cosseno",
+      "nota": "fora de [-1, 1] devolve não-número"
+    },
+    {
+      "ingles": "atan",
+      "categoria": "método",
+      "aprumo": "arco_tangente"
+    },
+    {
+      "ingles": "atan2",
+      "categoria": "método",
+      "aprumo": "arco_tangente2",
+      "nota": "y.arco_tangente2(x), quadrante pelos sinais"
+    },
+    {
+      "ingles": "exp",
+      "categoria": "método",
+      "aprumo": "exponencial",
+      "nota": "grande demais devolve infinito"
+    },
+    {
+      "ingles": "log / ln",
+      "categoria": "método",
+      "aprumo": "logaritmo",
+      "nota": "natural; log(0) é -infinito, negativo é não-número"
+    },
+    {
+      "ingles": "log10",
+      "categoria": "método",
+      "aprumo": "logaritmo10"
+    },
+    {
+      "ingles": "log2",
+      "categoria": "método",
+      "aprumo": "logaritmo2"
+    },
+    {
+      "ingles": "pow",
+      "categoria": "método",
+      "aprumo": "potência",
+      "nota": "base.potência(expoente); inválida devolve não-número"
+    },
+    {
+      "ingles": "sqrt",
+      "categoria": "método",
+      "aprumo": "raiz_quadrada",
+      "nota": "negativo devolve não-número"
+    },
+    {
+      "ingles": "cbrt",
+      "categoria": "método",
+      "aprumo": "raiz_cúbica",
+      "nota": "aceita negativo"
+    },
+    {
+      "ingles": "hypot",
+      "categoria": "método",
+      "aprumo": "hipotenusa",
+      "nota": "a.hipotenusa(b), sem estouro intermediário"
+    },
+    {
+      "ingles": "abs",
+      "categoria": "método",
+      "aprumo": "absoluto",
+      "nota": "Flutuante e Inteiro; Inteiro no menor valor é estouro definido"
+    },
+    {
+      "ingles": "sign / signum",
+      "categoria": "método",
+      "aprumo": "sinal",
+      "nota": "mesmo tipo: -1, zero ou 1"
+    },
+    {
+      "ingles": "min",
+      "categoria": "método",
+      "aprumo": "mínimo",
+      "nota": "dois valores; Flutuante propaga não-número"
+    },
+    {
+      "ingles": "max",
+      "categoria": "método",
+      "aprumo": "máximo",
+      "nota": "dois valores; Flutuante propaga não-número"
+    },
+    {
+      "ingles": "clamp",
+      "categoria": "método",
+      "aprumo": "limitar",
+      "nota": "x.limitar(mínimo, máximo)"
+    },
+    {
+      "ingles": "floor",
+      "categoria": "método",
+      "aprumo": "piso",
+      "nota": "devolve Flutuante"
+    },
+    {
+      "ingles": "ceil",
+      "categoria": "método",
+      "aprumo": "teto",
+      "nota": "devolve Flutuante"
+    },
+    {
+      "ingles": "round",
+      "categoria": "método",
+      "aprumo": "arredondar",
+      "nota": "meio-para-par, documentado; devolve Flutuante"
+    },
+    {
+      "ingles": "trunc",
+      "categoria": "método",
+      "aprumo": "truncar",
+      "nota": "em direção a zero; devolve Flutuante"
+    },
+    {
+      "ingles": "fract",
+      "categoria": "método",
+      "aprumo": "fração",
+      "nota": "parte fracionária com o sinal do valor"
+    },
+    {
+      "ingles": "euclidean modulo / rem_euclid",
+      "categoria": "método",
+      "aprumo": "módulo_euclidiano",
+      "nota": "resto nunca negativo; Inteiro e Flutuante"
+    },
+    {
+      "ingles": "lerp",
+      "categoria": "método",
+      "aprumo": "interpolar",
+      "nota": "Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola"
+    },
+    {
+      "ingles": "smoothstep",
+      "categoria": "método",
+      "aprumo": "passo_suave",
+      "nota": "Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]"
+    },
+    {
+      "ingles": "pi",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.pi()",
+      "nota": "constante nomeada sem capacidade; nunca aproximação digitada"
+    },
+    {
+      "ingles": "tau",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.tau()",
+      "nota": "exatamente o dobro de pi em double"
+    },
+    {
+      "ingles": "Euler's number",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.e()",
+      "nota": "constante nomeada; e sozinho é a conjunção da língua"
+    },
+    {
+      "ingles": "golden ratio",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.proporção_áurea()",
+      "nota": "(1 + raiz(5)) / 2 em double"
+    },
+    {
+      "ingles": "infinity",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.infinito()",
+      "nota": "valor especial de Flutuante, sem capacidade"
+    },
+    {
+      "ingles": "NaN",
+      "categoria": "conceito",
+      "aprumo": "Flutuante.não_número()",
+      "nota": "diferente de si mesmo; domínio inválido devolve direto"
+    },
+    {
+      "ingles": "is_finite",
+      "categoria": "método",
+      "aprumo": "é_finito"
+    },
+    {
+      "ingles": "is_infinite",
+      "categoria": "método",
+      "aprumo": "é_infinito"
+    },
+    {
+      "ingles": "is_nan",
+      "categoria": "método",
+      "aprumo": "é_não_número"
+    },
+    {
+      "ingles": "to_float / as f64",
+      "categoria": "método",
+      "aprumo": "para_flutuante",
+      "nota": "Inteiro/Decimal para Flutuante: double mais próximo, escrito no código"
+    },
+    {
+      "ingles": "float to int conversion",
+      "categoria": "método",
+      "aprumo": "para_inteiro",
+      "nota": "Flutuante para Inteiro: trunca e devolve Resultado"
+    },
+    {
+      "ingles": "float to decimal conversion",
+      "categoria": "método",
+      "aprumo": "para_decimal",
+      "nota": "Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado"
+    },
+    {
+      "ingles": "for each / for loop",
+      "categoria": "palavra-chave",
+      "aprumo": "para cada",
+      "nota": "uma forma só; com índice: para cada nome, índice em coleção"
+    },
+    {
+      "ingles": "break",
+      "categoria": "palavra-chave",
+      "aprumo": "pare",
+      "nota": "só dentro de para cada; fora é APR509"
+    },
+    {
+      "ingles": "continue",
+      "categoria": "palavra-chave",
+      "aprumo": "continue",
+      "nota": "só dentro de para cada; fora é APR509"
+    },
+    {
+      "ingles": "range",
+      "categoria": "tipo",
+      "aprumo": "Intervalo",
+      "nota": "Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro"
+    },
+    {
+      "ingles": "enumerate",
+      "categoria": "conceito",
+      "aprumo": "para cada nome, índice em",
+      "nota": "enumerar é a forma com índice do para cada, sem método concorrente"
+    },
+    {
+      "ingles": "zip",
+      "categoria": "conceito",
+      "aprumo": "(sem método)",
+      "nota": "parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par"
+    },
+    {
+      "ingles": "grid / matrix",
+      "categoria": "tipo",
+      "aprumo": "Grade",
+      "nota": "Grade<T> largura × altura, ordem de leitura; para cada entrega linha"
+    },
+    {
+      "ingles": "slice",
+      "categoria": "método",
+      "aprumo": "fatiar",
+      "nota": "índices presos ao intervalo da lista (clamp), nunca quebra"
+    },
+    {
+      "ingles": "reverse",
+      "categoria": "método",
+      "aprumo": "inverter",
+      "nota": "devolve lista nova"
+    },
+    {
+      "ingles": "concat",
+      "categoria": "método",
+      "aprumo": "concatenar",
+      "nota": "devolve lista nova"
+    },
+    {
+      "ingles": "generate",
+      "categoria": "método",
+      "aprumo": "gerar",
+      "nota": "Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)"
+    },
+    {
+      "ingles": "repeat",
+      "categoria": "método",
+      "aprumo": "repetir",
+      "nota": "Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia"
+    },
+    {
+      "ingles": "insert",
+      "categoria": "método",
+      "aprumo": "inserir",
+      "nota": "fora de 0 até a quantidade devolve Nenhum"
+    },
+    {
+      "ingles": "neighbors",
+      "categoria": "método",
+      "aprumo": "vizinhos",
+      "nota": "4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo"
+    },
+    {
+      "ingles": "width",
+      "categoria": "método",
+      "aprumo": "largura",
+      "nota": "Grade.largura()"
+    },
+    {
+      "ingles": "height",
+      "categoria": "método",
+      "aprumo": "altura",
+      "nota": "Grade.altura()"
+    },
+    {
+      "ingles": "step",
+      "categoria": "método",
+      "aprumo": "passo",
+      "nota": "Intervalo.com_passo(início, fim, passo); passo zero é vazio"
+    },
+    {
+      "ingles": "color",
+      "categoria": "tipo",
+      "aprumo": "Cor",
+      "nota": "canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa"
+    },
+    {
+      "ingles": "alpha",
+      "categoria": "conceito",
+      "aprumo": "alfa",
+      "nota": "alfa reto 0-255; sobre(fundo) compõe, com_alfa troca"
+    },
+    {
+      "ingles": "gradient",
+      "categoria": "tipo",
+      "aprumo": "Gradiente",
+      "nota": "linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)"
+    },
+    {
+      "ingles": "gradient stop / color stop",
+      "categoria": "tipo",
+      "aprumo": "Parada",
+      "nota": "Parada.de(posição, cor)"
+    },
+    {
+      "ingles": "point",
+      "categoria": "tipo",
+      "aprumo": "Ponto",
+      "nota": "posição x/y Flutuante; y para baixo na tela"
+    },
+    {
+      "ingles": "vector",
+      "categoria": "tipo",
+      "aprumo": "Vetor",
+      "nota": "deslocamento x/y; comprimento, normalizar, girar"
+    },
+    {
+      "ingles": "transform / affine transform",
+      "categoria": "tipo",
+      "aprumo": "Transformação",
+      "nota": "identidade, transladar, girar, escalar, cisalhar, compor, aplicar"
+    },
+    {
+      "ingles": "image / canvas / bitmap",
+      "categoria": "tipo",
+      "aprumo": "Imagem; na página, Elemento.tela (canvas do jogo, 7.19)",
+      "nota": "grade de Cor desenhável; desenho devolve imagem nova em lote"
+    },
+    {
+      "ingles": "draw / paint / render",
+      "categoria": "conceito",
+      "aprumo": "desenhar",
+      "nota": "métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono"
+    },
+    {
+      "ingles": "line / stroke",
+      "categoria": "método",
+      "aprumo": "linha",
+      "nota": "Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas"
+    },
+    {
+      "ingles": "rectangle / rect",
+      "categoria": "método",
+      "aprumo": "retângulo",
+      "nota": "preenchido; retângulo_contorno é a moldura"
+    },
+    {
+      "ingles": "circle",
+      "categoria": "método",
+      "aprumo": "círculo",
+      "nota": "preenchido; círculo_contorno é o anel"
+    },
+    {
+      "ingles": "ellipse",
+      "categoria": "método",
+      "aprumo": "elipse",
+      "nota": "centro, raio_x, raio_y, rotação em radiano"
+    },
+    {
+      "ingles": "polygon",
+      "categoria": "método",
+      "aprumo": "polígono",
+      "nota": "preenchido pela regra par-ímpar; triângulo é o caso de três pontos"
+    },
+    {
+      "ingles": "antialiasing / coverage / supersampling",
+      "categoria": "conceito",
+      "aprumo": "cobertura",
+      "nota": "superamostragem fixa 4x4, alfa efetivo = alfa × cobertura"
+    },
+    {
+      "ingles": "fill",
+      "categoria": "método",
+      "aprumo": "preencher",
+      "nota": "compõe alfa sobre o já pintado, não substitui"
+    },
+    {
+      "ingles": "outline / stroke (shape)",
+      "categoria": "conceito",
+      "aprumo": "contorno",
+      "nota": "retângulo_contorno e círculo_contorno"
+    },
+    {
+      "ingles": "noise / value noise / fbm",
+      "categoria": "tipo",
+      "aprumo": "Ruído",
+      "nota": "Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico"
+    },
+    {
+      "ingles": "hash / hashCode",
+      "categoria": "método",
+      "aprumo": "selo",
+      "nota": "hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico"
+    },
+    {
+      "ingles": "crc / crc32 / checksum",
+      "categoria": "método",
+      "aprumo": "crc32",
+      "nota": "Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem"
+    },
+    {
+      "ingles": "deflate / compress / zlib",
+      "categoria": "método",
+      "aprumo": "comprimir",
+      "nota": "formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão"
+    },
+    {
+      "ingles": "inflate / decompress / unzip",
+      "categoria": "método",
+      "aprumo": "descomprimir",
+      "nota": "teto de 256 MiB contra bomba de descompressão"
+    },
+    {
+      "ingles": "png / encode png / save png",
+      "categoria": "método",
+      "aprumo": "para_png",
+      "nota": "Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos"
+    },
+    {
+      "ingles": "read file / readFile",
+      "categoria": "método",
+      "aprumo": "ler_texto",
+      "nota": "LeituraDeArquivos.ler_texto, caminho relativo restrito"
+    },
+    {
+      "ingles": "write file / writeFile",
+      "categoria": "método",
+      "aprumo": "escrever_texto",
+      "nota": "EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG"
+    },
+    {
+      "ingles": "random float / random()",
+      "categoria": "método",
+      "aprumo": "flutuante",
+      "nota": "Aleatório.flutuante() em [0,1) determinístico da semente"
+    },
+    {
+      "ingles": "bitwise and / &",
+      "categoria": "método",
+      "aprumo": "e_bits",
+      "nota": "bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits"
+    },
+    {
+      "ingles": "shift left / <<",
+      "categoria": "método",
+      "aprumo": "deslocar_esquerda",
+      "nota": "deslocar_direita é aritmético; fora de 0-63 é definido"
+    },
+    {
+      "ingles": "hex / to hex",
+      "categoria": "método",
+      "aprumo": "para_hexadecimal",
+      "nota": "Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo"
+    },
+    {
+      "ingles": "big-endian / byte order",
+      "categoria": "conceito",
+      "aprumo": "maior_primeiro",
+      "nota": "maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian"
+    },
+    {
+      "ingles": "length / magnitude / norm (vector)",
+      "categoria": "método",
+      "aprumo": "comprimento",
+      "nota": "Vetor.comprimento(); quantidade continua sendo o tamanho de coleção"
+    },
+    {
+      "ingles": "angle / radians",
+      "categoria": "conceito",
+      "aprumo": "ângulo",
+      "nota": "ângulo sempre em radiano; grau não tem forma canônica"
+    },
+    {
+      "ingles": "blend mode",
+      "categoria": "tipo",
+      "aprumo": "Mistura",
+      "nota": "modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto"
+    },
+    {
+      "ingles": "blend",
+      "categoria": "método",
+      "aprumo": "misturar",
+      "nota": "Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)"
+    },
+    {
+      "ingles": "light / directional light",
+      "categoria": "tipo",
+      "aprumo": "Luz",
+      "nota": "Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz"
+    },
+    {
+      "ingles": "material / PBR material",
+      "categoria": "tipo",
+      "aprumo": "Material",
+      "nota": "Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)"
+    },
+    {
+      "ingles": "shade / lighting",
+      "categoria": "método",
+      "aprumo": "sombrear",
+      "nota": "Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência"
+    },
+    {
+      "ingles": "canvas builder / batch drawing",
+      "categoria": "tipo",
+      "aprumo": "MontadorDeImagem; jogo de coleta: Jogo.coleta + Interação.jogo (7.19)",
+      "nota": "montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade"
+    },
+    {
+      "ingles": "freeze / build",
+      "categoria": "método",
+      "aprumo": "congelar",
+      "nota": "MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável"
+    },
+    {
+      "ingles": "blur",
+      "categoria": "método",
+      "aprumo": "desfocar",
+      "nota": "Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa"
+    },
+    {
+      "ingles": "glow / bloom",
+      "categoria": "método",
+      "aprumo": "brilho",
+      "nota": "Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância"
+    },
+    {
+      "ingles": "tone mapping",
+      "categoria": "método",
+      "aprumo": "mapear_tom",
+      "nota": "Imagem.mapear_tom(exposição, contraste, saturação) fílmico"
+    },
+    {
+      "ingles": "vignette",
+      "categoria": "método",
+      "aprumo": "vinheta",
+      "nota": "Imagem.vinheta(força, suavidade) por distância ao centro"
+    },
+    {
+      "ingles": "fog / atmospheric perspective",
+      "categoria": "método",
+      "aprumo": "névoa",
+      "nota": "Imagem.névoa(cor, força, base): véu em passo suave até o chão"
+    },
+    {
+      "ingles": "bump mapping",
+      "categoria": "método",
+      "aprumo": "iluminar_relevo",
+      "nota": "Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído"
+    },
+    {
+      "ingles": "noise texture",
+      "categoria": "método",
+      "aprumo": "textura_ruído",
+      "nota": "Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo"
+    },
+    {
+      "ingles": "luminance",
+      "categoria": "método",
+      "aprumo": "luminância",
+      "nota": "Cor.luminância() Rec. 709 sobre canal normalizado"
+    },
+    {
+      "ingles": "iridescence",
+      "categoria": "método",
+      "aprumo": "iridescente",
+      "nota": "Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel"
+    },
+    {
+      "ingles": "domain warping",
+      "categoria": "método",
+      "aprumo": "fbm_torcido",
+      "nota": "Ruído.fbm_torcido(x, y, oitavas, torção) determinístico"
+    },
+    {
+      "ingles": "ridged noise",
+      "categoria": "método",
+      "aprumo": "crista",
+      "nota": "Ruído.crista em [-1,1]; turbulência é |fbm| mapeado"
+    },
+    {
+      "ingles": "foreign function interface / FFI",
+      "categoria": "intérprete",
+      "aprumo": "a intérprete",
+      "nota": "categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)"
+    },
+    {
+      "ingles": "dynamic library / shared library",
+      "categoria": "intérprete",
+      "aprumo": "BibliotecaEstrangeira",
+      "nota": "aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção"
+    },
+    {
+      "ingles": "symbol / exported function",
+      "categoria": "intérprete",
+      "aprumo": "declarar",
+      "nota": "biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado"
+    },
+    {
+      "ingles": "function signature / prototype",
+      "categoria": "intérprete",
+      "aprumo": "assinatura",
+      "nota": "declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos"
+    },
+    {
+      "ingles": "handle",
+      "categoria": "intérprete",
+      "aprumo": "bilhete",
+      "nota": "posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada"
+    },
+    {
+      "ingles": "null pointer",
+      "categoria": "intérprete",
+      "aprumo": "Nenhum",
+      "nota": "retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo"
+    },
+    {
+      "ingles": "out parameter",
+      "categoria": "intérprete",
+      "aprumo": "célula",
+      "nota": "ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação"
+    },
+    {
+      "ingles": "buffer",
+      "categoria": "intérprete",
+      "aprumo": "memória",
+      "nota": "ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa"
+    },
+    {
+      "ingles": "struct layout / field offset",
+      "categoria": "intérprete",
+      "aprumo": "planta estrangeira",
+      "nota": "deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado"
+    },
+    {
+      "ingles": "calling convention / ABI",
+      "categoria": "intérprete",
+      "aprumo": "assinatura declarada",
+      "nota": "a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada"
+    },
+    {
+      "ingles": "callback",
+      "categoria": "intérprete",
+      "aprumo": "fora nomeado",
+      "nota": "callback estrangeiro não entrou na fatia 17; contorção é cliente extern \"C\" sem callback"
+    },
+    {
+      "ingles": "variadic function",
+      "categoria": "intérprete",
+      "aprumo": "fora nomeado",
+      "nota": "variádica não entrou; declare a forma fixa que a negociação usa"
+    },
+    {
+      "ingles": "exception (foreign)",
+      "categoria": "intérprete",
+      "aprumo": "Resultado",
+      "nota": "estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado"
+    },
+    {
+      "ingles": "wrapper / binding",
+      "categoria": "intérprete",
+      "aprumo": "intérprete",
+      "nota": "módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele"
+    },
+    {
+      "ingles": "enhance / sharpen / blur (image filter)",
+      "categoria": "intérprete",
+      "aprumo": "efeito pronto",
+      "nota": "produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo"
+    },
+    {
+      "ingles": "scene",
+      "categoria": "construtor",
+      "aprumo": "Cena",
+      "nota": "cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova"
+    },
+    {
+      "ingles": "render / ray tracing",
+      "categoria": "construtor",
+      "aprumo": "Cena.renderizar",
+      "nota": "traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas"
+    },
+    {
+      "ingles": "camera / field of view",
+      "categoria": "construtor",
+      "aprumo": "Câmera.de",
+      "nota": "posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]"
+    },
+    {
+      "ingles": "geometry / solid",
+      "categoria": "construtor",
+      "aprumo": "Forma",
+      "nota": "sólido fechado por construtor; forma inválida nunca é acertada pelo raio"
+    },
+    {
+      "ingles": "sphere",
+      "categoria": "construtor",
+      "aprumo": "Forma.esfera",
+      "nota": "centro, raio e superfície"
+    },
+    {
+      "ingles": "ellipsoid",
+      "categoria": "construtor",
+      "aprumo": "Forma.elipsoide",
+      "nota": "centro, raios por eixo e superfície; copa e corpo nascem daqui"
+    },
+    {
+      "ingles": "box",
+      "categoria": "construtor",
+      "aprumo": "Forma.caixa",
+      "nota": "caixa alinhada aos eixos: centro e meias-medidas"
+    },
+    {
+      "ingles": "plane / ground plane",
+      "categoria": "construtor",
+      "aprumo": "Forma.plano",
+      "nota": "plano infinito por ponto e normal; chão da cena"
+    },
+    {
+      "ingles": "cylinder",
+      "categoria": "construtor",
+      "aprumo": "Forma.cilindro",
+      "nota": "cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore"
+    },
+    {
+      "ingles": "triangle / mesh face",
+      "categoria": "construtor",
+      "aprumo": "Forma.triângulo",
+      "nota": "triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado"
+    },
+    {
+      "ingles": "texture (procedural)",
+      "categoria": "construtor",
+      "aprumo": "Textura",
+      "nota": "textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa"
+    },
+    {
+      "ingles": "surface / shader",
+      "categoria": "construtor",
+      "aprumo": "Superfície",
+      "nota": "material + textura; albedo é cor da textura multiplicada pela cor_base do material"
+    },
+    {
+      "ingles": "bump mapping / normal perturbation",
+      "categoria": "construtor",
+      "aprumo": "Material.relevo",
+      "nota": "gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore"
+    },
+    {
+      "ingles": "point light",
+      "categoria": "construtor",
+      "aprumo": "Luz3.pontual",
+      "nota": "atenua com intensidade/(1+0,05·d²)"
+    },
+    {
+      "ingles": "directional light (3D)",
+      "categoria": "construtor",
+      "aprumo": "Luz3.direcional",
+      "nota": "direção da superfície para a luz, sem atenuação"
+    },
+    {
+      "ingles": "ambient light",
+      "categoria": "construtor",
+      "aprumo": "Luz3.ambiente",
+      "nota": "soma sem direção, além da base fixa de 5% do albedo"
+    },
+    {
+      "ingles": "shadow ray / cast shadow",
+      "categoria": "construtor",
+      "aprumo": "sombra projetada",
+      "nota": "raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz"
+    },
+    {
+      "ingles": "reflection bounce",
+      "categoria": "construtor",
+      "aprumo": "rebote de reflexo",
+      "nota": "raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade"
+    },
+    {
+      "ingles": "albedo / diffuse color",
+      "categoria": "construtor",
+      "aprumo": "albedo",
+      "nota": "cor da textura × cor_base do material, canal a canal"
+    },
+    {
+      "ingles": "vector3 / point3",
+      "categoria": "construtor",
+      "aprumo": "Vetor3 / Ponto3",
+      "nota": "deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor"
+    },
+    {
+      "ingles": "mesh",
+      "categoria": "construtor",
+      "aprumo": "Forma.malha",
+      "nota": "vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado"
+    },
+    {
+      "ingles": "vertex / index buffer",
+      "categoria": "construtor",
+      "aprumo": "vértices / triângulos",
+      "nota": "dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia"
+    },
+    {
+      "ingles": "smooth normal / vertex normal",
+      "categoria": "construtor",
+      "aprumo": "normal suave",
+      "nota": "calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo"
+    },
+    {
+      "ingles": "winding order",
+      "categoria": "construtor",
+      "aprumo": "ordem anti-horária de fora",
+      "nota": "é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa"
+    },
+    {
+      "ingles": "group / object / prefab",
+      "categoria": "construtor",
+      "aprumo": "Forma.grupo",
+      "nota": "objeto reutilizável definido uma vez: várias formas e malhas como um valor só"
+    },
+    {
+      "ingles": "instance / transform (position rotation scale)",
+      "categoria": "construtor",
+      "aprumo": "Forma.transformada",
+      "nota": "instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta"
+    },
+    {
+      "ingles": "latent space / weights (generative model)",
+      "categoria": "construtor",
+      "aprumo": "saber latente nos pesos",
+      "nota": "o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo"
+    },
+    {
+      "ingles": "transmission / refraction (glass)",
+      "categoria": "construtor",
+      "aprumo": "Material.vidro / transmissão",
+      "nota": "o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel"
+    },
+    {
+      "ingles": "subsurface scattering (skin)",
+      "categoria": "construtor",
+      "aprumo": "Material.pele / subsuperfície",
+      "nota": "difusa abraça além do terminador e luz de trás vaza pela borda"
+    },
+    {
+      "ingles": "anisotropy (hair, brushed metal)",
+      "categoria": "construtor",
+      "aprumo": "Material.cabelo / anisotropia",
+      "nota": "brilho estica ao longo da tangente, não ponto redondo"
+    },
+    {
+      "ingles": "fabric / cloth material",
+      "categoria": "construtor",
+      "aprumo": "Material.tecido",
+      "nota": "fosco, relevo alto, subsuperfície leve"
+    },
+    {
+      "ingles": "worn metal / roughness map look",
+      "categoria": "construtor",
+      "aprumo": "Material.metal_gasto",
+      "nota": "metal com rugosidade e relevo de desgaste"
+    },
+    {
+      "ingles": "physical material / PBR material",
+      "categoria": "construtor",
+      "aprumo": "Material.físico",
+      "nota": "rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado"
+    },
+    {
+      "ingles": "area light / soft shadow",
+      "categoria": "construtor",
+      "aprumo": "Luz3.área",
+      "nota": "janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos"
+    },
+    {
+      "ingles": "depth of field / aperture / focal distance",
+      "categoria": "construtor",
+      "aprumo": "Câmera.fotográfica",
+      "nota": "abertura e foco: amostras no disco da lente convergem no plano de foco"
+    },
+    {
+      "ingles": "overlay / composite layer",
+      "categoria": "método",
+      "aprumo": "Imagem.sobrepor",
+      "nota": "camada com deslocamento e opacidade sobre o render"
+    },
+    {
+      "ingles": "text rendering / bitmap font",
+      "categoria": "método",
+      "aprumo": "Imagem.texto",
+      "nota": "fonte 5x7 embutida como dado para ficha miúda; título com arquivo usa Imagem.texto_fonte (fatia 22), sem arquivo Imagem.texto_vetorial (fatia 21)"
+    },
+    {
+      "ingles": "bounding sphere (acceleration)",
+      "categoria": "conceito",
+      "aprumo": "esfera envolvente",
+      "nota": "malha, grupo e transformada cortam o raio antes de testar cada triângulo"
+    },
+    {
+      "ingles": "video / movie",
+      "categoria": "tipo",
+      "aprumo": "Vídeo",
+      "nota": "quadros + ritmo como dado, ritmo preso em 1-60"
+    },
+    {
+      "ingles": "frame",
+      "categoria": "conceito",
+      "aprumo": "quadro",
+      "nota": "imagem de um instante; cena é função do tempo"
+    },
+    {
+      "ingles": "frame rate / fps",
+      "categoria": "conceito",
+      "aprumo": "quadros_por_segundo",
+      "nota": "ritmo do vídeo como dado declarado"
+    },
+    {
+      "ingles": "animation / animate",
+      "categoria": "conceito",
+      "aprumo": "animação por tempo",
+      "nota": "quadro calculado de t: posição, rotação, escala, luz e câmera"
+    },
+    {
+      "ingles": "easing / ease in-out",
+      "categoria": "método",
+      "aprumo": "suavizar",
+      "nota": "parte.suavizar() é suavização cúbica presa em 0-1"
+    },
+    {
+      "ingles": "GIF encoding",
+      "categoria": "método",
+      "aprumo": "Vídeo.para_gif",
+      "nota": "GIF89a nosso: paleta adaptativa de 255 cores + índice transparente, diferença entre quadros recortada na caixa do que mudou, pontilhamento, LZW próprio"
+    },
+    {
+      "ingles": "dithering (Floyd-Steinberg)",
+      "categoria": "conceito",
+      "aprumo": "pontilhamento",
+      "nota": "erro de cor distribuído aos vizinhos, determinístico"
+    },
+    {
+      "ingles": "loop (video)",
+      "categoria": "conceito",
+      "aprumo": "laço infinito",
+      "nota": "GIF repete sem fim pelo bloco NETSCAPE"
+    },
+    {
+      "ingles": "motion blur",
+      "categoria": "conceito",
+      "aprumo": "borrão de movimento",
+      "nota": "fora nomeado: contorno é subquadros misturados"
+    },
+    {
+      "ingles": "keyframe / timeline",
+      "categoria": "conceito",
+      "aprumo": "quadro-chave / linha do tempo",
+      "nota": "fora nomeado nesta fatia; tempo é número do programa"
+    },
+    {
+      "ingles": "vector font / stroke font",
+      "categoria": "método",
+      "aprumo": "Imagem.texto_vetorial",
+      "nota": "fonte de traços como dado da linguagem, acento pt-BR desenhado; (texto, x, y, tamanho, peso, espaçamento, cor), y é o topo da caixa alta"
+    },
+    {
+      "ingles": "measure text / text width",
+      "categoria": "método",
+      "aprumo": "Imagem.largura_texto_vetorial",
+      "nota": "método do tipo: largura total com espaçamento, para centrar antes de desenhar"
+    },
+    {
+      "ingles": "font weight / bold",
+      "categoria": "conceito",
+      "aprumo": "peso",
+      "nota": "em texto_vetorial é espessura do traço como fração do tamanho (0,13 normal, 0,20 pesado); em Fonte o peso é o arquivo (Archivo 400/700/900 são três valores)"
+    },
+    {
+      "ingles": "letter-spacing / tracking",
+      "categoria": "conceito",
+      "aprumo": "espaçamento",
+      "nota": "acréscimo entre glifos em pontos em texto_vetorial, pode ser negativo"
+    },
+    {
+      "ingles": "antialiasing / coverage",
+      "categoria": "conceito",
+      "aprumo": "cobertura suave",
+      "nota": "texto vetorial, arredondado e cartão por distância; texto_fonte por superamostragem 4x4 com máscara de subamostras"
+    },
+    {
+      "ingles": "ease-in",
+      "categoria": "método",
+      "aprumo": "suavizar_entrada",
+      "nota": "parte ao cubo, presa em 0-1: começa devagar"
+    },
+    {
+      "ingles": "ease-out",
+      "categoria": "método",
+      "aprumo": "suavizar_saída",
+      "nota": "1-(1-parte) ao cubo, presa em 0-1: termina devagar"
+    },
+    {
+      "ingles": "ease-in-out (cubic)",
+      "categoria": "método",
+      "aprumo": "suavizar_entrada_saída",
+      "nota": "cúbica dos dois lados, presa em 0-1"
+    },
+    {
+      "ingles": "linear gradient (vertical)",
+      "categoria": "método",
+      "aprumo": "Imagem.gradiente_vertical",
+      "nota": "preenche a imagem de cima para baixo compondo sobre o fundo; gradiente_retângulo faz num retângulo"
+    },
+    {
+      "ingles": "rounded rectangle / border-radius",
+      "categoria": "método",
+      "aprumo": "Imagem.retângulo_arredondado",
+      "nota": "forma pela distância com sinal, raio preso à metade do menor lado"
+    },
+    {
+      "ingles": "card / drop shadow / box-shadow",
+      "categoria": "método",
+      "aprumo": "Imagem.cartão",
+      "nota": "arredondado com sombra suave deslocada para baixo; alfa da cor da sombra manda"
+    },
+    {
+      "ingles": "crossfade / dissolve transition",
+      "categoria": "método",
+      "aprumo": "Imagem.transicionar",
+      "nota": "mistura cruzada ponto a ponto com parte presa em 0-1; fora da outra vale transparente"
+    },
+    {
+      "ingles": "adaptive palette / median cut quantization",
+      "categoria": "conceito",
+      "aprumo": "paleta adaptativa",
+      "nota": "255 cores por corte mediano determinístico sobre amostra dos quadros no para_gif, índice 255 reservado ao transparente, substituindo o cubo fixo 3-3-2"
+    },
+    {
+      "ingles": "frame differencing / disposal method",
+      "categoria": "conceito",
+      "aprumo": "diferença entre quadros (partes do Vídeo e recorte do GIF, 7.13)",
+      "nota": "só o recorte do que mudou fica guardado; fundo parado não acumula"
+    },
+    {
+      "ingles": "font / typeface",
+      "categoria": "tipo",
+      "aprumo": "Fonte",
+      "nota": "fonte TTF validada como valor; octetos como dado, arquivo lido pela capacidade (fatia 22, seção 7.15)"
+    },
+    {
+      "ingles": "load font / font file / TrueType / TTF",
+      "categoria": "construtor",
+      "aprumo": "Fonte.de",
+      "nota": "Fonte.de(octetos) -> Resultado<Fonte, ErroDeFonte>; parser nosso cmap formato 4 e glyf simples/composto, validação inteira na carga"
+    },
+    {
+      "ingles": "outline font / filled glyph / text with font",
+      "categoria": "método",
+      "aprumo": "Imagem.texto_fonte",
+      "nota": "(fonte, texto, x, y, tamanho, cor); (x, y) é a origem da linha de base, tamanho é o corpo (em) em pontos; montador tem o mesmo comando devolvendo Unidade"
+    },
+    {
+      "ingles": "measure text with font / advance width",
+      "categoria": "método",
+      "aprumo": "Fonte.largura",
+      "nota": "fonte.largura(texto, tamanho) soma avanços de hmtx vezes a escala, para centrar antes de desenhar"
+    },
+    {
+      "ingles": "baseline",
+      "categoria": "conceito",
+      "aprumo": "linha de base",
+      "nota": "y de texto_fonte é a linha de base, não o topo da caixa alta como em texto_vetorial"
+    },
+    {
+      "ingles": "ascender / descender / line height",
+      "categoria": "método",
+      "aprumo": "Fonte.ascendente / Fonte.descendente / Fonte.altura_linha",
+      "nota": "métricas do hhea em pontos no tamanho dado; descendente é profundidade positiva abaixo da base"
+    },
+    {
+      "ingles": "units per em / em size / font size",
+      "categoria": "conceito",
+      "aprumo": "Fonte.unidades_por_em / tamanho",
+      "nota": "escala do desenho é tamanho dividido por unidades_por_em"
+    },
+    {
+      "ingles": "glyph / composite glyph",
+      "categoria": "conceito",
+      "aprumo": "glifo / glifo composto",
+      "nota": "composto monta componente com escala, matriz 2x2, encaixe por ponto e métrica emprestada; quantidade em fonte.quantidade_glifos()"
+    },
+    {
+      "ingles": ".notdef / missing glyph / tofu",
+      "categoria": "conceito",
+      "aprumo": "glifo 0",
+      "nota": "código sem mapa usa o .notdef da própria fonte com o avanço dele; na Archivo é vazio, avança e não pinta"
+    },
+    {
+      "ingles": "kerning / hinting / shaping / ligature",
+      "categoria": "conceito",
+      "aprumo": "fora nomeado (7.15)",
+      "nota": "avanço é só o de hmtx; sem ajuste de par, sem ajuste à grade e sem modelagem de texto; acento pré-composto é glifo do arquivo"
+    },
+    {
+      "ingles": "CFF / OpenType OTTO / variable font / font collection",
+      "categoria": "conceito",
+      "aprumo": "ErroDeFonte.FormatoNãoAceito",
+      "nota": "contorno cúbico, coleção ttcf e cmap sem formato 4 são erro nomeado na carga, nunca quebra"
+    },
+    {
+      "ingles": "web page / page",
+      "categoria": "tipo",
+      "aprumo": "Página",
+      "nota": "página web como dado imutável; HTML/CSS/JS são saída gerada (7.16)"
+    },
+    {
+      "ingles": "element / DOM node",
+      "categoria": "tipo",
+      "aprumo": "Elemento",
+      "nota": "construtor fechado: cabeçalho, navegação, seção, cartão, formulário; sem HTML solto"
+    },
+    {
+      "ingles": "stylesheet / style declarations",
+      "categoria": "tipo",
+      "aprumo": "Estilo",
+      "nota": "declarações como dado seguro; fora da forma segura é descartada na geração"
+    },
+    {
+      "ingles": "event listener / click handler",
+      "categoria": "tipo",
+      "aprumo": "Interação",
+      "nota": "comportamento fechado por construtor; sem JavaScript livre"
+    },
+    {
+      "ingles": "header",
+      "categoria": "construtor",
+      "aprumo": "Elemento.cabeçalho"
+    },
+    {
+      "ingles": "nav / navigation",
+      "categoria": "construtor",
+      "aprumo": "Elemento.navegação",
+      "nota": "com aria-label gerado"
+    },
+    {
+      "ingles": "main",
+      "categoria": "construtor",
+      "aprumo": "Elemento.conteúdo_principal",
+      "nota": "um por página, por desenho do programa"
+    },
+    {
+      "ingles": "section",
+      "categoria": "construtor",
+      "aprumo": "Elemento.seção",
+      "nota": "identificador + filhos"
+    },
+    {
+      "ingles": "footer",
+      "categoria": "construtor",
+      "aprumo": "Elemento.rodapé"
+    },
+    {
+      "ingles": "heading / h1-h6",
+      "categoria": "construtor",
+      "aprumo": "Elemento.título",
+      "nota": "nível preso em 1-6"
+    },
+    {
+      "ingles": "paragraph",
+      "categoria": "construtor",
+      "aprumo": "Elemento.parágrafo",
+      "nota": "texto escapado na geração"
+    },
+    {
+      "ingles": "link / anchor / href",
+      "categoria": "construtor",
+      "aprumo": "Elemento.ligação",
+      "nota": "destino perigoso vira #"
+    },
+    {
+      "ingles": "button",
+      "categoria": "construtor",
+      "aprumo": "Elemento.botão",
+      "nota": "texto + identificador para a Interação"
+    },
+    {
+      "ingles": "image / img / alt text",
+      "categoria": "construtor",
+      "aprumo": "Elemento.imagem",
+      "nota": "alternativo obrigatório por assinatura"
+    },
+    {
+      "ingles": "list / ul / li",
+      "categoria": "construtor",
+      "aprumo": "Elemento.lista"
+    },
+    {
+      "ingles": "card / article",
+      "categoria": "construtor",
+      "aprumo": "Elemento.cartão",
+      "nota": "article com título e texto"
+    },
+    {
+      "ingles": "form",
+      "categoria": "construtor",
+      "aprumo": "Elemento.formulário"
+    },
+    {
+      "ingles": "input / form field / label",
+      "categoria": "construtor",
+      "aprumo": "Elemento.campo",
+      "nota": "rótulo ligado por for/id; tipo em português (correio, senha, número)"
+    },
+    {
+      "ingles": "textarea",
+      "categoria": "construtor",
+      "aprumo": "Elemento.área_de_texto"
+    },
+    {
+      "ingles": "class / className",
+      "categoria": "método",
+      "aprumo": "com_classe",
+      "nota": "devolve Elemento novo; classe só com letra, dígito, hífen, sublinhado"
+    },
+    {
+      "ingles": "id / identifier",
+      "categoria": "método",
+      "aprumo": "com_identificador"
+    },
+    {
+      "ingles": "inline style",
+      "categoria": "método",
+      "aprumo": "Elemento.com_estilo",
+      "nota": "estilo como dado no elemento"
+    },
+    {
+      "ingles": "CSS rule / selector",
+      "categoria": "método",
+      "aprumo": "Página.com_estilo",
+      "nota": "classe + Estilo viram regra na folha gerada"
+    },
+    {
+      "ingles": "theme / color scheme / dark mode",
+      "categoria": "construtor",
+      "aprumo": "Página.com_tema / Interação.alternar_tema",
+      "nota": "tema é Cor da casa; alternar troca data-tema claro/escuro"
+    },
+    {
+      "ingles": "responsive design / media query",
+      "categoria": "conceito",
+      "aprumo": "folha gerada responsiva",
+      "nota": "grade auto-fit, clamp e @media de tela estreita nascem na para_css; consulta nomeada pelo programa é fatia futura"
+    },
+    {
+      "ingles": "flexbox / grid layout",
+      "categoria": "conceito",
+      "aprumo": "cabeçalho flexível / classe grade",
+      "nota": "layout da folha gerada; eixo nomeado em português é fatia futura"
+    },
+    {
+      "ingles": "toggle class",
+      "categoria": "construtor",
+      "aprumo": "Interação.alternar_classe",
+      "nota": "com aria-expanded"
+    },
+    {
+      "ingles": "counter",
+      "categoria": "construtor",
+      "aprumo": "Interação.contador"
+    },
+    {
+      "ingles": "submit handler / preventDefault",
+      "categoria": "construtor",
+      "aprumo": "Interação.mostrar_mensagem",
+      "nota": "mensagem sem recarregar, role=status"
+    },
+    {
+      "ingles": "live filter / search filter",
+      "categoria": "construtor",
+      "aprumo": "Interação.filtrar_lista",
+      "nota": "filtra li ao digitar"
+    },
+    {
+      "ingles": "render to HTML / innerHTML",
+      "categoria": "método",
+      "aprumo": "para_html",
+      "nota": "gera documento inteiro escapado; innerHTML solto não existe"
+    },
+    {
+      "ingles": "fetch / HTTP request",
+      "categoria": "conceito",
+      "aprumo": "fora nomeado (7.16)",
+      "nota": "rede no navegador não entrou; Rede é capacidade do hospedeiro, servidor é Servidor/ServiçoDeRede (7.18)"
+    },
+    {
+      "ingles": "server / routes",
+      "categoria": "conceito",
+      "aprumo": "Servidor (capacidade) + ServiçoDeRede/RotaDoServiço",
+      "nota": "rota/pedido/resposta como dado; rotear puro, soquete só pela capacidade (7.18)"
+    },
+    {
+      "ingles": "JSON",
+      "categoria": "conceito",
+      "aprumo": "para_json / Tipo.de_json(texto)",
+      "nota": "dado tipado pelo registro/variante declarado; analisar devolve o tipo ou ErroDeDado com caminho, nunca mapa solto (7.17)"
+    },
+    {
+      "ingles": "XML",
+      "categoria": "conceito",
+      "aprumo": "para_xml / Tipo.de_xml(texto)",
+      "nota": "árvore tipada pelo esquema; DOCTYPE recusado, lógico verdadeiro/falso (7.17)"
+    },
+    {
+      "ingles": "YAML / config file",
+      "categoria": "conceito",
+      "aprumo": "para_yaml / Tipo.de_yaml(texto)",
+      "nota": "subconjunto seguro; esquema decide o escalar, on/sim não viram lógico; âncora/etiqueta fora nomeados (7.17)"
+    },
+    {
+      "ingles": "GraphQL query / schema",
+      "categoria": "conceito",
+      "aprumo": "Consulta + consultar/consultar_texto",
+      "nota": "seleção conferida contra registro/variante; esquema é o tipo declarado, resposta JSON só com o pedido (7.17)"
+    },
+    {
+      "ingles": "goroutine / channel / actor / process",
+      "categoria": "conceito",
+      "aprumo": "escopo/dispare (reservado)",
+      "nota": "concorrência estruturada já reservada; canal/processo nomeado em português é a fatia"
+    },
+    {
+      "ingles": "ownership / borrowing / lifetime",
+      "categoria": "conceito",
+      "aprumo": "posse (proposto)",
+      "nota": "Aprumo é imutável por padrão; posse explícita só onde houver recurso/mutação local"
+    },
+    {
+      "ingles": "trait / interface / protocol",
+      "categoria": "conceito",
+      "aprumo": "capacidade declarada (proposto)",
+      "nota": "contrato nomeado sem herança; registro continua só dado"
+    },
+    {
+      "ingles": "async / await / promise / future",
+      "categoria": "conceito",
+      "aprumo": "aguarde (reservado)",
+      "nota": "sem coloração assíncrona: tarefa mora no escopo"
+    },
+    {
+      "ingles": "stream / observable",
+      "categoria": "conceito",
+      "aprumo": "fluxo (proposto)",
+      "nota": "sequência no tempo com cancelamento dentro do escopo"
+    },
+    {
+      "ingles": "generics / type parameters",
+      "categoria": "conceito",
+      "aprumo": "fora nomeado (seção 13)",
+      "nota": "genérico do usuário além do núcleo continua fora por decisão"
+    },
+    {
+      "ingles": "macro / metaprogramming",
+      "categoria": "conceito",
+      "aprumo": "(não existe)",
+      "nota": "recusado pelo desenho; gerador de código é ferramenta, não macro"
+    },
+    {
+      "ingles": "exception",
+      "categoria": "conceito",
+      "aprumo": "(não existe)",
+      "nota": "já traduzido: erro esperado é Resultado"
+    },
+    {
+      "ingles": "code block / pre",
+      "categoria": "página web",
+      "aprumo": "Elemento.código",
+      "nota": "bloco de código escapado como dado (7.16)"
+    },
+    {
+      "ingles": "video element",
+      "categoria": "página web",
+      "aprumo": "Elemento.vídeo",
+      "nota": "vídeo com controles, origem conferida (7.16)"
+    },
+    {
+      "ingles": "serialize / encode / marshal",
+      "categoria": "método",
+      "aprumo": "para_json/para_xml/para_yaml",
+      "nota": "codifica pelo tipo declarado; Flutuante não finito é ErroDeDado.NãoRepresentável"
+    },
+    {
+      "ingles": "deserialize / decode / unmarshal / parse JSON",
+      "categoria": "método",
+      "aprumo": "Tipo.de_json/de_xml/de_yaml",
+      "nota": "devolve Resultado<Tipo, ErroDeDado>; campo ausente/desconhecido/repetido nomeado com caminho"
+    },
+    {
+      "ingles": "field selection / selection set",
+      "categoria": "construtor",
+      "aprumo": "Consulta.campo/campo_com",
+      "nota": "seleção como dado fechado; subseleção obrigatória em campo composto"
+    },
+    {
+      "ingles": "alias (GraphQL)",
+      "categoria": "conceito",
+      "aprumo": "apelido: campo",
+      "nota": "na sintaxe da consulta; campo repetido sem apelido recusa"
+    },
+    {
+      "ingles": "inline fragment / union fragment",
+      "categoria": "conceito",
+      "aprumo": "... quando Construtor { ... }",
+      "nota": "fragmento sobre variante, conferido contra os construtores do tipo"
+    },
+    {
+      "ingles": "query variables",
+      "categoria": "método",
+      "aprumo": "consultar_com_variáveis",
+      "nota": "variável $nome só Inteiro (limite/deslocamento), entregue como Mapa<Texto, Inteiro>"
+    },
+    {
+      "ingles": "__typename / introspection",
+      "categoria": "conceito",
+      "aprumo": "__tipo",
+      "nota": "nome do tipo registro/variante; introspecção além disso fora nomeada"
+    },
+    {
+      "ingles": "request / HTTP request object",
+      "categoria": "tipo",
+      "aprumo": "PedidoDoServiço",
+      "nota": "método em português (obter/enviar/...), caminho, corpo, consulta, cabeçalho, parâmetro"
+    },
+    {
+      "ingles": "response / HTTP response",
+      "categoria": "tipo",
+      "aprumo": "RespostaDoServiço",
+      "nota": "estado/corpo/tipo de conteúdo como dado; construtores json/texto/página/erro"
+    },
+    {
+      "ingles": "route / endpoint / handler registration",
+      "categoria": "construtor",
+      "aprumo": "RotaDoServiço.obter/enviar/substituir/apagar/corrigir",
+      "nota": "GET/POST/PUT/DELETE/PATCH viram verbo português; :nome captura parâmetro"
+    },
+    {
+      "ingles": "router / dispatch",
+      "categoria": "método",
+      "aprumo": "ServiçoDeRede.atender",
+      "nota": "roteamento puro e testável sem soquete; 404/405/500 JSON da casa"
+    },
+    {
+      "ingles": "listen / serve / bind port",
+      "categoria": "método",
+      "aprumo": "Servidor.servir/servir_uma",
+      "nota": "capacidade: só hospedeiro entrega a real; falso só em teste; 127.0.0.1 nesta fatia"
+    },
+    {
+      "ingles": "session / cookie",
+      "categoria": "conceito",
+      "aprumo": "fora nomeado (7.18)",
+      "nota": "sessão como valor com dono é fatia futura; nada de global"
+    },
+    {
+      "ingles": "path parameter / route param",
+      "categoria": "método",
+      "aprumo": "pedido.parâmetro(nome)",
+      "nota": "segmento :nome do modelo de caminho"
+    },
+    {
+      "ingles": "query string parameter",
+      "categoria": "método",
+      "aprumo": "pedido.consulta(nome)",
+      "nota": "consulta ?nome=valor como Mapa<Texto, Texto>"
+    },
+    {
+      "ingles": "game (playable)",
+      "categoria": "página web",
+      "aprumo": "Jogo.coleta (gênero fechado de coleta, 7.19)",
+      "nota": "jogo é dado sobre a página; JS gerado, nunca escrito à mão"
+    },
+    {
+      "ingles": "game loop / requestAnimationFrame",
+      "categoria": "página web",
+      "aprumo": "laço gerado por Interação.jogo",
+      "nota": "passo de tempo limitado; lógica Aprumo no navegador espera WASM"
+    },
+    {
+      "ingles": "keyboard input",
+      "categoria": "página web",
+      "aprumo": "controles gerados do jogo (setas/WASD, P pausa, R reinicia)",
+      "nota": "sem ouvinte solto fora de Interação"
+    },
+    {
+      "ingles": "score / timer (game)",
+      "categoria": "página web",
+      "aprumo": "placar e mensagem nomeados em Interação.jogo",
+      "nota": "estado também em dataset da tela"
+    },
+    {
+      "ingles": "pause / restart (game)",
+      "categoria": "página web",
+      "aprumo": "P pausa, R reinicia, gerado por Interação.jogo",
+      "nota": "partida reproduzível: primeiro alvo fixo, demais de semente fixa"
+    },
+    {
+      "ingles": "sprite / physics engine",
+      "categoria": "página web",
+      "aprumo": "fora nomeado (7.19)",
+      "nota": "sem sprite, física, obstáculo ou som nesta fatia"
+    },
+    {
+      "ingles": "video builder / frame accumulator",
+      "categoria": "construtor",
+      "aprumo": "MontadorDeVídeo (Vídeo.montador + acrescentar + congelar)",
+      "nota": "fundo congelado, camada móvel compõe, só a diferença guarda"
+    },
+    {
+      "ingles": "parallel rendering / multicore",
+      "categoria": "conceito",
+      "aprumo": "Vídeo.renderizar(quantidade, ritmo, quadro)",
+      "nota": "quadro é função pura do índice; hospedeiro paraleliza nos núcleos, resultado idêntico"
+    },
+    {
+      "ingles": "static background / cached layer",
+      "categoria": "conceito",
+      "aprumo": "fundo congelado do MontadorDeVídeo",
+      "nota": "princípio do MontadorDeImagem/congelar() aplicado ao vídeo"
+    }
+  ]
 }

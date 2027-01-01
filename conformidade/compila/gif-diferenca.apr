@@ -1,0 +1,44 @@
+// equivalência GIF com diferença entre quadros: paleta
+// adaptativa de 255 cores + índice 255 transparente, primeiro
+// quadro inteiro, seguintes recortados na caixa envolvente do
+// que mudou contra o anterior já quantizado (igual vira
+// transparente, disposal 1 compõe sobre o anterior), quadro
+// idêntico vira 1x1 transparente guardando o atraso — mesmo
+// tamanho e mesmo CRC nos dois motores e nos dois perfis
+função mostra(diário: Diário, vídeo: Vídeo) -> Unidade {
+  seja gif: Octetos = vídeo.para_gif()
+  diário.registrar(gif.quantidade().para_texto())
+  diário.registrar(gif.crc32().para_texto())
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  // fundo em gradiente parado, cartão e texto se movendo;
+  // o último quadro se repete (diferença vazia)
+  variável quadros: Lista<Imagem> = Lista.vazia()
+  variável último: Imagem = Imagem.criar(1, 1, Cor.rgb(0, 0, 0))
+  para cada passo em Intervalo.de(0, 8) {
+    seja parte: Flutuante = passo.para_flutuante() / 7.0f
+    seja desloca: Flutuante = parte.suavizar_entrada_saída() * 40.0f
+    seja quadro: Imagem = Imagem.criar(128, 96, Cor.rgb(0, 0, 0)).gradiente_vertical(Cor.rgb(24, 28, 48), Cor.rgb(8, 10, 18)).texto_vetorial("VELKON", 10.0f, 10.0f, 18.0f, 0.19f, 1.0f, Cor.rgb(240, 230, 210)).cartão(10.0f + desloca, 44.0f, 56.0f, 36.0f, 8.0f, Cor.rgba(30, 34, 52, 255), Cor.rgba(0, 0, 0, 150)).texto_vetorial("Ação!", 16.0f + desloca, 52.0f, 16.0f, 0.16f, 0.5f, Cor.rgb(245, 238, 220))
+    quadros = quadros.acrescentar(quadro)
+    último = quadro
+  }
+  quadros = quadros.acrescentar(último)
+  mostra(diário, Vídeo.de(quadros, 12))
+  // só quadros idênticos: depois do primeiro, só 1x1
+  // transparente por atraso
+  seja parado: Imagem = Imagem.criar(64, 48, Cor.rgb(0, 0, 0)).gradiente_vertical(Cor.rgb(30, 40, 90), Cor.rgb(200, 120, 40))
+  variável repetidos: Lista<Imagem> = Lista.vazia()
+  para cada _ em Intervalo.de(0, 4) {
+    repetidos = repetidos.acrescentar(parado)
+  }
+  mostra(diário, Vídeo.de(repetidos, 12))
+  // um quadro só vai inteiro; vídeo nenhuns é 1x1 preto
+  variável solitários: Lista<Imagem> = Lista.vazia()
+  solitários = solitários.acrescentar(parado)
+  mostra(diário, Vídeo.de(solitários, 12))
+  variável nenhuns: Lista<Imagem> = Lista.vazia()
+  mostra(diário, Vídeo.de(nenhuns, 12))
+  retorne unidade
+}

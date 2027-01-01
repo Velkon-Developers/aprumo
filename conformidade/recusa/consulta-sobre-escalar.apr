@@ -1,0 +1,6 @@
+// espera: APR308
+// fatia dados (7.17): consulta é sobre registro/variante,
+// conferida contra o tipo declarado
+função buscar(nome: Texto) -> Resultado<Texto, ErroDeConsulta> {
+  retorne nome.consultar_texto("{ tamanho }")
+}

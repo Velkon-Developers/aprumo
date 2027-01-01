@@ -1,0 +1,122 @@
+// espera: passa
+// fatia vídeo-rápido (7.13): fundo congelado no
+// MontadorDeVídeo, só a diferença guardada entre quadros e
+// Vídeo.renderizar com quadros como função pura do índice —
+// resultado idêntico ao sequencial, GIF byte a byte igual.
+função fundo() -> Imagem {
+  retorne Imagem.criar(64, 48, Cor.rgb(14, 16, 26)).retângulo(
+    0.0f,
+    36.0f,
+    64.0f,
+    12.0f,
+    Cor.rgb(38, 42, 58)
+  )
+}
+
+função camada(quadro: Inteiro) -> Imagem {
+  seja x: Flutuante = 8.0f + quadro.para_flutuante() * 4.0f
+  retorne Imagem.criar(
+    64,
+    48,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  ).círculo(Ponto.de(x, 24.0f), 6.0f, Cor.rgb(212, 175, 55))
+}
+
+teste "montador congela fundo e guarda diferença" {
+  variável montador: MontadorDeVídeo = Vídeo.montador(fundo(), 12)
+  para cada quadro em Intervalo.de(0, 10) {
+    montador.acrescentar(camada(quadro))
+  }
+  verifique montador.quantidade_quadros() == 10
+  verifique montador.largura() == 64
+  seja vídeo: Vídeo = montador.congelar()
+  verifique vídeo.quantidade_quadros() == 10
+  verifique vídeo.largura() == 64
+  verifique vídeo.altura() == 48
+  caso vídeo.quadro(0) {
+    Algum(primeiro) => {
+      verifique primeiro == fundo().sobrepor(
+        camada(0),
+        0,
+        0,
+        1.0f
+      )
+    }
+    Nenhum => {
+      verifique falso
+    }
+  }
+  caso vídeo.quadro(9) {
+    Algum(último) => {
+      verifique último == fundo().sobrepor(
+        camada(9),
+        0,
+        0,
+        1.0f
+      )
+    }
+    Nenhum => {
+      verifique falso
+    }
+  }
+  caso vídeo.quadro(10) {
+    Algum(_) => {
+      verifique falso
+    }
+    Nenhum => {
+      verifique verdadeiro
+    }
+  }
+}
+
+teste "renderizar equivale ao sequencial" {
+  seja rápido: Vídeo = Vídeo.renderizar(
+    10,
+    12,
+    função(quadro: Inteiro) -> Imagem {
+      retorne fundo().sobrepor(
+        camada(quadro),
+        0,
+        0,
+        1.0f
+      )
+    }
+  )
+  variável quadros: Lista<Imagem> = Lista.vazia()
+  para cada quadro em Intervalo.de(0, 10) {
+    quadros = quadros.acrescentar(
+      fundo().sobrepor(
+        camada(quadro),
+        0,
+        0,
+        1.0f
+      )
+    )
+  }
+  seja sequencial: Vídeo = Vídeo.de(quadros, 12)
+  verifique rápido == sequencial
+  verifique rápido.para_gif() == sequencial.para_gif()
+  verifique rápido.para_gif().quantidade() > 0
+}
+
+teste "quadro igual não acumula" {
+  variável montador: MontadorDeVídeo = Vídeo.montador(fundo(), 12)
+  para cada _quadro em Intervalo.de(0, 30) {
+    montador.acrescentar_quadro(fundo())
+  }
+  seja vídeo: Vídeo = montador.congelar()
+  verifique vídeo.quantidade_quadros() == 30
+  caso vídeo.quadro(29) {
+    Algum(último) => {
+      verifique último == fundo()
+    }
+    Nenhum => {
+      verifique falso
+    }
+  }
+}

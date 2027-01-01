@@ -1,6 +1,6 @@
 # Aprumo — análise dos dados de construção das imagens de referência
 
-Data: 31/12/2026. Fatia 19, aprovada por o autor. Ele mandou seis
+Data: 31/12/2026. Fatia 19, aprovada pelo autor. Ele mandou seis
 imagens dele e mandou analisar qual código/dado de construção
 faz o computador mostrar aquilo, traduzindo esse mecanismo para
 a Aprumo: celular em clínica de estética, celular em salão,
@@ -187,7 +187,7 @@ dado nosso.
 
 ## O corte da fatia 19 — cobertura das seis camadas
 
-Foco de o autor em 31/12/2026: traduzir tudo daquela linguagem via
+Foco do autor em 31/12/2026: traduzir tudo daquela linguagem via
 código para começar a produzir pela Aprumo — cobertura das
 camadas como mecanismo explícito, mesmo que a primeira versão
 de cada uma seja simples, em vez de aprofundar uma só. A base

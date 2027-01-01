@@ -1,6 +1,6 @@
 # Aprumo — auditoria da intérprete (fatia 17)
 
-Data: 31/12/2026. Pedido de o autor: intérprete que conhece a língua
+Data: 31/12/2026. Pedido do autor: intérprete que conhece a língua
 estrangeira e a Aprumo e traz o **sentido**, não a palavra —
 exceção vira `Resultado`, nulo vira `Nenhum`, mutação vira versão
 nova, recurso vira capacidade declarada. Auditoria feita antes de
@@ -295,7 +295,7 @@ nomeado, nunca lixo nem crash), deslocamento em bytes dito com
 todas as letras, leitura que copia para valor Aprumo (snapshot —
 ler duas vezes pode dar diferente se o estrangeiro mexeu, e isso é
 a mutação estrangeira aparecendo; congelar em `Octetos`/`Texto`/
-número é o "versão nova" do conceito de o autor), e escrita declarada
+número é o "versão nova" do conceito do autor), e escrita declarada
 como mutação local consentida, no mesmo estatuto do montador.
 
 Buffer de texto mutável (o padrão "escreva aqui até N, devolvo
@@ -622,7 +622,7 @@ gerador de embrulho a partir de cabeçalho, timeout de chamada
 estrangeira. Nada disso entra na fatia 17; a cena v4 não pode
 fingir que tem.
 
-## Pós-escrito — ajuste de o autor no mesmo dia (31/12/2026)
+## Pós-escrito — ajuste do autor no mesmo dia (31/12/2026)
 
 o autor ajustou o conceito: negociar um **produto** que a língua
 estrangeira já vende pronto e trazer para o nosso país, mirando

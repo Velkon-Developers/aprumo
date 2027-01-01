@@ -1,0 +1,31 @@
+// Exemplo do subconjunto que o motor nativo compila:
+// conta conferida, lista, texto, caso e argumentos.
+função fatorial(n: Inteiro) -> Inteiro {
+  retorne se n <= 1 {
+    1
+  } senão {
+    n * fatorial(n - 1)
+  }
+}
+
+função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
+  seja nomes = ["Bruno", "Ana", "Bia"]
+  seja saudações: Lista<Texto> = nomes.transformar(função(nome: Texto) -> Texto {
+    retorne nome + "!"
+  })
+  diário.registrar(saudações.juntar(", "))
+  diário.registrar(fatorial(10).para_texto())
+  seja estouro = resultado(9223372036854775807 + 1)
+  diário.registrar(caso estouro {
+    Certo(valor) => "certo " + valor.para_texto()
+    Erro(erro) => caso erro {
+      Estouro => "erro de estouro"
+      DivisãoPorZero => "erro de divisão"
+      NãoÉInteiro => "erro não inteiro"
+      IntervaloVazio => "erro intervalo"
+      NãoÉDecimal => "erro não decimal"
+    }
+  })
+  diário.registrar(argumentos.lista().juntar("|"))
+  retorne unidade
+}

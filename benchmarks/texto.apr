@@ -1,0 +1,32 @@
+// x1 texto: concatenar "aprumo " 800 vezes (cópia a cada +),
+// quantidade e conter; repetir o processo 5 restante
+função montar(restante: Inteiro, acumulado: Texto) -> Texto {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    montar(restante - 1, acumulado + "aprumo ")
+  }
+}
+
+função processo() -> Inteiro {
+  seja texto = montar(800, "")
+  seja bonus = se texto.conter("aprumo aprumo") {
+    1
+  } senão {
+    0
+  }
+  retorne texto.quantidade() + bonus
+}
+
+função repetir(restante: Inteiro, acumulado: Inteiro) -> Inteiro {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    repetir(restante - 1, acumulado + processo())
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(repetir(40, 0).para_texto())
+  retorne unidade
+}

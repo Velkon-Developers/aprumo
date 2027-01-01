@@ -1,0 +1,21 @@
+// x1 texto em Blood: concatenar "aprumo " 800 vezes, quantidade
+// e conter; repetir o processo 40 vezes. Mesmo algoritmo e mesma
+// entrada do .apr, na forma natural da linguagem (str).
+namespace x1_texto
+
+fn processo() -> i64 {
+    let texto: str = ""
+    for _ in 0..800 {
+        texto.push("aprumo ")
+    }
+    let bonus: i64 = if texto.contains("aprumo aprumo") { 1 } else { 0 }
+    texto.len().to_i64() + bonus
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let acumulado: i64 = 0
+    for _ in 0..40 {
+        acumulado += processo()
+    }
+    std.sys.Stdio.write_out("$acumulado\n")?
+}

@@ -1,0 +1,61 @@
+// x1 de projeto grande (31/12/2026), perfil árvore: base de
+// 20000 inteiros e texto de 4000 repetições; 150 ciclos, cada um
+// ramificando 40 versões da cabeça mudando pouquinho (um item /
+// um sufixo), consultando cada versão (reduzir somando, conter),
+// soltando o versoes inteiro ao fim do ciclo e avançando a cabeça.
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar(atual))
+  }
+}
+
+função construir_texto(restante: Inteiro, texto: Texto) -> Texto {
+  retorne se restante <= 0 {
+    texto
+  } senão {
+    construir_texto(restante - 1, texto + "aprumo ")
+  }
+}
+
+função ramificar(atual: Inteiro, limite: Inteiro, cabecas: Lista<Inteiro>, versoes: Lista<Lista<Inteiro>>) -> Lista<Lista<Inteiro>> {
+  retorne se atual >= limite {
+    versoes
+  } senão {
+    ramificar(atual + 1, limite, cabecas, versoes.acrescentar(cabecas.acrescentar(1000000 + atual)))
+  }
+}
+
+função ramificar_texto(atual: Inteiro, limite: Inteiro, texto_cabeca: Texto, versoes: Lista<Texto>) -> Lista<Texto> {
+  retorne se atual >= limite {
+    versoes
+  } senão {
+    ramificar_texto(atual + 1, limite, texto_cabeca, versoes.acrescentar(texto_cabeca + " v" + (atual % 10).para_texto()))
+  }
+}
+
+função ciclo(restante: Inteiro, cabecas: Lista<Inteiro>, texto: Texto, acumulado: Inteiro) -> Inteiro {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    seja versoes = ramificar(0, 40, cabecas, [])
+    seja soma = versoes.reduzir(0, função(total: Inteiro, versao: Lista<Inteiro>) -> Inteiro {
+      retorne total + versao.reduzir(0, função(s: Inteiro, n: Inteiro) -> Inteiro {
+        retorne s + n
+      }) % 1000000007
+    })
+    seja versoes_texto = ramificar_texto(0, 40, texto, [])
+    seja textos = versoes_texto.reduzir(0, função(total: Inteiro, versao: Texto) -> Inteiro {
+      retorne total + versao.quantidade() + se versao.conter("zebra") { 1 } senão { 0 }
+    })
+    ciclo(restante - 1, cabecas.acrescentar(restante), texto + "x", acumulado + soma % 1000000007 + textos)
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja base = construir(0, 20000, [])
+  seja texto = construir_texto(4000, "")
+  diário.registrar(ciclo(150, base, texto, 0).para_texto())
+  retorne unidade
+}

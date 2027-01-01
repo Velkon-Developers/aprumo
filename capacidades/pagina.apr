@@ -1,0 +1,129 @@
+// Página de apresentação da Aprumo (Velkon Developers),
+// inteira nascida em Aprumo com a fatia web (seção 7.16 da
+// especificação): estrutura semântica, estilo/layout
+// responsivo e interatividade como dado em português.
+// HTML/CSS/JS são saída gerada; escrever é capacidade.
+//
+// Rodar da raiz do pacote:
+//   ./aprumo/aprumo executar capacidades/pagina.apr
+// gera pagina.html ao lado do programa. O elemento de vídeo
+// aponta para video-apresentacao.mp4 ao lado da página
+// gerada: troque pelo seu arquivo.
+
+módulo página
+
+função montar_pagina() -> Página {
+  seja cabecalho = Elemento.cabeçalho([
+    Elemento.parágrafo("VELKON DEVELOPERS").com_classe("marca"),
+    Elemento.navegação([
+      Elemento.ligação("A língua", "#lingua"),
+      Elemento.ligação("Prova", "#prova"),
+      Elemento.ligação("Motor", "#motor"),
+      Elemento.ligação("Vídeo", "#video"),
+      Elemento.ligação("Código aberto", "#codigo-aberto")
+    ]),
+    Elemento.botão("Tema claro/escuro", "botao-tema")
+  ])
+  seja hero = Elemento.seção("inicio", [
+    Elemento.parágrafo("APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO").com_classe("selo"),
+    Elemento.título(1, "E se a linguagem fosse feita para IA, e não o contrário?").com_classe("hero"),
+    Elemento.parágrafo("A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.").com_classe("chamada"),
+    Elemento.ligação("Ver o repositório público", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
+    Elemento.botão("Mostrar um trecho da língua", "botao-codigo"),
+    Elemento.código("módulo preços\n\nfunção total(preço: Decimal, quantidade: Inteiro) -> Decimal {\n  retorne preço * quantidade.para_decimal()\n}\n\nseja café = 19_90          // dezenove e noventa, como se fala\nseja orçamento = 64 milhões // número com escala em português\nseja desconto = 10%         // percentual exato, sem flutuante").com_identificador("trecho").com_classe("oculto")
+  ])
+  seja lingua = Elemento.seção("lingua", [
+    Elemento.título(2, "Português inteiro, sem tradução com a palavra trocada"),
+    Elemento.parágrafo("Palavra-chave, tipo, biblioteca, erro, exemplo e comando em português. Um conceito, um nome só. Onde o português constrói diferente, a linguagem segue o português: dezenove e noventa se escreve 19_90, sessenta e quatro milhões é número com escala, e a fluência vem embutida na ferramenta — aprumo contexto entrega a língua inteira para a IA escrever sem adivinhar."),
+    Elemento.seção("grade-lingua", [
+      Elemento.cartão("Feita por IA, para IA", "Desenhada para ser escrita por inteligência artificial sem chute: forma canônica única, nada implícito, erro nomeado com correção. Gente lê o mesmo código sem dicionário do lado."),
+      Elemento.cartão("Erro é valor", "Resultado e Opcional no lugar de exceção e nulo. Conta que pode estourar devolve valor conferido; caso é exaustivo ou não compila."),
+      Elemento.cartão("Capacidade é parâmetro", "Disco, rede, relógio e aleatório só existem se entrarem na assinatura. Função sem capacidade é pura — nada entra escondido."),
+      Elemento.cartão("Multimodal de verdade", "Conta, imagem, cena 3D, vídeo, fonte tipográfica e agora página web: tudo dado na mesma língua, com o mesmo rigor de tipo.")
+    ]).com_classe("grade")
+  ])
+  seja prova = Elemento.seção("prova", [
+    Elemento.título(2, "O último teste: empate no curto, vitória no grande — com ressalvas"),
+    Elemento.parágrafo("Mesmo programa, mesmo algoritmo, mesma entrada, saída idêntica conferida nos três lados. No programa curto, empate técnico: lista e texto na casa de 1,1 a 1,6 ms nos três, e a conta curta é dominada pela partida do processo. No cenário de projeto grande — 6.000 versões de lista e texto ramificadas, consultadas e soltadas — o perfil árvore da Aprumo venceu:"),
+    Elemento.seção("grade-prova", [
+      Elemento.cartão("86,5 ms — Aprumo (perfil árvore)", "Versão nova compartilha setores com a cabeça; soltar a última devolve ao lenhador, que poda olhando o veio."),
+      Elemento.cartão("108,6 ms — Blood", "Cópia inteira da coleção a cada versão, na forma natural da biblioteca dele."),
+      Elemento.cartão("780,1 ms — Rust", "Cópia explícita com capacidade reservada, na forma natural da biblioteca padrão."),
+      Elemento.cartão("9,2 MiB nos três", "Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão.")
+    ]).com_classe("grade"),
+    Elemento.parágrafo("Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco. Velocidade aqui é medição, nunca promessa.").com_classe("destaque")
+  ])
+  seja motor = Elemento.seção("motor", [
+    Elemento.título(2, "Motor próprio, sem Python"),
+    Elemento.parágrafo("A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo e roda como executável nativo. A prova foi feita sem python3 no caminho: verificar, compilar, executar e formatar funcionaram, e o executável gerado rodou. O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C."),
+    Elemento.lista([
+      "verificar, compilar, executar, formatar, contexto e api no motor nativo",
+      "contexto da língua embutido e conferido byte a byte contra a referência",
+      "fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio",
+      "limite honesto: o motor ainda não compila a si mesmo; o ponto fixo é o alvo seguinte"
+    ])
+  ])
+  seja video = Elemento.seção("video", [
+    Elemento.título(2, "O reel também nasceu nela"),
+    Elemento.parágrafo("Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta."),
+    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-apresentacao.mp4")
+  ])
+  seja experimentar = Elemento.seção("experimentar", [
+    Elemento.título(2, "Experimente nesta página"),
+    Elemento.parágrafo("Tudo abaixo é interação fechada da língua gerando o ouvinte no navegador — sem JavaScript livre escrito à mão."),
+    Elemento.campo("busca", "Filtrar capacidades", "busca"),
+    Elemento.lista(["estrutura semântica", "layout responsivo", "interação fechada", "tema claro e escuro", "formulário rotulado", "código escapado", "vídeo como dado"]).com_identificador("lista-capacidades"),
+    Elemento.botão("Contar cliques", "botao-contar"),
+    Elemento.parágrafo("0").com_identificador("numero"),
+    Elemento.formulário("form-contato", [
+      Elemento.campo("nome", "Nome", "texto"),
+      Elemento.campo("correio", "Correio", "correio"),
+      Elemento.área_de_texto("mensagem", "Mensagem"),
+      Elemento.botão("Enviar", "botao-enviar")
+    ]),
+    Elemento.parágrafo("").com_identificador("resposta")
+  ])
+  seja codigo_aberto = Elemento.seção("codigo-aberto", [
+    Elemento.título(2, "Código aberto"),
+    Elemento.parágrafo("Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido."),
+    Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao")
+  ])
+  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, experimentar, codigo_aberto])
+  seja rodape = Elemento.rodapé([
+    Elemento.parágrafo("Velkon Developers · Aprumo — página gerada por capacidades/pagina.apr.")
+  ])
+  seja pagina = Página.de("Aprumo — linguagem em português feita por IA, para IA | Velkon Developers", "Aprumo: linguagem de programação multimodal em português inteiro, feita por IA para IA. Empate no teste curto, vitória no cenário de projeto grande, motor próprio sem Python e código aberto.", [cabecalho, principal, rodape])
+  seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(196, 122, 66))
+  seja e1 = com_tema.com_estilo("marca", Estilo.de(["letter-spacing" => "0.35em", "font-weight" => "800", "color" => "var(--destaque)", "margin" => "0"]))
+  seja e2 = e1.com_estilo("selo", Estilo.de(["letter-spacing" => "0.3em", "font-size" => "0.8rem", "font-weight" => "700", "color" => "var(--destaque)"]))
+  seja e3 = e2.com_estilo("hero", Estilo.de(["font-size" => "clamp(2.4rem, 7vw, 4.6rem)", "line-height" => "1.05", "letter-spacing" => "-0.02em", "margin-block" => "1rem"]))
+  seja e4 = e3.com_estilo("chamada", Estilo.de(["font-size" => "1.25rem", "max-width" => "44rem"]))
+  seja e5 = e4.com_estilo("destaque", Estilo.de(["border-left" => "0.25rem solid var(--destaque)", "padding-left" => "1rem"]))
+  seja e6 = e5.com_estilo("botao-ligacao", Estilo.de(["display" => "inline-block", "background" => "var(--destaque)", "color" => "#141310", "font-weight" => "800", "padding" => "0.8rem 1.6rem", "border-radius" => "999px", "text-decoration" => "none", "margin" => "0.5rem 0.5rem 0.5rem 0"]))
+  seja passo1 = e6.com_interação(Interação.alternar_tema("botao-tema"))
+  seja passo2 = passo1.com_interação(Interação.alternar_classe("botao-codigo", "trecho", "oculto"))
+  seja passo3 = passo2.com_interação(Interação.filtrar_lista("busca", "lista-capacidades"))
+  seja passo4 = passo3.com_interação(Interação.contador("botao-contar", "numero", 0))
+  retorne passo4.com_interação(Interação.mostrar_mensagem("form-contato", "resposta", "Recebido. Obrigado!"))
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja pagina = montar_pagina()
+  tente escrita.escrever_texto("pagina.html", pagina.para_html())
+  diário.registrar("página de apresentação gerada: pagina.html ao lado do programa (" + pagina.quantidade_elementos().para_texto() + " elementos)")
+  retorne Certo(unidade)
+}
+
+teste "apresentação completa da Velkon" {
+  seja html = montar_pagina().para_html()
+  verifique html.conter("VELKON DEVELOPERS")
+  verifique html.conter("feita para IA, e não o contrário")
+  verifique html.conter("86,5 ms")
+  verifique html.conter("Motor próprio, sem Python")
+  verifique html.conter("github.com/Velkon-Developers/aprumo")
+  verifique html.conter("<video controls")
+  verifique html.conter("video-apresentacao.mp4")
+  verifique html.conter("@media (max-width:40rem)")
+  verifique html.conter("addEventListener")
+  verifique html.conter("video-apresentacao.mp4")
+}

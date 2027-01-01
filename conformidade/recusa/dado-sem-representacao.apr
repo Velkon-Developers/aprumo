@@ -1,0 +1,11 @@
+// espera: APR308
+// fatia dados (7.17): campo sem representação de intercâmbio
+// recusa no conferir nomeando o tipo, nunca contorna em execução
+tipo Ficha = registro {
+  nome: Texto,
+  pagina: Página
+}
+
+função exportar(ficha: Ficha) -> Resultado<Texto, ErroDeDado> {
+  retorne ficha.para_json()
+}

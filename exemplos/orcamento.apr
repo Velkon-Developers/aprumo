@@ -1,4 +1,5 @@
 // Orçamento rápido — programa de exemplo (fatia 6).
+// Preços de demonstração.
 // Uso: orcamento site manut cliente=parceiro desconto=10% entrada=30% parcelas=3
 // Itens do catálogo pelo nome; avulso=1500 entra como serviço avulso.
 // Saída é texto pronto para colar no WhatsApp.
@@ -309,16 +310,14 @@ função principal(argumentos: Argumentos, diário: Diário) -> Resultado<Unidad
         Erro(mensagem) => Erro(mensagem + "\n" + USO)
       }
     }
-    Erro(falha) => Erro(
-      caso falha {
-        ForaDoVocabulário(digitado, sugestao) => se sugestao == "" {
-          "fora do vocabulário: " + digitado + "\n" + USO
-        } senão {
-          "fora do vocabulário: " + digitado + " (você quis dizer " + sugestao + "?)\n" + USO
-        }
-        Ambíguo(digitado, candidatos) => "argumento ambíguo: " + digitado + " pode ser " + candidatos + "\n" + USO
+    Erro(falha) => Erro(caso falha {
+      ForaDoVocabulário(digitado, sugestao) => se sugestao == "" {
+        "fora do vocabulário: " + digitado + "\n" + USO
+      } senão {
+        "fora do vocabulário: " + digitado + " (você quis dizer " + sugestao + "?)\n" + USO
       }
-    )
+      Ambíguo(digitado, candidatos) => "argumento ambíguo: " + digitado + " pode ser " + candidatos + "\n" + USO
+    })
   }
 }
 
@@ -363,27 +362,17 @@ teste "erro nomeia o item desconhecido" {
 
 teste "fluência na raiz: abreviação, sinônimo e percentual" {
   seja argumentos = Argumentos.falsos(
-    [
-      "site",
-      "manut",
-      "cliente=sócio",
-      "desc=10%"
-    ]
+    ["site", "manut", "cliente=sócio", "desc=10%"]
   )
   seja lista = caso argumentos.restritos_ao_vocabulario(VOCABULARIO) {
     Certo(valor) => valor
     Erro(falha) => []
   }
-  verifique lista == [
-    "site",
-    "manutenção",
-    "cliente=parceiro",
-    "desconto=10%"
-  ]
+  verifique lista == ["site", "manutenção", "cliente=parceiro", "desconto=10%"]
   verifique 10% == 0_10
-  verifique Decimal.analisar("R$ 1.500") == Certo(1.500_00)
+  verifique Decimal.analisar("R$ 1.500") == Certo(1500_00)
   verifique Decimal.analisar("64 milhões") == Certo(64 milhões)
-  verifique 64 milhões%.para_percentual() == "64 milhões por cento"
+  verifique (64 milhões%).para_percentual() == "64 milhões por cento"
   verifique caso Argumentos.falsos(["banana"]).restritos_ao_vocabulario(VOCABULARIO) {
     Certo(valor) => falso
     Erro(falha) => verdadeiro

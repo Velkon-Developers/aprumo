@@ -1,0 +1,248 @@
+// API da casa nascida em Aprumo (fatia serviço, seção 7.18 da
+// especificação, sobre a fatia dados 7.17): catálogo tipado
+// servido por rotas declaradas em português, consulta estilo
+// GraphQL no corpo, pedido de cliente decodificado pelo tipo
+// e página gerada — rotear é puro, só a capacidade Servidor
+// abre a porta (127.0.0.1 nesta fatia).
+//
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar capacidades/servico.apr -- 8765
+//   curl http://127.0.0.1:8765/servicos
+//   curl http://127.0.0.1:8765/servicos/site
+//   curl -X POST --data '{ casa servicos { nome preco } }' \
+//     http://127.0.0.1:8765/consulta
+// Com "uma" depois da porta, atende um pedido e encerra:
+//   ./aprumo/aprumo executar capacidades/servico.apr -- 8765 uma
+// Porta local, sem TLS nesta fatia. Preços de demonstração.
+módulo servico
+
+tipo ServicoId = distinto Texto
+tipo Servico = registro {
+  id: ServicoId,
+  nome: Texto,
+  preco: Decimal,
+  disponivel: Lógico,
+}
+tipo Catalogo = registro { casa: Texto, servicos: Lista<Servico> }
+tipo PedidoCliente = registro {
+  nome: Texto,
+  servico: Texto,
+  quantidade: Inteiro,
+}
+
+função catalogo() -> Catalogo {
+  retorne Catalogo {
+    casa: "Velkon Developers",
+    servicos: [
+      Servico {
+        id: ServicoId("site"),
+        nome: "Site que vende pelos olhos",
+        preco: 1.000_00,
+        disponivel: verdadeiro
+      },
+      Servico {
+        id: ServicoId("agendamento"),
+        nome: "Sistema de agendamento",
+        preco: 900_00,
+        disponivel: verdadeiro
+      },
+      Servico {
+        id: ServicoId("loja"),
+        nome: "Loja virtual",
+        preco: 2.000_00,
+        disponivel: falso
+      }
+    ]
+  }
+}
+
+função raiz(_pedido: PedidoDoServiço) -> RespostaDoServiço {
+  retorne RespostaDoServiço.json(200, "{\"casa\":\"Velkon Developers\",\"rotas\":[\"/servicos\",\"/servicos/:id\",\"/consulta\",\"/pedido\",\"/pagina\"]}")
+}
+
+função lista_servicos(_pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso catalogo().para_json() {
+    Certo(json) => {
+      retorne RespostaDoServiço.json(200, json)
+    }
+    Erro(erro) => {
+      retorne RespostaDoServiço.erro(500, "catálogo não codificou")
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função um_servico(pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso pedido.parâmetro("id") {
+    Algum(id) => {
+      seja achado = catalogo().servicos.buscar(
+        função(servico: Servico) -> Lógico {
+          retorne servico.id.valor == id
+        }
+      )
+      caso achado {
+        Algum(servico) => caso servico.para_json() {
+          Certo(json) => {
+            retorne RespostaDoServiço.json(200, json)
+          }
+          Erro(erro) => {
+            retorne RespostaDoServiço.erro(500, "serviço não codificou")
+          }
+        }
+        Nenhum => {
+          retorne RespostaDoServiço.erro(404, "serviço não encontrado: " + id)
+        }
+      }
+    }
+    Nenhum => {
+      retorne RespostaDoServiço.erro(400, "id ausente")
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função consulta(pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso catalogo().consultar_texto(pedido.corpo()) {
+    Certo(resposta) => {
+      retorne RespostaDoServiço.json(200, resposta)
+    }
+    Erro(erro) => caso erro {
+      ErroDeConsulta.CampoDesconhecido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.FormatoInválido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.SeleçãoAusente(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.SeleçãoIndevida(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.ArgumentoDesconhecido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.ArgumentoInválido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeConsulta.ConstrutorDesconhecido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função novo_pedido(pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso PedidoCliente.de_json(pedido.corpo()) {
+    Certo(recebido) => caso recebido.para_json() {
+      Certo(json) => {
+        retorne RespostaDoServiço.json(201, json)
+      }
+      Erro(erro) => {
+        retorne RespostaDoServiço.erro(500, "pedido não codificou")
+      }
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.FormatoInválido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.CampoAusente(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.CampoDesconhecido(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.TipoDiferente(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.ForaDoIntervalo(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.Duplicado(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+      ErroDeDado.NãoRepresentável(detalhe) => {
+        retorne RespostaDoServiço.erro(400, detalhe)
+      }
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função pagina(_pedido: PedidoDoServiço) -> RespostaDoServiço {
+  seja elementos = [
+    Elemento.cabeçalho([Elemento.título(1, "Velkon Developers")]),
+    Elemento.conteúdo_principal(
+      [
+        Elemento.parágrafo("API nascida em Aprumo: catálogo tipado, consulta conferida contra o tipo e página como dado."),
+        Elemento.ligação("Catálogo em JSON", "/servicos")
+      ]
+    )
+  ]
+  retorne RespostaDoServiço.página(Página.de("Velkon Developers — API", "API da casa nascida em Aprumo", elementos))
+}
+
+função servico() -> ServiçoDeRede {
+  retorne ServiçoDeRede.de(
+    [
+      RotaDoServiço.obter("/", raiz),
+      RotaDoServiço.obter("/servicos", lista_servicos),
+      RotaDoServiço.obter("/servicos/:id", um_servico),
+      RotaDoServiço.enviar("/consulta", consulta),
+      RotaDoServiço.enviar("/pedido", novo_pedido),
+      RotaDoServiço.obter("/pagina", pagina)
+    ]
+  )
+}
+
+função principal(servidor: Servidor, argumentos: Argumentos, diário: Diário)
+    -> Resultado<Unidade, ErroDeServidor> {
+  seja lista = argumentos.lista()
+  seja porta_texto = lista.obter(0)
+  variável porta = 8_765 mil
+  caso porta_texto {
+    Algum(texto) => caso Inteiro.analisar(texto) {
+      Certo(numero) => {
+        porta = numero
+      }
+      Erro(erro) => diário.avisar("porta inválida, usando 8765")
+    }
+    Nenhum => diário.registrar("porta padrão 8765")
+  }
+  diário.registrar("servindo em http://127.0.0.1:" + porta.para_texto())
+  caso lista.obter(1) {
+    Algum(modo) => se modo == "uma" {
+      retorne servidor.servir_uma(porta, servico())
+    } senão {
+      retorne servidor.servir(porta, servico())
+    }
+    Nenhum => {
+      retorne servidor.servir(porta, servico())
+    }
+  }
+  retorne servidor.servir(porta, servico())
+}
+
+teste "rotear é puro: catálogo, parâmetro, consulta e erros" {
+  seja servico = servico()
+  verifique servico.quantidade_rotas() == 6
+  seja lista = servico.atender(PedidoDoServiço.de("obter", "/servicos", ""))
+  verifique lista.estado() == 200
+  verifique lista.corpo().conter("Velkon Developers")
+  seja um = servico.atender(PedidoDoServiço.de("obter", "/servicos/site", ""))
+  verifique um.estado() == 200
+  verifique um.corpo().conter("\"id\":\"site\"")
+  verifique servico.atender(PedidoDoServiço.de("obter", "/servicos/nada", "")).estado() == 404
+  verifique servico.atender(PedidoDoServiço.de("apagar", "/servicos", "")).estado() == 405
+  verifique servico.atender(PedidoDoServiço.de("obter", "/sumiu", "")).estado() == 404
+  seja resposta = servico.atender(PedidoDoServiço.de("enviar", "/consulta", "{ casa }"))
+  verifique resposta.corpo() == "{\"casa\":\"Velkon Developers\"}"
+  verifique servico.atender(PedidoDoServiço.de("enviar", "/consulta", "{ telefone }")).estado() == 400
+  seja criado = servico.atender(PedidoDoServiço.de("enviar", "/pedido", "{\"nome\":\"Ana\",\"servico\":\"site\",\"quantidade\":2}"))
+  verifique criado.estado() == 201
+  verifique servico.atender(PedidoDoServiço.de("enviar", "/pedido", "{\"nome\":\"Ana\"}")).estado() == 400
+  seja pagina = servico.atender(PedidoDoServiço.de("obter", "/pagina", ""))
+  verifique pagina.tipo_de_conteúdo().conter("text/html")
+  verifique pagina.corpo().conter("Velkon Developers")
+}

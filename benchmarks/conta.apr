@@ -1,0 +1,13 @@
+// x1 conta/recursão: fib(28), mesmo programa nos três lados
+função fib(n: Inteiro) -> Inteiro {
+  retorne se n < 2 {
+    n
+  } senão {
+    fib(n - 1) + fib(n - 2)
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(fib(28).para_texto())
+  retorne unidade
+}

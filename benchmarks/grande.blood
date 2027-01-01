@@ -1,0 +1,51 @@
+// x1 de projeto grande em Blood (31/12/2026): mesmo algoritmo e
+// mesma entrada do grande.apr. Versões na forma natural da std:
+// clone() da Vec/str (a std declara sem refcount nem
+// clone-on-write escondido; Shared<T> é linear, voltado a fork).
+namespace x1_grande
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let cabeca: Vec<i64> = []
+    for i in 0..20000 {
+        cabeca.push(i.to_i64())
+    }
+    let texto: str = ""
+    for _ in 0..4000 {
+        texto.push("aprumo ")
+    }
+    let acumulado: i64 = 0
+    let restante: i64 = 150
+    while restante > 0 {
+        let lote: Vec<Vec<i64>> = []
+        for atual in 0..40 {
+            let versao = cabeca.clone()
+            versao.push(1000000 + atual.to_i64())
+            lote.push(move versao)
+        }
+        let soma: i64 = 0
+        for versao in lote {
+            let s: i64 = 0
+            for n in versao {
+                s += n
+            }
+            soma += s % 1000000007
+        }
+        let lote_texto: Vec<str> = []
+        for atual in 0..40 {
+            let versao = texto.clone()
+            versao.push(" v")
+            let digito = (atual % 10).to_i64()
+            versao.push("$digito")
+            lote_texto.push(move versao)
+        }
+        let textos: i64 = 0
+        for versao in lote_texto {
+            textos += versao.len().to_i64() + if versao.contains("zebra") { 1 } else { 0 }
+        }
+        cabeca.push(restante)
+        texto.push("x")
+        acumulado += soma % 1000000007 + textos
+        restante -= 1
+    }
+    std.sys.Stdio.write_out("$acumulado\n")?
+}

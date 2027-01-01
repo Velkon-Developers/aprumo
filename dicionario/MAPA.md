@@ -30,7 +30,7 @@ python3 consultar.py --aprumo caso          # Aprumo -> termo em inglês
 
 A correspondência inglês -> Aprumo (`correspondencia.json`, tabela
 `CORRESPONDENCIA.md`) traduz o material de treino em inglês termo a
-termo **por contexto**: 105 entradas, 173 termos em inglês, cada termo
+termo **por contexto**: 373 entradas, 625 termos em inglês, cada termo
 num contexto com exatamente um equivalente em português — sinônimos
 em inglês caem no mesmo equivalente (`length`/`size`/`count`/`len`
 -> `quantidade`), e a mesma palavra em outro contexto pode ter outro
@@ -49,6 +49,16 @@ pergunta — igual ao Mapa do Código: indexa uma vez, consulta o mapa,
 só abre a fonte para conferir um caso específico.
 
 ## Arquivos
+
+Neste pacote público entram a correspondência e as ferramentas
+(`correspondencia.json`, `CORRESPONDENCIA.md`,
+`sinonimos-exemplos.json`, `consultar.py`, `indexar.py`,
+`gerar_correspondencia.py`). A fonte VERO/tesauro (`fonte/`) e o
+índice gerado `mapa.db` ficam fora: fonte é de terceiro com
+licença própria e o índice é binário gerado. Para consultar,
+baixe a pasta `pt_BR` do endereço acima para `fonte/` e rode
+`python3 indexar.py` uma vez; `consultar.py` lê o `mapa.db`
+gerado. A correspondência não depende disso: é texto aberto.
 
 - `mapa.db` — índice consultável (tabelas `palavras`, `sinonimos`,
   `meta`). Gerado, não editar na mão.

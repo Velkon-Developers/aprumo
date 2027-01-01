@@ -31,7 +31,7 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | newtype / distinct type | distinto |  |
 | public / export | público |  |
 | private | (padrão, sem palavra) | o que não é público já é privado |
-| test (contexto: palavra-chave no código) | teste |  |
+| test | teste |  |
 | assert | verifique |  |
 | main | principal | declara as capacidades que o hospedeiro entrega |
 | true | verdadeiro |  |
@@ -51,20 +51,20 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | Inglês (treino) | Aprumo | Nota |
 |---|---|---|
 | async | (sem palavra) | sem coloração assíncrona: tarefa mora no escopo |
-| exception / throw / raise (contexto: mecanismo de erro da linguagem) | (não existe) | tradução literal: exceção; conceito recusado, erro esperado é Resultado |
-| exception / exemption (contexto: regra guardada como dado, permissão, acesso) | exceção | tipo variantes com ExceçãoPara(Admin), tratada no caso |
-| exception / unless (contexto: regra escrita como lógica no código) | se / caso | em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção |
-| any / dynamic | (não existe) | tipo sempre declarado ou inferido com nome |
+| exception / throw / raise | (não existe) | tradução literal: exceção; conceito recusado, erro esperado é Resultado |
+| exception / exemption | exceção | tipo variantes com ExceçãoPara(Admin), tratada no caso |
+| exception / unless | se / caso | em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção |
+| any / dynamic | (não existe) | tipo sempre declarado ou inferido com nome; dado de intercâmbio é tipado pelo registro, mapa solto não entra (7.17) |
 | path | caminho |  |
 | folder / directory | pasta |  |
 | file | arquivo |  |
-| checked arithmetic (contexto: conta que pode falhar ou estourar) | resultado(...) | dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto |
-| decimal literal (contexto: literal Decimal no código) | 19_90 | sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00 |
-| scientific notation / exponent notation (contexto: magnitude de número) | número com escala (64 milhões, 1_5 bilhões) | mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7 |
-| percent / percentage (contexto: razão exata) | 10% | literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento) |
-| synonym (contexto: vocabulário declarado) | sinônimo | do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação |
-| acronym / abbreviation (contexto: vocabulário declarado) | abreviação | forma declarada ou prefixo único de pelo menos três letras |
-| generational handle / version stamp (contexto: referência a fileira montada) | bilhete | geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada |
+| checked arithmetic | resultado(...) | dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto |
+| decimal literal | 19_90 | sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00 |
+| scientific notation / exponent notation | número com escala (64 milhões, 1_5 bilhões) | mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7 |
+| percent / percentage | 10% | literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento) |
+| synonym | sinônimo | do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação |
+| acronym / abbreviation | abreviação | forma declarada ou prefixo único de pelo menos três letras |
+| generational handle / version stamp | bilhete | geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada |
 | pi | Flutuante.pi() | constante nomeada sem capacidade; nunca aproximação digitada |
 | tau | Flutuante.tau() | exatamente o dobro de pi em double |
 | Euler's number | Flutuante.e() | constante nomeada; e sozinho é a conjunção da língua |
@@ -87,6 +87,39 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | loop (video) | laço infinito | GIF repete sem fim pelo bloco NETSCAPE |
 | motion blur | borrão de movimento | fora nomeado: contorno é subquadros misturados |
 | keyframe / timeline | quadro-chave / linha do tempo | fora nomeado nesta fatia; tempo é número do programa |
+| font weight / bold | peso | em texto_vetorial é espessura do traço como fração do tamanho (0,13 normal, 0,20 pesado); em Fonte o peso é o arquivo (Archivo 400/700/900 são três valores) |
+| letter-spacing / tracking | espaçamento | acréscimo entre glifos em pontos em texto_vetorial, pode ser negativo |
+| antialiasing / coverage | cobertura suave | texto vetorial, arredondado e cartão por distância; texto_fonte por superamostragem 4x4 com máscara de subamostras |
+| adaptive palette / median cut quantization | paleta adaptativa | 255 cores por corte mediano determinístico sobre amostra dos quadros no para_gif, índice 255 reservado ao transparente, substituindo o cubo fixo 3-3-2 |
+| frame differencing / disposal method | diferença entre quadros (partes do Vídeo e recorte do GIF, 7.13) | só o recorte do que mudou fica guardado; fundo parado não acumula |
+| baseline | linha de base | y de texto_fonte é a linha de base, não o topo da caixa alta como em texto_vetorial |
+| units per em / em size / font size | Fonte.unidades_por_em / tamanho | escala do desenho é tamanho dividido por unidades_por_em |
+| glyph / composite glyph | glifo / glifo composto | composto monta componente com escala, matriz 2x2, encaixe por ponto e métrica emprestada; quantidade em fonte.quantidade_glifos() |
+| .notdef / missing glyph / tofu | glifo 0 | código sem mapa usa o .notdef da própria fonte com o avanço dele; na Archivo é vazio, avança e não pinta |
+| kerning / hinting / shaping / ligature | fora nomeado (7.15) | avanço é só o de hmtx; sem ajuste de par, sem ajuste à grade e sem modelagem de texto; acento pré-composto é glifo do arquivo |
+| CFF / OpenType OTTO / variable font / font collection | ErroDeFonte.FormatoNãoAceito | contorno cúbico, coleção ttcf e cmap sem formato 4 são erro nomeado na carga, nunca quebra |
+| responsive design / media query | folha gerada responsiva | grade auto-fit, clamp e @media de tela estreita nascem na para_css; consulta nomeada pelo programa é fatia futura |
+| flexbox / grid layout | cabeçalho flexível / classe grade | layout da folha gerada; eixo nomeado em português é fatia futura |
+| fetch / HTTP request | fora nomeado (7.16) | rede no navegador não entrou; Rede é capacidade do hospedeiro, servidor é Servidor/ServiçoDeRede (7.18) |
+| server / routes | Servidor (capacidade) + ServiçoDeRede/RotaDoServiço | rota/pedido/resposta como dado; rotear puro, soquete só pela capacidade (7.18) |
+| JSON | para_json / Tipo.de_json(texto) | dado tipado pelo registro/variante declarado; analisar devolve o tipo ou ErroDeDado com caminho, nunca mapa solto (7.17) |
+| XML | para_xml / Tipo.de_xml(texto) | árvore tipada pelo esquema; DOCTYPE recusado, lógico verdadeiro/falso (7.17) |
+| YAML / config file | para_yaml / Tipo.de_yaml(texto) | subconjunto seguro; esquema decide o escalar, on/sim não viram lógico; âncora/etiqueta fora nomeados (7.17) |
+| GraphQL query / schema | Consulta + consultar/consultar_texto | seleção conferida contra registro/variante; esquema é o tipo declarado, resposta JSON só com o pedido (7.17) |
+| goroutine / channel / actor / process | escopo/dispare (reservado) | concorrência estruturada já reservada; canal/processo nomeado em português é a fatia |
+| ownership / borrowing / lifetime | posse (proposto) | Aprumo é imutável por padrão; posse explícita só onde houver recurso/mutação local |
+| trait / interface / protocol | capacidade declarada (proposto) | contrato nomeado sem herança; registro continua só dado |
+| async / await / promise / future | aguarde (reservado) | sem coloração assíncrona: tarefa mora no escopo |
+| stream / observable | fluxo (proposto) | sequência no tempo com cancelamento dentro do escopo |
+| generics / type parameters | fora nomeado (seção 13) | genérico do usuário além do núcleo continua fora por decisão |
+| macro / metaprogramming | (não existe) | recusado pelo desenho; gerador de código é ferramenta, não macro |
+| exception | (não existe) | já traduzido: erro esperado é Resultado |
+| alias (GraphQL) | apelido: campo | na sintaxe da consulta; campo repetido sem apelido recusa |
+| inline fragment / union fragment | ... quando Construtor { ... } | fragmento sobre variante, conferido contra os construtores do tipo |
+| __typename / introspection | __tipo | nome do tipo registro/variante; introspecção além disso fora nomeada |
+| session / cookie | fora nomeado (7.18) | sessão como valor com dono é fatia futura; nada de global |
+| parallel rendering / multicore | Vídeo.renderizar(quantidade, ritmo, quadro) | quadro é função pura do índice; hospedeiro paraleliza nos núcleos, resultado idêntico |
+| static background / cached layer | fundo congelado do MontadorDeVídeo | princípio do MontadorDeImagem/congelar() aplicado ao vídeo |
 
 ## tipo
 
@@ -102,7 +135,7 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | duration | Duração |  |
 | unit / void / NoneType | Unidade |  |
 | list / array / vec | Lista |  |
-| map / dict / hashmap (contexto: tipo coleção chave-valor) | Mapa |  |
+| map / dict / hashmap | Mapa |  |
 | set | Conjunto |  |
 | option / maybe / optional | Opcional |  |
 | result / either | Resultado |  |
@@ -114,13 +147,20 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | point | Ponto | posição x/y Flutuante; y para baixo na tela |
 | vector | Vetor | deslocamento x/y; comprimento, normalizar, girar |
 | transform / affine transform | Transformação | identidade, transladar, girar, escalar, cisalhar, compor, aplicar |
-| image / canvas / bitmap | Imagem | grade de Cor desenhável; desenho devolve imagem nova em lote |
+| image / canvas / bitmap | Imagem; na página, Elemento.tela (canvas do jogo, 7.19) | grade de Cor desenhável; desenho devolve imagem nova em lote |
 | noise / value noise / fbm | Ruído | Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico |
 | blend mode | Mistura | modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto |
 | light / directional light | Luz | Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz |
 | material / PBR material | Material | Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência) |
-| canvas builder / batch drawing | MontadorDeImagem | montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade |
+| canvas builder / batch drawing | MontadorDeImagem; jogo de coleta: Jogo.coleta + Interação.jogo (7.19) | montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade |
 | video / movie | Vídeo | quadros + ritmo como dado, ritmo preso em 1-60 |
+| font / typeface | Fonte | fonte TTF validada como valor; octetos como dado, arquivo lido pela capacidade (fatia 22, seção 7.15) |
+| web page / page | Página | página web como dado imutável; HTML/CSS/JS são saída gerada (7.16) |
+| element / DOM node | Elemento | construtor fechado: cabeçalho, navegação, seção, cartão, formulário; sem HTML solto |
+| stylesheet / style declarations | Estilo | declarações como dado seguro; fora da forma segura é descartada na geração |
+| event listener / click handler | Interação | comportamento fechado por construtor; sem JavaScript livre |
+| request / HTTP request object | PedidoDoServiço | método em português (obter/enviar/...), caminho, corpo, consulta, cabeçalho, parâmetro |
+| response / HTTP response | RespostaDoServiço | estado/corpo/tipo de conteúdo como dado; construtores json/texto/página/erro |
 
 ## construtor
 
@@ -165,6 +205,30 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | physical material / PBR material | Material.físico | rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado |
 | area light / soft shadow | Luz3.área | janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos |
 | depth of field / aperture / focal distance | Câmera.fotográfica | abertura e foco: amostras no disco da lente convergem no plano de foco |
+| load font / font file / TrueType / TTF | Fonte.de | Fonte.de(octetos) -> Resultado<Fonte, ErroDeFonte>; parser nosso cmap formato 4 e glyf simples/composto, validação inteira na carga |
+| header | Elemento.cabeçalho |  |
+| nav / navigation | Elemento.navegação | com aria-label gerado |
+| main | Elemento.conteúdo_principal | um por página, por desenho do programa |
+| section | Elemento.seção | identificador + filhos |
+| footer | Elemento.rodapé |  |
+| heading / h1-h6 | Elemento.título | nível preso em 1-6 |
+| paragraph | Elemento.parágrafo | texto escapado na geração |
+| link / anchor / href | Elemento.ligação | destino perigoso vira # |
+| button | Elemento.botão | texto + identificador para a Interação |
+| image / img / alt text | Elemento.imagem | alternativo obrigatório por assinatura |
+| list / ul / li | Elemento.lista |  |
+| card / article | Elemento.cartão | article com título e texto |
+| form | Elemento.formulário |  |
+| input / form field / label | Elemento.campo | rótulo ligado por for/id; tipo em português (correio, senha, número) |
+| textarea | Elemento.área_de_texto |  |
+| theme / color scheme / dark mode | Página.com_tema / Interação.alternar_tema | tema é Cor da casa; alternar troca data-tema claro/escuro |
+| toggle class | Interação.alternar_classe | com aria-expanded |
+| counter | Interação.contador |  |
+| submit handler / preventDefault | Interação.mostrar_mensagem | mensagem sem recarregar, role=status |
+| live filter / search filter | Interação.filtrar_lista | filtra li ao digitar |
+| field selection / selection set | Consulta.campo/campo_com | seleção como dado fechado; subseleção obrigatória em campo composto |
+| route / endpoint / handler registration | RotaDoServiço.obter/enviar/substituir/apagar/corrigir | GET/POST/PUT/DELETE/PATCH viram verbo português; :nome captura parâmetro |
+| video builder / frame accumulator | MontadorDeVídeo (Vídeo.montador + acrescentar + congelar) | fundo congelado, camada móvel compõe, só a diferença guarda |
 
 ## capacidade
 
@@ -180,7 +244,7 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | command line arguments / argv / args | Argumentos | Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste |
 | fake / mock / stub | falsa | capability; ex.: LeituraDeArquivos.falsa([...]) em teste |
 | capability narrowing / restrict | restrita_a |  |
-| vocabulary restriction / allowlist arguments (contexto: argumentos de linha de comando) | restritos_ao_vocabulario | canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado |
+| vocabulary restriction / allowlist arguments | restritos_ao_vocabulario | canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado |
 
 ## método
 
@@ -197,8 +261,8 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | values | valores |  |
 | get | obter | map; devolve Opcional, nunca nulo |
 | parse | analisar | devolve Resultado |
-| format (contexto: valor virando texto) | para_texto | value to text |
-| map (contexto: transformar cada item da lista) | transformar | transform each |
+| format | para_texto | value to text |
+| map | transformar | transform each |
 | filter | filtrar |  |
 | reduce / fold | reduzir |  |
 | find / search | buscar | devolve Opcional |
@@ -292,17 +356,41 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | domain warping | fbm_torcido | Ruído.fbm_torcido(x, y, oitavas, torção) determinístico |
 | ridged noise | crista | Ruído.crista em [-1,1]; turbulência é |fbm| mapeado |
 | overlay / composite layer | Imagem.sobrepor | camada com deslocamento e opacidade sobre o render |
-| text rendering / bitmap font | Imagem.texto | fonte 5x7 embutida como dado; acento cai para a letra base nesta versão |
+| text rendering / bitmap font | Imagem.texto | fonte 5x7 embutida como dado para ficha miúda; título com arquivo usa Imagem.texto_fonte (fatia 22), sem arquivo Imagem.texto_vetorial (fatia 21) |
 | easing / ease in-out | suavizar | parte.suavizar() é suavização cúbica presa em 0-1 |
-| GIF encoding | Vídeo.para_gif | GIF89a nosso: paleta 3-3-2, pontilhamento determinístico, LZW próprio |
+| GIF encoding | Vídeo.para_gif | GIF89a nosso: paleta adaptativa de 255 cores + índice transparente, diferença entre quadros recortada na caixa do que mudou, pontilhamento, LZW próprio |
+| vector font / stroke font | Imagem.texto_vetorial | fonte de traços como dado da linguagem, acento pt-BR desenhado; (texto, x, y, tamanho, peso, espaçamento, cor), y é o topo da caixa alta |
+| measure text / text width | Imagem.largura_texto_vetorial | método do tipo: largura total com espaçamento, para centrar antes de desenhar |
+| ease-in | suavizar_entrada | parte ao cubo, presa em 0-1: começa devagar |
+| ease-out | suavizar_saída | 1-(1-parte) ao cubo, presa em 0-1: termina devagar |
+| ease-in-out (cubic) | suavizar_entrada_saída | cúbica dos dois lados, presa em 0-1 |
+| linear gradient (vertical) | Imagem.gradiente_vertical | preenche a imagem de cima para baixo compondo sobre o fundo; gradiente_retângulo faz num retângulo |
+| rounded rectangle / border-radius | Imagem.retângulo_arredondado | forma pela distância com sinal, raio preso à metade do menor lado |
+| card / drop shadow / box-shadow | Imagem.cartão | arredondado com sombra suave deslocada para baixo; alfa da cor da sombra manda |
+| crossfade / dissolve transition | Imagem.transicionar | mistura cruzada ponto a ponto com parte presa em 0-1; fora da outra vale transparente |
+| outline font / filled glyph / text with font | Imagem.texto_fonte | (fonte, texto, x, y, tamanho, cor); (x, y) é a origem da linha de base, tamanho é o corpo (em) em pontos; montador tem o mesmo comando devolvendo Unidade |
+| measure text with font / advance width | Fonte.largura | fonte.largura(texto, tamanho) soma avanços de hmtx vezes a escala, para centrar antes de desenhar |
+| ascender / descender / line height | Fonte.ascendente / Fonte.descendente / Fonte.altura_linha | métricas do hhea em pontos no tamanho dado; descendente é profundidade positiva abaixo da base |
+| class / className | com_classe | devolve Elemento novo; classe só com letra, dígito, hífen, sublinhado |
+| id / identifier | com_identificador |  |
+| inline style | Elemento.com_estilo | estilo como dado no elemento |
+| CSS rule / selector | Página.com_estilo | classe + Estilo viram regra na folha gerada |
+| render to HTML / innerHTML | para_html | gera documento inteiro escapado; innerHTML solto não existe |
+| serialize / encode / marshal | para_json/para_xml/para_yaml | codifica pelo tipo declarado; Flutuante não finito é ErroDeDado.NãoRepresentável |
+| deserialize / decode / unmarshal / parse JSON | Tipo.de_json/de_xml/de_yaml | devolve Resultado<Tipo, ErroDeDado>; campo ausente/desconhecido/repetido nomeado com caminho |
+| query variables | consultar_com_variáveis | variável $nome só Inteiro (limite/deslocamento), entregue como Mapa<Texto, Inteiro> |
+| router / dispatch | ServiçoDeRede.atender | roteamento puro e testável sem soquete; 404/405/500 JSON da casa |
+| listen / serve / bind port | Servidor.servir/servir_uma | capacidade: só hospedeiro entrega a real; falso só em teste; 127.0.0.1 nesta fatia |
+| path parameter / route param | pedido.parâmetro(nome) | segmento :nome do modelo de caminho |
+| query string parameter | pedido.consulta(nome) | consulta ?nome=valor como Mapa<Texto, Texto> |
 
 ## comando
 
 | Inglês (treino) | Aprumo | Nota |
 |---|---|---|
 | check | aprumo verificar | command |
-| format (contexto: comando da ferramenta) | aprumo formatar | command |
-| test (contexto: comando da ferramenta) | aprumo testar | command |
+| format | aprumo formatar | command |
+| test | aprumo testar | command |
 | run | aprumo executar | command |
 | context pack for AI | aprumo contexto | gramática + assinaturas + esta correspondência, num arquivo só |
 | api listing | aprumo api |  |
@@ -311,7 +399,7 @@ Consulta: `python3 consultar.py --ingles match length` ou
 
 | Inglês (treino) | Aprumo | Nota |
 |---|---|---|
-| build profile / release mode (contexto: escolha no início do projeto) | --perfil rapido / --perfil arvore | bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica |
+| build profile / release mode | --perfil rapido / --perfil arvore | bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica |
 
 ## intérprete
 
@@ -332,3 +420,16 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | exception (foreign) | Resultado | estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado |
 | wrapper / binding | intérprete | módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele |
 | enhance / sharpen / blur (image filter) | efeito pronto | produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo |
+
+## página web
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| code block / pre | Elemento.código | bloco de código escapado como dado (7.16) |
+| video element | Elemento.vídeo | vídeo com controles, origem conferida (7.16) |
+| game (playable) | Jogo.coleta (gênero fechado de coleta, 7.19) | jogo é dado sobre a página; JS gerado, nunca escrito à mão |
+| game loop / requestAnimationFrame | laço gerado por Interação.jogo | passo de tempo limitado; lógica Aprumo no navegador espera WASM |
+| keyboard input | controles gerados do jogo (setas/WASD, P pausa, R reinicia) | sem ouvinte solto fora de Interação |
+| score / timer (game) | placar e mensagem nomeados em Interação.jogo | estado também em dataset da tela |
+| pause / restart (game) | P pausa, R reinicia, gerado por Interação.jogo | partida reproduzível: primeiro alvo fixo, demais de semente fixa |
+| sprite / physics engine | fora nomeado (7.19) | sem sprite, física, obstáculo ou som nesta fatia |

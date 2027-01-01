@@ -1,0 +1,116 @@
+// equivalência fatia 22 (seção 7.15): fonte tipográfica
+// verdadeira TTF com parser nosso — Archivo 400/700/900 reais
+// de conformidade/fontes/ (licença OFL ao lado) e fonte
+// sintética composta montada pelo harness (escala, encaixe por
+// ponto, métrica emprestada, loca longo). O harness roda em
+// pastas temporárias isoladas com as fixtures copiadas, como
+// arquivo-aleatorio.apr: raiz do interpretador é a pasta do
+// fonte, a do nativo é a pasta atual do executável. Mesmo
+// pixel, mesma largura e mesmo erro nomeado nos dois motores
+// e nos dois perfis.
+função soma_pixels(img: Imagem) -> Inteiro {
+  variável soma: Inteiro = 7
+  para cada y em Intervalo.de(0, img.altura()) {
+    para cada x em Intervalo.de(0, img.largura()) {
+      seja valor: Inteiro = caso img.obter(x, y) {
+        Algum(cor) => cor.vermelho * 3 + cor.verde * 5 + cor.azul * 7 + cor.alfa
+        Nenhum => 0
+      }
+      soma = (soma * 31 + valor) % 1000000007
+    }
+  }
+  retorne soma
+}
+
+função fonte_de(dado: Octetos) -> Resultado<Fonte, Texto> {
+  retorne caso Fonte.de(dado) {
+    Certo(fonte) => Certo(fonte)
+    Erro(_) => Erro("fonte inválida")
+  }
+}
+
+função carrega(leitura: LeituraDeArquivos, caminho: Texto) -> Resultado<Fonte, Texto> {
+  retorne caso leitura.ler_octetos(caminho) {
+    Certo(octetos) => fonte_de(octetos)
+    Erro(_) => Erro("arquivo não lido: " + caminho)
+  }
+}
+
+função nome_erro(dado: Octetos) -> Texto {
+  retorne caso Fonte.de(dado) {
+    Certo(_) => "aceitou?!"
+    Erro(erro) => caso erro {
+      ErroDeFonte.DadosInválidos(detalhe) => "dados inválidos: " + detalhe
+      ErroDeFonte.FormatoNãoAceito(detalhe) => "formato não aceito: " + detalhe
+      ErroDeFonte.TabelaAusente(detalhe) => "tabela ausente: " + detalhe
+      ErroDeFonte.TabelaInválida(detalhe) => "tabela inválida: " + detalhe
+    }
+  }
+}
+
+função principal(diário: Diário, leitura: LeituraDeArquivos) -> Resultado<Unidade, Texto> {
+  seja octetos400: Octetos = caso leitura.ler_octetos("fontes/Archivo-400.ttf") {
+    Certo(octetos) => octetos
+    Erro(_) => "".para_octetos()
+  }
+  seja f400: Fonte = tente fonte_de(octetos400)
+  seja f700: Fonte = tente carrega(leitura, "fontes/Archivo-700.ttf")
+  seja f900: Fonte = tente carrega(leitura, "fontes/Archivo-900.ttf")
+  seja composta: Fonte = tente carrega(leitura, "fonte-composta.ttf")
+  // métricas e medida: peso é o arquivo, largura cresce com ele
+  diário.registrar(f400.quantidade_glifos().para_texto())
+  diário.registrar(f900.quantidade_glifos().para_texto())
+  diário.registrar(f400.unidades_por_em().para_texto())
+  diário.registrar(f400.largura("VELKON", 72.0f).para_texto())
+  diário.registrar(f700.largura("VELKON", 72.0f).para_texto())
+  diário.registrar(f900.largura("VELKON", 72.0f).para_texto())
+  diário.registrar(f400.largura("Acentuação: coração, órgão!", 30.0f).para_texto())
+  diário.registrar(f400.ascendente(72.0f).para_texto())
+  diário.registrar(f400.descendente(72.0f).para_texto())
+  diário.registrar(f400.altura_linha(72.0f).para_texto())
+  diário.registrar(f400.selo().para_texto())
+  diário.registrar((f400 == f400).para_texto())
+  diário.registrar((f400 == f700).para_texto())
+  diário.registrar(Conjunto.de([f400, f700, f400]).quantidade().para_texto())
+  diário.registrar([f400, f900].conter(f900).para_texto())
+  // cena nos três pesos, acento pré-composto e cor translúcida
+  seja cena: Imagem = Imagem.criar(640, 260, Cor.rgb(10, 10, 16)).texto_fonte(f900, "VELKON", 20.0f, 80.0f, 72.0f, Cor.rgb(240, 230, 210)).texto_fonte(f400, "Acentuação não é enfeite: çãõ ÁÉÍÓÚ", 20.0f, 140.0f, 36.0f, Cor.rgba(200, 190, 170, 200)).texto_fonte(f700, "áàâã éê í óôõ ú ç 0123456789", 20.0f, 200.0f, 30.0f, Cor.rgb(212, 175, 55))
+  diário.registrar(soma_pixels(cena).para_texto())
+  // centrar medindo antes, como título de vídeo
+  seja largura_titulo: Flutuante = f900.largura("VELKON", 72.0f)
+  seja centrada: Imagem = Imagem.criar(640, 120, Cor.rgb(10, 10, 16)).texto_fonte(f900, "VELKON", (640.0f - largura_titulo) / 2.0f, 90.0f, 72.0f, Cor.rgb(240, 230, 210))
+  diário.registrar(soma_pixels(centrada).para_texto())
+  // montador equivalente, pintando no lugar: mesmo pixel
+  variável montador: MontadorDeImagem = Imagem.criar(640, 260, Cor.rgb(10, 10, 16)).montador()
+  montador.texto_fonte(f900, "VELKON", 20.0f, 80.0f, 72.0f, Cor.rgb(240, 230, 210))
+  montador.texto_fonte(f400, "Acentuação não é enfeite: çãõ ÁÉÍÓÚ", 20.0f, 140.0f, 36.0f, Cor.rgba(200, 190, 170, 200))
+  montador.texto_fonte(f700, "áàâã éê í óôõ ú ç 0123456789", 20.0f, 200.0f, 30.0f, Cor.rgb(212, 175, 55))
+  diário.registrar((montador.congelar() == cena).para_texto())
+  // composto sintético: Á com escala e métrica emprestada do A
+  // (avanço 560, não os 999 do hmtx) e B com encaixe por ponto
+  diário.registrar(composta.quantidade_glifos().para_texto())
+  diário.registrar(composta.largura("AÁB", 100.0f).para_texto())
+  seja cena_composta: Imagem = Imagem.criar(300, 160, Cor.rgb(0, 0, 0)).texto_fonte(composta, "AÁB", 10.0f, 120.0f, 100.0f, Cor.rgb(255, 255, 255))
+  diário.registrar(soma_pixels(cena_composta).para_texto())
+  // sem glifo é o .notdef da fonte: avança igual fora do BMP e
+  // em código sem mapa, e na Archivo não pinta (glifo vazio)
+  diário.registrar((f400.largura("😀", 72.0f) == f400.largura("☃", 72.0f)).para_texto())
+  seja vazia: Imagem = Imagem.criar(80, 80, Cor.rgb(10, 10, 16))
+  diário.registrar((vazia.texto_fonte(f400, "😀", 10.0f, 60.0f, 72.0f, Cor.rgb(255, 255, 255)) == vazia).para_texto())
+  // inválido não pinta nem quebra; medida inválida é zero
+  diário.registrar(f400.largura("", 72.0f).para_texto())
+  diário.registrar(f400.largura("VELKON", 0.0f).para_texto())
+  diário.registrar(f400.ascendente(-1.0f).para_texto())
+  diário.registrar((cena.texto_fonte(f900, "VELKON", 0.0f, 80.0f, 0.0f, Cor.rgb(255, 255, 255)) == cena).para_texto())
+  diário.registrar((cena.texto_fonte(f900, "VELKON", Flutuante.infinito(), 80.0f, 72.0f, Cor.rgb(255, 255, 255)) == cena).para_texto())
+  // TTF inválido ou fora do corte é erro nomeado com detalhe
+  diário.registrar(nome_erro("".para_octetos()))
+  diário.registrar(nome_erro("não é fonte".para_octetos()))
+  diário.registrar(nome_erro(octetos400.fatiar(0, 2000)))
+  seja otto: Octetos = caso Octetos.de_hexadecimal("4f54544f000100000000000000000000") {
+    Certo(octetos) => octetos
+    Erro(_) => "".para_octetos()
+  }
+  diário.registrar(nome_erro(otto))
+  retorne Certo(unidade)
+}

@@ -1,0 +1,222 @@
+// espera: passa
+// fatia dados (7.17): JSON/XML/YAML tipados sobre registro/
+// variante/distinto e consulta estilo GraphQL conferida contra
+// o tipo — nunca mapa solto, erro nomeado com caminho.
+tipo ClienteId = distinto Texto
+tipo Endereço = registro { cidade: Texto, número: Inteiro }
+tipo Estado = variantes { Ativo, Suspenso(Texto) }
+tipo Cliente = registro {
+  id: ClienteId,
+  nome: Texto,
+  preço: Decimal,
+  ativo: Lógico,
+  endereço: Endereço,
+  estado: Estado,
+  apelido: Opcional<Texto>,
+  etiquetas: Lista<Texto>,
+  limites: Mapa<Texto, Inteiro>,
+}
+tipo Catálogo = registro { clientes: Lista<Cliente>, total: Inteiro }
+
+função exemplo() -> Cliente {
+  retorne Cliente {
+    id: ClienteId("cli-1"),
+    nome: "Maria <Silva> & \"aspas\"",
+    preço: 19_90,
+    ativo: verdadeiro,
+    endereço: Endereço { cidade: "Campinas", número: 42 },
+    estado: Estado.Suspenso("atraso"),
+    apelido: Nenhum,
+    etiquetas: ["vip", "novo"],
+    limites: ["crédito" => 1 mil]
+  }
+}
+
+teste "json tipado ida e volta, decimal exato" {
+  seja cliente = exemplo()
+  caso cliente.para_json() {
+    Certo(json) => {
+      verifique json.conter("\"preço\":19.90")
+      verifique json.conter("\"construtor\":\"Suspenso\"")
+      verifique json.conter("\"apelido\":null")
+      verifique Cliente.de_json(json) == Certo(cliente)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  verifique Decimal.de_json("123456789012345678901234567890.5") == Certo(123.456.789.012.345.678.901.234.567.890_5)
+  verifique Inteiro.de_json("9007199254740993") == Certo(9.007.199.254.740.993)
+}
+
+teste "xml tipado ida e volta, doctype recusado" {
+  seja cliente = exemplo()
+  caso cliente.para_xml() {
+    Certo(xml) => {
+      verifique xml.conter("<Cliente>")
+      verifique xml.conter("<ativo>verdadeiro</ativo>")
+      verifique xml.conter("construtor=\"Suspenso\"")
+      verifique xml.conter("ausente=\"sim\"")
+      verifique Cliente.de_xml(xml) == Certo(cliente)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  caso Cliente.de_xml("<!DOCTYPE Cliente [<!ENTITY x \"y\">]><Cliente/>") {
+    Certo(cliente2) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.FormatoInválido(detalhe) => {
+        verifique detalhe.conter("DOCTYPE")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+}
+
+teste "yaml tipado ida e volta, on não vira lógico" {
+  seja cliente = exemplo()
+  caso cliente.para_yaml() {
+    Certo(yaml) => {
+      verifique yaml.conter("ativo: true")
+      verifique yaml.conter("apelido: ~")
+      verifique Cliente.de_yaml(yaml) == Certo(cliente)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  seja manual = "id: \"cli-9\"\nnome: \"Ana\"\npreço: 10.50\nativo: on\nendereço:\n  cidade: \"Santos\"\n  número: 7\nestado:\n  construtor: \"Ativo\"\n  valores: []\napelido: ~\netiquetas:\n  - \"novo\"\nlimites: {}\n"
+  caso Cliente.de_yaml(manual) {
+    Certo(cliente2) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.TipoDiferente(detalhe) => {
+        verifique detalhe.conter("$.ativo")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+}
+
+teste "erro nomeado com caminho, sem mapa solto" {
+  caso Cliente.de_json("{\"id\":\"x\"}") {
+    Certo(cliente) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.CampoAusente(detalhe) => {
+        verifique detalhe.conter("$.nome")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+  caso Cliente.de_json("{\"nome\":\"a\",\"nome\":\"b\"}") {
+    Certo(cliente) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.Duplicado(detalhe) => {
+        verifique detalhe.conter("nome")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+  caso Inteiro.de_json("\"42\"") {
+    Certo(numero) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.TipoDiferente(detalhe) => {
+        verifique detalhe.conter("Inteiro")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+  caso Inteiro.de_json("99999999999999999999") {
+    Certo(numero) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeDado.ForaDoIntervalo(detalhe) => {
+        verifique detalhe.conter("64 bits")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+}
+
+teste "consulta seleciona só o pedido, com apelido e limite" {
+  seja cliente = exemplo()
+  verifique cliente.consultar_texto("{ nome endereço { cidade } estado { construtor ... quando Suspenso { valor } } }") ==
+    Certo("{\"nome\":\"Maria <Silva> & \\\"aspas\\\"\",\"endereço\":{\"cidade\":\"Campinas\"},\"estado\":{\"construtor\":\"Suspenso\",\"valor\":\"atraso\"}}")
+  seja catalogo = Catálogo { clientes: [cliente, cliente], total: 2 }
+  caso Consulta.analisar("{ clientes(limite: $quantos) { nome } }") {
+    Certo(selecoes) => {
+      verifique catalogo.consultar_com_variáveis(selecoes, ["quantos" => 1]) == Certo("{\"clientes\":[{\"nome\":\"Maria <Silva> & \\\"aspas\\\"\"}]}")
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  verifique Consulta.campo("nome").para_texto() == "nome"
+  verifique catalogo.total == 2
+}
+
+teste "consulta desconhecida é erro nomeado" {
+  seja cliente = exemplo()
+  caso cliente.consultar_texto("{ telefone }") {
+    Certo(resposta) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeConsulta.CampoDesconhecido(detalhe) => {
+        verifique detalhe.conter("telefone")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+  caso cliente.consultar_texto("{ endereço }") {
+    Certo(resposta) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeConsulta.SeleçãoAusente(detalhe) => {
+        verifique detalhe.conter("endereço")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+  caso cliente.consultar_texto("{ nome { tamanho } }") {
+    Certo(resposta) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeConsulta.SeleçãoIndevida(detalhe) => {
+        verifique detalhe.conter("nome")
+      }
+      _ => {
+        verifique falso
+      }
+    }
+  }
+}

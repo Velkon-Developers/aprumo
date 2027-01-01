@@ -1,0 +1,104 @@
+// equivalência fatia 21: tipografia vetorial com acento de
+// verdade, curvas de movimento, gradiente, cartão com sombra,
+// transição cruzada e GIF com paleta adaptativa de 255 cores
+// + índice transparente (corte mediano determinístico) e
+// diferença entre quadros — mesmo pixel e mesmo byte nos dois
+// motores e nos dois perfis; prova dedicada em gif-diferenca.apr
+função soma_pixels(img: Imagem) -> Inteiro {
+  variável soma: Inteiro = 7
+  para cada y em Intervalo.de(0, img.altura()) {
+    para cada x em Intervalo.de(0, img.largura()) {
+      seja valor: Inteiro = caso img.obter(x, y) {
+        Algum(cor) => cor.vermelho * 3 + cor.verde * 5 + cor.azul * 7 + cor.alfa
+        Nenhum => 0
+      }
+      soma = (soma * 31 + valor) % 1000000007
+    }
+  }
+  retorne soma
+}
+
+função mostra_pixel(diário: Diário, img: Imagem, x: Inteiro, y: Inteiro)
+    -> Unidade {
+  caso img.obter(x, y) {
+    Algum(cor) => diário.registrar(cor.para_hexadecimal())
+    Nenhum => diário.registrar("sem")
+  }
+  retorne unidade
+}
+
+função principal(diário: Diário) -> Unidade {
+  // curvas cúbicas presas em 0-1, fora do intervalo e não-número
+  diário.registrar(0.0f.suavizar_entrada().para_texto())
+  diário.registrar(0.25f.suavizar_entrada().para_texto())
+  diário.registrar(0.5f.suavizar_saída().para_texto())
+  diário.registrar(0.25f.suavizar_entrada_saída().para_texto())
+  diário.registrar(0.75f.suavizar_entrada_saída().para_texto())
+  diário.registrar(1.0f.suavizar_entrada_saída().para_texto())
+  diário.registrar((-0.5f).suavizar_entrada().para_texto())
+  diário.registrar(1.5f.suavizar_saída().para_texto())
+  diário.registrar(Flutuante.não_número().suavizar_entrada_saída().é_não_número().para_texto())
+  // largura do texto vetorial: método do tipo, sem imagem
+  diário.registrar(Imagem.largura_texto_vetorial("VELKON", 72.0f, 4.0f).para_texto())
+  diário.registrar(Imagem.largura_texto_vetorial("Acentuação: coração, lição, órgão!", 30.0f, 0.5f).para_texto())
+  diário.registrar(Imagem.largura_texto_vetorial("", 30.0f, 0.5f).para_texto())
+  diário.registrar(Imagem.largura_texto_vetorial("VELKON", 0.0f, 0.0f).para_texto())
+  // cena: gradiente, cartão com sombra, texto vetorial com
+  // acento desenhado, faixa em gradiente e botão arredondado
+  seja fundo: Imagem = Imagem.criar(320, 200, Cor.rgb(0, 0, 0)).gradiente_vertical(Cor.rgb(24, 28, 48), Cor.rgb(8, 10, 18))
+  seja cartão: Imagem = fundo.cartão(20.0f, 30.0f, 280.0f, 130.0f, 18.0f, Cor.rgba(30, 34, 52, 255), Cor.rgba(0, 0, 0, 160))
+  seja título: Imagem = cartão.texto_vetorial("VELKON", 38.0f, 52.0f, 44.0f, 0.19f, 3.0f, Cor.rgb(240, 230, 210))
+  seja subtítulo: Imagem = título.texto_vetorial("Acentuação não é enfeite", 38.0f, 112.0f, 20.0f, 0.13f, 0.5f, Cor.rgb(200, 190, 170))
+  seja linha_acentuada: Imagem = subtítulo.texto_vetorial("áàâã éê í óôõ ú ç ÁÀÂÃ ÉÊ Í ÓÔÕ Ú Ç 0123456789", 38.0f, 140.0f, 13.0f, 0.14f, 0.0f, Cor.rgb(180, 175, 160))
+  seja faixa: Imagem = linha_acentuada.gradiente_retângulo(38.0f, 168.0f, 150.0f, 8.0f, Cor.rgb(212, 175, 55), Cor.rgb(120, 90, 20))
+  seja cena: Imagem = faixa.retângulo_arredondado(230.0f, 164.0f, 52.0f, 16.0f, 8.0f, Cor.rgb(212, 175, 55))
+  diário.registrar(soma_pixels(cena).para_texto())
+  mostra_pixel(diário, cena, 0, 0)
+  mostra_pixel(diário, cena, 160, 100)
+  mostra_pixel(diário, cena, 40, 60)
+  mostra_pixel(diário, cena, 25, 165)
+  mostra_pixel(diário, cena, 256, 172)
+  mostra_pixel(diário, cena, 319, 199)
+  // montador equivalente, pintando no lugar: mesmo pixel
+  variável montador: MontadorDeImagem = Imagem.criar(320, 200, Cor.rgb(0, 0, 0)).montador()
+  montador.gradiente_vertical(Cor.rgb(24, 28, 48), Cor.rgb(8, 10, 18))
+  montador.cartão(20.0f, 30.0f, 280.0f, 130.0f, 18.0f, Cor.rgba(30, 34, 52, 255), Cor.rgba(0, 0, 0, 160))
+  montador.texto_vetorial("VELKON", 38.0f, 52.0f, 44.0f, 0.19f, 3.0f, Cor.rgb(240, 230, 210))
+  montador.texto_vetorial("Acentuação não é enfeite", 38.0f, 112.0f, 20.0f, 0.13f, 0.5f, Cor.rgb(200, 190, 170))
+  montador.texto_vetorial("áàâã éê í óôõ ú ç ÁÀÂÃ ÉÊ Í ÓÔÕ Ú Ç 0123456789", 38.0f, 140.0f, 13.0f, 0.14f, 0.0f, Cor.rgb(180, 175, 160))
+  montador.gradiente_retângulo(38.0f, 168.0f, 150.0f, 8.0f, Cor.rgb(212, 175, 55), Cor.rgb(120, 90, 20))
+  montador.retângulo_arredondado(230.0f, 164.0f, 52.0f, 16.0f, 8.0f, Cor.rgb(212, 175, 55))
+  seja congelada: Imagem = montador.congelar()
+  diário.registrar((congelada == cena).para_texto())
+  // transição cruzada: extremos, meio e outra menor
+  seja branca: Imagem = Imagem.criar(320, 200, Cor.rgb(255, 255, 255))
+  diário.registrar((cena.transicionar(branca, 0.0f) == cena).para_texto())
+  diário.registrar((cena.transicionar(branca, 1.0f) == branca).para_texto())
+  seja meio: Imagem = cena.transicionar(branca, 0.5f.suavizar_entrada_saída())
+  diário.registrar(soma_pixels(meio).para_texto())
+  seja pequena: Imagem = Imagem.criar(100, 60, Cor.rgb(255, 0, 0))
+  seja desvanecida: Imagem = cena.transicionar(pequena, 0.75f)
+  diário.registrar(soma_pixels(desvanecida).para_texto())
+  mostra_pixel(diário, desvanecida, 319, 199)
+  montador.transicionar(branca, 0.5f)
+  diário.registrar(soma_pixels(montador.congelar()).para_texto())
+  // inválido não quebra nem pinta: tamanho zero, raio preso,
+  // gradiente com largura negativa devolve a base
+  diário.registrar((cena.texto_vetorial("VELKON", 0.0f, 0.0f, 0.0f, 0.13f, 0.0f, Cor.rgb(255, 255, 255)) == cena).para_texto())
+  diário.registrar((cena.gradiente_retângulo(0.0f, 0.0f, -10.0f, 10.0f, Cor.rgb(255, 0, 0), Cor.rgb(0, 0, 255)) == cena).para_texto())
+  seja peso_preso: Imagem = cena.texto_vetorial("Ç", 290.0f, 10.0f, 20.0f, 9.0f, 0.0f, Cor.rgb(255, 255, 255))
+  diário.registrar(soma_pixels(peso_preso).para_texto())
+  // vídeo com muitas cores: paleta adaptativa de 255 +
+  // transparente e diferença entre quadros, mesmo byte
+  variável quadros: Lista<Imagem> = Lista.vazia()
+  para cada passo em Intervalo.de(0, 6) {
+    seja parte: Flutuante = passo.para_flutuante() / 5.0f
+    seja quadro: Imagem = Imagem.criar(96, 64, Cor.rgb(0, 0, 0)).gradiente_vertical(Cor.rgb(30, 40, 90), Cor.rgb(200, 120, 40)).cartão(8.0f + parte.suavizar_entrada_saída() * 24.0f, 14.0f, 56.0f, 36.0f, 8.0f, Cor.rgba(20, 24, 40, 255), Cor.rgba(0, 0, 0, 150)).texto_vetorial("Ação!", 14.0f + parte.suavizar_entrada_saída() * 24.0f, 22.0f, 20.0f, 0.16f, 1.0f, Cor.rgb(245, 238, 220))
+    quadros = quadros.acrescentar(quadro)
+  }
+  seja vídeo: Vídeo = Vídeo.de(quadros, 12)
+  seja gif: Octetos = vídeo.para_gif()
+  diário.registrar(gif.quantidade().para_texto())
+  diário.registrar(gif.crc32().para_texto())
+  retorne unidade
+}

@@ -1,6 +1,6 @@
 # Aprumo — auditoria de modelagem, realismo e texturas (31/12/2026)
 
-Pedido de o autor: negociar com o que realmente faz diferença —
+Pedido do autor: negociar com o que realmente faz diferença —
 capacidade de modelagem, criação, realismo, texturas — em vez
 de efeito cosmético. Inventário só de leitura nesta máquina,
 nada instalado, sem sudo. Como a intérprete negocia hoje:
@@ -55,7 +55,7 @@ negociou GraphicsMagick na v4).
 modelagem/criação/realismo/textura instalado e negociável pela
 intérprete. Contornar com GraphicsMagick de novo ou shader
 Mesa na mão seria cosmético ou construção nossa disfarçada.
-Nada foi negociado nesta rodada; a decisão de baixar é de o autor.
+Nada foi negociado nesta rodada; a decisão de baixar é do autor.
 
 ## Produtos que trariam a capacidade
 
@@ -127,7 +127,7 @@ Nada foi negociado nesta rodada; a decisão de baixar é de o autor.
 - Negociar qualquer um dos dois é voltar a construir o
   renderizador nós mesmos. Não recomendado para este pedido.
 
-## Decisão que falta de o autor
+## Decisão que falta do autor
 
 Baixar o Blender (~388 MB, home, sem sudo) e abrir a fatia da
 negociação com ele — capacidade de processo declarada,

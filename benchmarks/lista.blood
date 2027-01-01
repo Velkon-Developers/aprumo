@@ -1,0 +1,26 @@
+// x1 lista em Blood: construir 0..799 acrescentando, transformar,
+// filtrar, reduzir; repetir o processo 30 vezes. Mesmo algoritmo
+// e mesma entrada do .apr, na forma natural da linguagem (Vec).
+namespace x1_lista
+
+fn processo() -> i64 {
+    let numeros: Vec<i64> = []
+    for i in 0..800 {
+        numeros.push(i.to_i64())
+    }
+    let dobrados = numeros.map { n => n * 2 }
+    let pares = dobrados.filter { n => n % 4 == 0 }
+    let total: i64 = 0
+    for n in pares {
+        total += n
+    }
+    total
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let acumulado: i64 = 0
+    for _ in 0..30 {
+        acumulado += processo()
+    }
+    std.sys.Stdio.write_out("$acumulado\n")?
+}

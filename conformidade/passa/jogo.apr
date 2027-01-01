@@ -1,0 +1,73 @@
+// espera: passa
+// fatia jogo (7.19): jogo de coleta como dado fechado sobre
+// Elemento.tela/Interação.jogo — JavaScript gerado, sem JS
+// livre; teclado, ponteiro, placar, pausa e reinício.
+função pagina_jogo() -> Página {
+  seja jogo = Jogo.coleta(
+    "Coleta",
+    640,
+    400,
+    5,
+    30
+  ).com_velocidade(320)
+  seja elementos = [
+    Elemento.conteúdo_principal(
+      [
+        Elemento.título(1, "Coleta"),
+        Elemento.parágrafo("Pontos: 0 de 5").com_identificador("placar"),
+        Elemento.tela(
+          "tela",
+          "Tela do jogo de coleta",
+          jogo.largura(),
+          jogo.altura()
+        ),
+        Elemento.parágrafo("").com_identificador("mensagem")
+      ]
+    )
+  ]
+  seja pagina = Página.de("Coleta", "Jogo de coleta em Aprumo", elementos)
+  retorne pagina.com_interação(
+    Interação.jogo(
+      jogo,
+      "tela",
+      "placar",
+      "mensagem"
+    )
+  )
+}
+
+teste "tela acessível e jogo gerado" {
+  seja html = pagina_jogo().para_html()
+  verifique html.conter("<canvas id=\"tela\" width=\"640\" height=\"400\" tabindex=\"0\" role=\"img\" aria-label=\"Tela do jogo de coleta\">")
+  verifique html.conter("requestAnimationFrame")
+  verifique html.conter("addEventListener('keydown'")
+  verifique html.conter("addEventListener('pointerdown'")
+  verifique html.conter("dataset.estado")
+  verifique html.conter("dataset.pontos")
+  verifique html.conter("Você venceu")
+  verifique html.conter("Tempo esgotado")
+}
+
+teste "jogo é dado imutável com limites presos" {
+  seja jogo = Jogo.coleta(
+    "X",
+    10,
+    10,
+    0,
+    1
+  )
+  verifique jogo.largura() == 240
+  verifique jogo.altura() == 180
+  verifique jogo.alvos() == 1
+  verifique jogo.segundos() == 5
+  seja colorido = jogo.com_cores(Cor.rgb(0, 0, 0), Cor.rgb(255, 255, 255), Cor.rgb(255, 0, 0))
+  verifique colorido.título() == "X"
+  verifique jogo == Jogo.coleta(
+    "X",
+    10,
+    10,
+    0,
+    1
+  )
+  verifique colorido == jogo.com_cores(Cor.rgb(0, 0, 0), Cor.rgb(255, 255, 255), Cor.rgb(255, 0, 0))
+}

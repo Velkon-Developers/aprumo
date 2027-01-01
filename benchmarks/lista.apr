@@ -1,0 +1,35 @@
+// x1 lista: construir 0..799 por acrescentar (cópia imutável),
+// transformar, filtrar, reduzir; repetir o processo 10 restante
+função construir(atual: Inteiro, limite: Inteiro, numeros: Lista<Inteiro>) -> Lista<Inteiro> {
+  retorne se atual >= limite {
+    numeros
+  } senão {
+    construir(atual + 1, limite, numeros.acrescentar(atual))
+  }
+}
+
+função processo() -> Inteiro {
+  seja numeros = construir(0, 800, [])
+  seja dobrados = numeros.transformar(função(n: Inteiro) -> Inteiro {
+    retorne n * 2
+  })
+  seja pares = dobrados.filtrar(função(n: Inteiro) -> Lógico {
+    retorne n % 4 == 0
+  })
+  retorne pares.reduzir(0, função(total: Inteiro, n: Inteiro) -> Inteiro {
+    retorne total + n
+  })
+}
+
+função repetir(restante: Inteiro, acumulado: Inteiro) -> Inteiro {
+  retorne se restante <= 0 {
+    acumulado
+  } senão {
+    repetir(restante - 1, acumulado + processo())
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(repetir(30, 0).para_texto())
+  retorne unidade
+}

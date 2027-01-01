@@ -1,4 +1,4 @@
-# Aprumo — bifurcação de perfis (decisão de o autor, 31/12/2026)
+# Aprumo — bifurcação de perfis (decisão do autor, 31/12/2026)
 
 O uso da linguagem se divide numa bifurcação escolhida no início
 do projeto, para a estruturação nascer certa:

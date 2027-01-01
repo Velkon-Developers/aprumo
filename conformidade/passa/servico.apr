@@ -1,0 +1,87 @@
+// espera: passa
+// fatia serviço (7.18): rota/pedido/resposta como dado em
+// português, rotear puro e testável sem soquete, Servidor é
+// capacidade (falso só em teste) e manifesto a declara.
+tipo Item = registro { nome: Texto, preco: Decimal }
+
+função itens(_pedido: PedidoDoServiço) -> RespostaDoServiço {
+  seja item = Item { nome: "site", preco: 2.500_00 }
+  caso item.para_json() {
+    Certo(json) => {
+      retorne RespostaDoServiço.json(200, json)
+    }
+    Erro(erro) => {
+      retorne RespostaDoServiço.erro(500, "não codificou")
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função um_item(pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso pedido.parâmetro("nome") {
+    Algum(nome) => {
+      retorne RespostaDoServiço.texto(200, "item " + nome)
+    }
+    Nenhum => {
+      retorne RespostaDoServiço.erro(400, "nome ausente")
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função eco(pedido: PedidoDoServiço) -> RespostaDoServiço {
+  caso pedido.consulta("termo") {
+    Algum(termo) => {
+      retorne RespostaDoServiço.texto(201, termo + ":" + pedido.corpo())
+    }
+    Nenhum => {
+      retorne RespostaDoServiço.erro(400, "termo ausente")
+    }
+  }
+  retorne RespostaDoServiço.erro(500, "sem resposta")
+}
+
+função servico() -> ServiçoDeRede {
+  retorne ServiçoDeRede.de(
+    [
+      RotaDoServiço.obter("/itens", itens),
+      RotaDoServiço.obter("/itens/:nome", um_item),
+      RotaDoServiço.enviar("/eco", eco)
+    ]
+  )
+}
+
+teste "rotear puro com parâmetro, consulta e corpo" {
+  seja servico = servico()
+  verifique servico.quantidade_rotas() == 3
+  seja lista = servico.atender(PedidoDoServiço.de("obter", "/itens", ""))
+  verifique lista.estado() == 200
+  verifique lista.corpo() == "{\"nome\":\"site\",\"preco\":2500.00}"
+  verifique lista.tipo_de_conteúdo().conter("application/json")
+  seja um = servico.atender(PedidoDoServiço.de("obter", "/itens/site", ""))
+  verifique um.corpo() == "item site"
+  seja pedido = PedidoDoServiço.de("enviar", "/eco", "corpo").com_consulta(["termo" => "busca"])
+  seja resposta = servico.atender(pedido)
+  verifique resposta.estado() == 201
+  verifique resposta.corpo() == "busca:corpo"
+}
+
+teste "404, 405 e cabeçalho" {
+  seja servico = servico()
+  verifique servico.atender(PedidoDoServiço.de("obter", "/sumiu", "")).estado() == 404
+  seja metodo = servico.atender(PedidoDoServiço.de("apagar", "/itens", ""))
+  verifique metodo.estado() == 405
+  verifique metodo.corpo().conter("método não permitido")
+  seja com_cabecalho = RespostaDoServiço.texto(200, "oi").com_cabeçalho("X-Casa", "apr")
+  verifique com_cabecalho.estado() == 200
+  seja pedido = PedidoDoServiço.de("obter", "/itens", "").com_cabeçalho("X-Teste", "1")
+  verifique pedido.cabeçalho("x-teste") == Algum("1")
+  verifique pedido.método() == "obter"
+  verifique pedido.caminho() == "/itens"
+}
+
+teste "servidor falso só em teste, sem soquete" {
+  seja servidor = Servidor.falso()
+  verifique servidor.servir(8_765 mil, servico()) == Certo(unidade)
+  verifique servidor.servir_uma(8_765 mil, servico()) == Certo(unidade)
+}

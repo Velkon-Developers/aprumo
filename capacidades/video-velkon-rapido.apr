@@ -1,0 +1,229 @@
+// Peça da Velkon Developers em vídeo, fatia vídeo-rápido:
+// mesma cena de video-velkon.apr, quadros como função pura
+// do índice renderizados em paralelo e guardados só pela
+// diferença (Vídeo.renderizar, seção 7.13). cena como dado
+// se movendo no tempo, quadros renderizados pelo nosso
+// construtor e montados em GIF pela nossa língua. Ecossistema
+// Vexus / Elo / Incógnita como três orbes orbitando o V.
+// Sem gerador externo, sem produto estrangeiro executando.
+// Rodar da raiz do pacote:
+//   ./aprumo/aprumo executar capacidades/video-velkon-rapido.apr
+// escreve video-velkon-rapido.gif ao lado do programa.
+função orbe(ângulo: Flutuante, raio: Flutuante, superfície: Superfície)
+    -> Forma {
+  variável partes: Lista<Forma> = Lista.vazia()
+  para cada passo em Intervalo.de(0, 4) {
+    seja atrás: Flutuante = ângulo - passo.para_flutuante() * 0.22f
+    seja encolhe: Flutuante = 1.0f - passo.para_flutuante() * 0.22f
+    partes = partes.acrescentar(Forma.esfera(Ponto3.de(atrás.cosseno() * 2.0f, 1.62f + (atrás * 2.0f).seno() * 0.34f, atrás.seno() * 1.05f), raio * encolhe, superfície))
+  }
+  retorne Forma.grupo(partes)
+}
+
+função principal(diário: Diário, escrita: EscritaDeArquivos) -> Unidade {
+  seja branco: Cor = Cor.rgb(255, 255, 255)
+  seja para_cima: Vetor3 = Vetor3.de(0.0f, 1.0f, 0.0f)
+  seja chão: Superfície = Superfície.de(Material.metal_gasto(Cor.rgb(38, 42, 58)), Textura.xadrez(Cor.rgb(54, 60, 80), Cor.rgb(30, 34, 48), 1.6f))
+  seja parede: Superfície = Superfície.de(
+    Material.de(
+      branco,
+      0.95f,
+      0.0f,
+      0.25f,
+      0.0f
+    ),
+    Textura.ruído(
+      Ruído.com_semente(31),
+      Cor.rgb(36, 40, 58),
+      Cor.rgb(20, 23, 36),
+      0.8f
+    )
+  )
+  seja ouro: Superfície = Superfície.de(Material.metal_gasto(Cor.rgb(188, 148, 78)), Textura.lisa(branco))
+  seja orbe_dourado: Superfície = Superfície.de(
+    Material.físico(
+      Cor.rgb(232, 184, 92),
+      0.25f,
+      0.85f,
+      0.2f,
+      0.15f,
+      0.0f,
+      0.1f,
+      0.5f
+    ),
+    Textura.lisa(branco)
+  )
+  seja elo: Superfície = Superfície.de(
+    Material.físico(
+      Cor.rgb(64, 205, 190),
+      0.3f,
+      0.2f,
+      0.15f,
+      0.3f,
+      0.25f,
+      0.35f,
+      0.2f
+    ),
+    Textura.lisa(branco)
+  )
+  seja incógnita: Superfície = Superfície.de(
+    Material.físico(
+      Cor.rgb(150, 96, 230),
+      0.35f,
+      0.4f,
+      0.3f,
+      0.55f,
+      0.15f,
+      0.2f,
+      0.6f
+    ),
+    Textura.lisa(branco)
+  )
+  seja haste: Forma = Forma.caixa(Ponto3.de(0.0f, 0.0f, 0.0f), Vetor3.de(0.15f, 1.05f, 0.15f), ouro)
+  seja letra_v: Forma = Forma.grupo(
+    [
+      haste.transformada(Ponto3.de(-0.44f, 1.62f, 0.0f), Vetor3.de(0.0f, 0.0f, 0.42f), Vetor3.de(1.0f, 1.0f, 1.0f)),
+      haste.transformada(Ponto3.de(0.44f, 1.62f, 0.0f), Vetor3.de(0.0f, 0.0f, -0.42f), Vetor3.de(1.0f, 1.0f, 1.0f))
+    ]
+  )
+  variável pontos: Lista<Forma> = Lista.vazia()
+  para cada passo_anel em Intervalo.de(0, 18) {
+    seja ângulo_anel: Flutuante = passo_anel.para_flutuante() * Flutuante.tau() / 18.0f
+    pontos = pontos.acrescentar(Forma.esfera(Ponto3.de(ângulo_anel.cosseno() * 1.85f, ângulo_anel.seno() * 0.55f, ângulo_anel.seno() * 0.55f), 0.055f, ouro))
+  }
+  seja anel: Forma = Forma.grupo(pontos)
+  seja vídeo: Vídeo = Vídeo.renderizar(
+    36,
+    12,
+    função(quadro: Inteiro) -> Imagem {
+      seja parte: Flutuante = quadro.para_flutuante() / 35.0f
+      seja giro: Flutuante = parte * Flutuante.tau()
+      variável cena: Cena = Cena.de(Cor.rgb(14, 16, 26))
+      cena = cena.com_forma(Forma.plano(Ponto3.de(0.0f, 0.0f, 0.0f), para_cima, chão))
+      cena = cena.com_forma(Forma.plano(Ponto3.de(0.0f, 0.0f, -3.6f), Vetor3.de(0.0f, 0.0f, 1.0f), parede))
+      cena = cena.com_forma(
+        Forma.cilindro(
+          Ponto3.de(0.0f, 0.0f, 0.0f),
+          para_cima,
+          1.05f,
+          0.22f,
+          chão
+        )
+      )
+      cena = cena.com_forma(letra_v.transformada(Ponto3.de(0.0f, giro.seno() * 0.09f, 0.0f), Vetor3.de(0.0f, giro.seno() * 0.2f, 0.0f), Vetor3.de(1.0f, 1.0f, 1.0f)))
+      cena = cena.com_forma(anel.transformada(Ponto3.de(0.0f, 1.62f, 0.0f), Vetor3.de(0.28f, giro * 0.5f, 0.0f), Vetor3.de(1.0f, 1.0f, 1.0f)))
+      cena = cena.com_forma(orbe(giro, 0.38f, orbe_dourado))
+      cena = cena.com_forma(orbe(giro + Flutuante.tau() / 3.0f, 0.34f, elo))
+      cena = cena.com_forma(orbe(giro + Flutuante.tau() * 2.0f / 3.0f, 0.34f, incógnita))
+      cena = cena.com_luz(Luz3.pontual(Ponto3.de(3.5f, 4.5f, 4.5f), Cor.rgb(255, 228, 190), 6.0f))
+      cena = cena.com_luz(Luz3.pontual(Ponto3.de(-3.5f, 2.5f, 2.5f), Cor.rgb(170, 130, 255), 2.5f))
+      cena = cena.com_luz(Luz3.ambiente(Cor.rgb(100, 112, 150), 0.14f))
+      seja câmera: Câmera = Câmera.de(
+        Ponto3.de(giro.seno() * 0.5f, 2.0f + parte.suavizar() * 0.55f, 6.3f - parte.suavizar() * 1.0f),
+        Ponto3.de(0.0f, 1.45f, 0.0f),
+        para_cima,
+        0.86f
+      )
+      seja alfa_título: Inteiro = (quadro * 16).limitar(0, 255)
+      seja alfa_legenda: Inteiro = ((quadro - 10) * 18).limitar(0, 255)
+      seja imagem: Imagem = cena.renderizar(
+        câmera,
+        576,
+        324,
+        1
+      ).vinheta(0.3f, 0.6f).texto(
+        "VELKON",
+        196,
+        24,
+        4,
+        Cor.rgba(
+          246,
+          236,
+          214,
+          alfa_título
+        )
+      ).texto(
+        "DEVELOPERS",
+        214,
+        58,
+        2,
+        Cor.rgba(
+          212,
+          175,
+          95,
+          alfa_título
+        )
+      ).círculo(
+        Ponto.de(150.0f, 296.0f),
+        6.0f,
+        Cor.rgba(
+          232,
+          184,
+          92,
+          alfa_legenda
+        )
+      ).texto(
+        "VEXUS",
+        164,
+        290,
+        2,
+        Cor.rgba(
+          240,
+          234,
+          220,
+          alfa_legenda
+        )
+      ).círculo(
+        Ponto.de(258.0f, 296.0f),
+        6.0f,
+        Cor.rgba(
+          64,
+          205,
+          190,
+          alfa_legenda
+        )
+      ).texto(
+        "ELO",
+        272,
+        290,
+        2,
+        Cor.rgba(
+          240,
+          234,
+          220,
+          alfa_legenda
+        )
+      ).círculo(
+        Ponto.de(340.0f, 296.0f),
+        6.0f,
+        Cor.rgba(
+          150,
+          96,
+          230,
+          alfa_legenda
+        )
+      ).texto(
+        "INCOGNITA",
+        354,
+        290,
+        2,
+        Cor.rgba(
+          240,
+          234,
+          220,
+          alfa_legenda
+        )
+      )
+      retorne imagem
+    }
+  )
+  seja gif: Octetos = vídeo.para_gif()
+  diário.registrar(vídeo.quantidade_quadros().para_texto())
+  diário.registrar(vídeo.duração().para_texto())
+  diário.registrar(gif.quantidade().para_texto())
+  caso escrita.escrever_octetos("video-velkon-rapido.gif", gif) {
+    Certo(_) => diário.registrar("gif certo")
+    Erro(_) => diário.registrar("gif erro")
+  }
+  retorne unidade
+}

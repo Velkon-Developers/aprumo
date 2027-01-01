@@ -1,0 +1,3446 @@
+// Conferidor da Aprumo escrito em Aprumo — fatia 23, motor
+// auto-hospedeiro. Recebe a AST em S-expressões do leitor.apr,
+// monta uma arena plana de nós (índice inteiro em vez de ponteiro:
+// tipo recursivo com Lista do próprio tipo verifica, mas quebra o
+// gerador C nos dois perfis — medido nesta fatia) e confere:
+//
+// - nomes declarados e usados (APR204, APR205, APR206, APR207,
+//   APR505), sombreamento e captura de variável (APR507);
+// - capacidade só com parâmetro (APR401, APR402, APR403, APR404);
+// - caso exaustivo e braço inalcançável (APR506, APR508);
+// - tipos básicos com inferência local e tipo esperado propagado
+//   (APR301–APR321), fluxo (APR501–APR504, APR509) e os códigos
+//   léxicos/sintáticos do leitor (APR001–APR104).
+//
+// Interface pública da fatia:
+//
+//   público função analisar(fonte: Texto) -> Resultado<Texto, Texto>
+//
+// Certo(ast) com a S-expressão estável documentada em leitor.apr;
+// Erro(diagnóstico) no formato humano da ferramenta atual, com
+// código APR. Aceita/recusa é a equivalência medida contra o motor
+// Python em prova.apr.
+//
+// Limites nomeados desta peça:
+// - importe não resolve módulo: analisar recebe só o texto, sem
+//   capacidade de arquivo. Nome importado entra como tipo "?"
+//   (desconhecido compatível com tudo) e uso é conferido (APR206),
+//   mas APR201 (não público), APR202 (inexistente) e APR203 (ciclo)
+//   ficam para a peça que tiver LeituraDeArquivos e o grafo.
+// - método de tipo do núcleo fora da tabela embutida (gerada da
+//   seção 7 da especificação e completada com as assinaturas que a
+//   suíte usa) recusa APR316; campo de tipo do núcleo
+//   fora dos campos legíveis conhecidos também. Método de instância
+//   chamado pelo nome do tipo (Texto.aparar() sem valor) é aceito
+//   pela tabela — divergência permissiva nomeada.
+// - avisos APR901/APR902 não são emitidos: analisar devolve só
+//   aceita ou recusa com erro, como o código de saída do verificar.
+// - diagnóstico nomeia "fonte.apr" e a coluna é o início do trecho
+//   sublinhado; a ferramenta atual às vezes aponta o método dentro
+//   do trecho. Código e formato são os mesmos.
+// - construção fora da suíte passa/recusa pode divergir onde a
+//   especificação não fixa código (ex.: campo de registro com tipo
+//   função é APR310, capacidade em campo é APR401 — sondados).
+// - desempenho: arena e ambiente são listas com busca linear e a
+//   AST é montada por concatenação de texto; arquivo da suíte é
+//   instantâneo, mas analisar os próprios leitor+conferidor+prova
+//   (5.621 linhas) levou 3min38s no binário compilado. Correto,
+//   lento: falta estrutura de mapa/árvore barata na linguagem.
+
+importe "leitor" { analisar_sintaxe, diagnosticar }
+
+tipo NóArena = registro {
+  espécie: Texto,
+  valor: Texto,
+  linha: Inteiro,
+  coluna: Inteiro,
+  filhos: Lista<Inteiro>
+}
+
+tipo Ligação = registro {
+  nome_valor: Texto,
+  espécie: Texto,
+  tipo_valor: Texto,
+  usado: Lógico,
+  linha: Inteiro,
+  coluna: Inteiro,
+  nível: Inteiro
+}
+
+tipo Campo = registro {
+  nome_valor: Texto,
+  tipo_valor: Texto,
+  linha: Inteiro,
+  coluna: Inteiro
+}
+
+tipo Construtor = registro {
+  nome_valor: Texto,
+  argumentos: Lista<Texto>,
+  linha: Inteiro,
+  coluna: Inteiro
+}
+
+tipo TipoDecl = registro {
+  nome_valor: Texto,
+  espécie: Texto,
+  campos: Lista<Campo>,
+  construtores: Lista<Construtor>,
+  base: Texto,
+  linha: Inteiro,
+  coluna: Inteiro
+}
+
+tipo FunDecl = registro {
+  nome_valor: Texto,
+  parâmetros: Lista<Campo>,
+  retorno: Texto,
+  linha: Inteiro,
+  coluna: Inteiro
+}
+
+tipo Tabelas = registro {
+  tipos: Lista<TipoDecl>,
+  funções: Lista<FunDecl>,
+  métodos: Mapa<Texto, Texto>
+}
+
+tipo Contexto = registro {
+  fonte: Texto,
+  retorno: Texto,
+  função_atual: Texto,
+  em_teste: Lógico,
+  em_função: Lógico,
+  laços: Inteiro,
+  nível: Inteiro,
+  em_resultado: Lógico
+}
+
+tipo ParTipo = registro {
+  tipo_valor: Texto,
+  ambiente: Lista<Ligação>
+}
+
+tipo ParBloco = registro {
+  tipo_valor: Texto,
+  ambiente: Lista<Ligação>,
+  garante: Lógico
+}
+
+tipo ParComando = registro {
+  ambiente: Lista<Ligação>,
+  garante: Lógico,
+  tipo_valor: Texto
+}
+
+tipo ParPadrão = registro {
+  ambiente: Lista<Ligação>,
+  construtor: Texto,
+  cobre_tudo: Lógico
+}
+
+seja TIPOS_NUCLEO: Lista<Texto> = [
+  "Lógico", "Inteiro", "Decimal", "Flutuante", "Texto", "Octetos",
+  "Data", "Duração", "Unidade", "Lista", "Mapa", "Conjunto",
+  "Opcional", "Resultado", "Intervalo", "Grade", "Cor", "Parada",
+  "Gradiente", "Ponto", "Vetor", "Transformação", "Imagem", "Ruído",
+  "Mistura", "Luz", "Material", "MontadorDeImagem", "Ponto3",
+  "Vetor3", "Textura", "Superfície", "Forma", "Luz3", "Câmera",
+  "Cena", "Vídeo", "Fonte", "ErroDeTexto", "ErroDeCompressão",
+  "ErroDeConta", "ErroDeArquivo", "ErroDeRede", "ErroDeAnálise",
+  "ErroDeArgumento", "ErroEstrangeiro", "ErroDeFonte",
+  "LeituraDeArquivos", "EscritaDeArquivos", "Rede", "Relógio",
+  "Aleatório", "Ambiente", "Diário", "Argumentos", "Estrangeiras",
+  "BibliotecaEstrangeira", "FunçãoEstrangeira", "ValorEstrangeiro"
+]
+
+seja CAPACIDADES: Lista<Texto> = [
+  "LeituraDeArquivos", "EscritaDeArquivos", "Rede", "Relógio",
+  "Aleatório", "Ambiente", "Diário", "Argumentos", "Estrangeiras"
+]
+
+// Campos legíveis de tipos do núcleo: "Tipo|campo|tipo".
+seja CAMPOS_NUCLEO: Lista<Texto> = [
+  "Cor|vermelho|Inteiro", "Cor|verde|Inteiro", "Cor|azul|Inteiro",
+  "Cor|alfa|Inteiro", "Ponto|x|Flutuante", "Ponto|y|Flutuante",
+  "Vetor|x|Flutuante", "Vetor|y|Flutuante", "Ponto3|x|Flutuante",
+  "Ponto3|y|Flutuante", "Ponto3|z|Flutuante", "Vetor3|x|Flutuante",
+  "Vetor3|y|Flutuante", "Vetor3|z|Flutuante",
+  "Parada|posição|Flutuante", "Parada|cor|Cor", "Luz|direção|Vetor",
+  "Luz|cor|Cor", "Luz|intensidade|Flutuante",
+  "Material|cor_base|Cor", "Material|rugosidade|Flutuante",
+  "Material|metalicidade|Flutuante", "Material|relevo|Flutuante",
+  "Material|iridescência|Flutuante", "Material|transmissão|Flutuante",
+  "Material|subsuperfície|Flutuante", "Material|anisotropia|Flutuante",
+  "Câmera|posição|Ponto3", "Câmera|olhar_para|Ponto3",
+  "Câmera|cima|Vetor3", "Câmera|campo_visão|Flutuante",
+  "Superfície|material|Material", "Superfície|textura|Textura"
+]
+
+// Assinaturas da biblioteca (seção 7 da especificação), geradas da
+// especificação nesta fatia: "Tipo|método|parâmetros;|retorno".
+// T, C, V e E ligam do receptor; U liga dos argumentos ou do
+// tipo esperado do retorno.
+seja METODOS: Lista<Texto> = [
+  "Aleatório|embaralhar|Lista<T>|Lista<T>", "Aleatório|escolher|Lista<T>|Opcional<T>", "Aleatório|falso|Inteiro|Aleatório",
+  "Aleatório|flutuante||Flutuante", "Aleatório|inteiro_entre|Inteiro;Inteiro|Resultado<Inteiro,ErroDeConta>", "Ambiente|falso|Mapa<Texto,Texto>|Ambiente",
+  "Ambiente|obter|Texto|Opcional<Texto>", "Ambiente|restrita_a|Lista<Texto>|Ambiente", "Argumentos|falsos|Lista<Texto>|Argumentos",
+  "Argumentos|lista||Lista<Texto>", "Argumentos|restritos_ao_vocabulario|Mapa<Texto,Lista<Texto>>|Resultado<Lista<Texto>,ErroDeArgumento>", "BibliotecaEstrangeira|declarar|Texto;Texto|Resultado<FunçãoEstrangeira,ErroEstrangeiro>", "BibliotecaEstrangeira|está_aberta||Lógico",
+  "BibliotecaEstrangeira|fechar||Unidade", "BibliotecaEstrangeira|nome||Texto", "Cena|com_forma|Forma|Cena",
+  "Cena|com_luz|Luz3|Cena", "Cena|de|Cor|Cena", "Cena|quantidade_formas||Inteiro",
+  "Cena|quantidade_luzes||Inteiro", "Cena|renderizar|Câmera;Inteiro;Inteiro;Inteiro|Imagem", "Conjunto|acrescentar|T|Conjunto<T>",
+  "Conjunto|conter|T|Lógico", "Conjunto|de|Lista<T>|Conjunto<T>", "Conjunto|está_vazio||Lógico",
+  "Conjunto|para_lista||Lista<T>", "Conjunto|quantidade||Inteiro", "Conjunto|remover|T|Conjunto<T>",
+  "Conjunto|vazio||Conjunto<T>", "Cor|com_alfa|Inteiro|Cor", "Cor|de_hexadecimal|Texto|Resultado<Cor,ErroDeAnálise>",
+  "Cor|de_linear||Cor", "Cor|interpolar|Cor;Flutuante|Cor", "Cor|iridescente|Flutuante;Flutuante|Cor",
+  "Cor|luminância||Flutuante", "Cor|misturar|Cor;Mistura;Flutuante|Cor", "Cor|para_hexadecimal||Texto",
+  "Cor|para_linear||Cor", "Cor|rgba|Inteiro;Inteiro;Inteiro;Inteiro|Cor", "Cor|rgb|Inteiro;Inteiro;Inteiro|Cor",
+  "Cor|sobre|Cor|Cor", "Cor|sombrear|Vetor;Vetor;Luz;Material|Cor", "Câmera|de|Ponto3;Ponto3;Vetor3;Flutuante|Câmera",
+  "Câmera|fotográfica|Ponto3;Ponto3;Vetor3;Flutuante;Flutuante;Flutuante|Câmera", "Data|analisar|Texto|Resultado<Data,ErroDeAnálise>", "Data|diferença|Data|Duração",
+  "Data|para_texto||Texto", "Data|somar|Duração|Data", "Decimal|analisar|Texto|Resultado<Decimal,ErroDeAnálise>",
+  "Decimal|para_flutuante||Flutuante", "Decimal|para_inteiro||Resultado<Inteiro,ErroDeConta>", "Decimal|para_percentual||Texto",
+  "Decimal|para_texto||Texto", "Diário|avisar|Texto|Unidade", "Diário|falso||Diário",
+  "Diário|registrar|Texto|Unidade", "Duração|de_horas|Inteiro|Duração", "Duração|de_minutos|Inteiro|Duração",
+  "Duração|de_segundos|Inteiro|Duração", "Duração|em_segundos||Inteiro", "EscritaDeArquivos|apagar|Texto|Resultado<Unidade,ErroDeArquivo>",
+  "EscritaDeArquivos|criar_pasta|Texto|Resultado<Unidade,ErroDeArquivo>", "EscritaDeArquivos|escrever_octetos|Texto;Octetos|Resultado<Unidade,ErroDeArquivo>", "EscritaDeArquivos|escrever_texto|Texto;Texto|Resultado<Unidade,ErroDeArquivo>",
+  "EscritaDeArquivos|falsa||EscritaDeArquivos", "EscritaDeArquivos|mudar_nome|Texto;Texto|Resultado<Unidade,ErroDeArquivo>", "EscritaDeArquivos|restrita_a|Texto|EscritaDeArquivos",
+  "Estrangeiras|abrir|Texto|Resultado<BibliotecaEstrangeira,ErroEstrangeiro>", "Estrangeiras|falsas|Lista<Texto>|Estrangeiras", "Estrangeiras|restritas_a|Lista<Texto>|Estrangeiras",
+  "Flutuante|absoluto||Flutuante", "Flutuante|analisar|Texto|Resultado<Flutuante,ErroDeAnálise>", "Flutuante|arco_cosseno||Flutuante",
+  "Flutuante|arco_seno||Flutuante", "Flutuante|arco_tangente2|Flutuante|Flutuante", "Flutuante|arco_tangente||Flutuante",
+  "Flutuante|arredondar||Flutuante", "Flutuante|cosseno||Flutuante", "Flutuante|exponencial||Flutuante",
+  "Flutuante|e||Flutuante", "Flutuante|fração||Flutuante", "Flutuante|hipotenusa|Flutuante|Flutuante",
+  "Flutuante|infinito||Flutuante", "Flutuante|interpolar|Flutuante;Flutuante;Flutuante|Flutuante", "Flutuante|limitar|Flutuante;Flutuante|Flutuante",
+  "Flutuante|logaritmo10||Flutuante", "Flutuante|logaritmo2||Flutuante", "Flutuante|logaritmo||Flutuante",
+  "Flutuante|máximo|Flutuante|Flutuante", "Flutuante|mínimo|Flutuante|Flutuante", "Flutuante|módulo_euclidiano|Flutuante|Flutuante",
+  "Flutuante|não_número||Flutuante", "Flutuante|para_decimal||Resultado<Decimal,ErroDeConta>", "Flutuante|para_inteiro||Resultado<Inteiro,ErroDeConta>",
+  "Flutuante|para_texto||Texto", "Flutuante|passo_suave|Flutuante;Flutuante;Flutuante|Flutuante", "Flutuante|piso||Flutuante",
+  "Flutuante|pi||Flutuante", "Flutuante|potência|Flutuante|Flutuante", "Flutuante|proporção_áurea||Flutuante",
+  "Flutuante|raiz_cúbica||Flutuante", "Flutuante|raiz_quadrada||Flutuante", "Flutuante|seno||Flutuante",
+  "Flutuante|sinal||Flutuante", "Flutuante|suavizar_entrada_saída||Flutuante", "Flutuante|suavizar_entrada||Flutuante",
+  "Flutuante|suavizar_saída||Flutuante", "Flutuante|suavizar||Flutuante", "Flutuante|tangente||Flutuante",
+  "Flutuante|tau||Flutuante", "Flutuante|teto||Flutuante", "Flutuante|truncar||Flutuante",
+  "Flutuante|é_finito||Lógico", "Flutuante|é_infinito||Lógico", "Flutuante|é_não_número||Lógico",
+  "Fonte|altura_linha|Flutuante|Flutuante", "Fonte|ascendente|Flutuante|Flutuante", "Fonte|descendente|Flutuante|Flutuante",
+  "Fonte|de|Octetos|Resultado<Fonte,ErroDeFonte>", "Fonte|largura|Texto;Flutuante|Flutuante", "Fonte|quantidade_glifos||Inteiro",
+  "Fonte|selo||Inteiro", "Fonte|unidades_por_em||Inteiro", "Forma|caixa|Ponto3;Vetor3;Superfície|Forma",
+  "Forma|cilindro|Ponto3;Vetor3;Flutuante;Flutuante;Superfície|Forma", "Forma|elipsoide|Ponto3;Vetor3;Superfície|Forma", "Forma|esfera|Ponto3;Flutuante;Superfície|Forma",
+  "Forma|grupo|Lista<Forma>|Forma", "Forma|malha|Lista<Ponto3>;Lista<Inteiro>;Superfície|Forma", "Forma|plano|Ponto3;Vetor3;Superfície|Forma",
+  "Forma|transformada|Ponto3;Vetor3;Vetor3|Forma", "Forma|triângulo|Ponto3;Ponto3;Ponto3;Superfície|Forma", "FunçãoEstrangeira|assinatura||Texto",
+  "FunçãoEstrangeira|chamar|Lista<ValorEstrangeiro>|Resultado<ValorEstrangeiro,ErroEstrangeiro>", "FunçãoEstrangeira|nome||Texto", "Grade|altura||Inteiro",
+  "Grade|criar|Inteiro;Inteiro;T|Grade<T>", "Grade|está_vazio||Lógico", "Grade|gerar|Inteiro;Inteiro;(Inteiro,Inteiro)->T|Grade<T>",
+  "Grade|largura||Inteiro", "Grade|obter|Inteiro;Inteiro|Opcional<T>", "Grade|para_lista||Lista<T>",
+  "Grade|quantidade||Inteiro", "Grade|transformar|(T)->U|Grade<U>", "Grade|vizinhos|Inteiro;Inteiro|Lista<T>",
+  "Gradiente|cor_em|Flutuante|Cor", "Gradiente|de_paradas|Lista<Parada>|Gradiente", "Gradiente|linear|Cor;Cor|Gradiente",
+  "Gradiente|radial|Cor;Cor|Gradiente", "Gradiente|é_radial||Lógico", "Imagem|altura||Inteiro",
+  "Imagem|brilho|Flutuante;Flutuante|Imagem", "Imagem|cartão|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor;Cor|Imagem", "Imagem|criar|Inteiro;Inteiro;Cor|Imagem",
+  "Imagem|círculo_contorno|Ponto;Flutuante;Flutuante;Cor|Imagem", "Imagem|círculo|Ponto;Flutuante;Cor|Imagem", "Imagem|de_grade|Grade<Cor>|Imagem",
+  "Imagem|desfocar|Flutuante|Imagem", "Imagem|elipse|Ponto;Flutuante;Flutuante;Flutuante;Cor|Imagem", "Imagem|está_vazio||Lógico",
+  "Imagem|gradiente_retângulo|Flutuante;Flutuante;Flutuante;Flutuante;Cor;Cor|Imagem", "Imagem|gradiente_vertical|Cor;Cor|Imagem", "Imagem|iluminar_relevo|Ruído;Flutuante;Flutuante;Luz|Imagem",
+  "Imagem|largura_texto_vetorial|Texto;Flutuante;Flutuante|Flutuante", "Imagem|largura||Inteiro", "Imagem|linha|Ponto;Ponto;Flutuante;Cor|Imagem",
+  "Imagem|mapear_tom|Flutuante;Flutuante;Flutuante|Imagem", "Imagem|misturar|Imagem;Mistura;Flutuante|Imagem", "Imagem|montador||MontadorDeImagem",
+  "Imagem|névoa|Cor;Flutuante;Flutuante|Imagem", "Imagem|obter|Inteiro;Inteiro|Opcional<Cor>", "Imagem|para_grade||Grade<Cor>",
+  "Imagem|para_png||Octetos", "Imagem|polígono|Lista<Ponto>;Cor|Imagem", "Imagem|ponto|Inteiro;Inteiro;Cor|Imagem",
+  "Imagem|preencher|Cor|Imagem", "Imagem|quantidade||Inteiro", "Imagem|reduzir|Inteiro|Imagem",
+  "Imagem|retângulo_arredondado|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Imagem", "Imagem|retângulo_contorno|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Imagem", "Imagem|retângulo|Flutuante;Flutuante;Flutuante;Flutuante;Cor|Imagem",
+  "Imagem|sobrepor|Imagem;Inteiro;Inteiro;Flutuante|Imagem", "Imagem|texto_fonte|Fonte;Texto;Flutuante;Flutuante;Flutuante;Cor|Imagem", "Imagem|texto_vetorial|Texto;Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Imagem",
+  "Imagem|texto|Texto;Inteiro;Inteiro;Inteiro;Cor|Imagem", "Imagem|textura_ruído|Ruído;Flutuante;Cor;Cor;Flutuante;Mistura|Imagem", "Imagem|transicionar|Imagem;Flutuante|Imagem",
+  "Imagem|triângulo|Ponto;Ponto;Ponto;Cor|Imagem", "Imagem|vinheta|Flutuante;Flutuante|Imagem", "Inteiro|absoluto||Inteiro",
+  "Inteiro|analisar|Texto|Resultado<Inteiro,ErroDeAnálise>", "Inteiro|deslocar_direita|Inteiro|Inteiro", "Inteiro|deslocar_esquerda|Inteiro|Inteiro",
+  "Inteiro|e_bits|Inteiro|Inteiro", "Inteiro|inverter_bits||Inteiro", "Inteiro|limitar|Inteiro;Inteiro|Inteiro",
+  "Inteiro|máximo|Inteiro|Inteiro", "Inteiro|mínimo|Inteiro|Inteiro", "Inteiro|módulo_euclidiano|Inteiro|Inteiro",
+  "Inteiro|ou_bits|Inteiro|Inteiro", "Inteiro|ou_exclusivo|Inteiro|Inteiro", "Inteiro|para_decimal||Decimal",
+  "Inteiro|para_flutuante||Flutuante", "Inteiro|para_texto||Texto", "Inteiro|selo||Inteiro",
+  "Inteiro|sinal||Inteiro", "Intervalo|com_passo|Inteiro;Inteiro;Inteiro|Intervalo", "Intervalo|conter|Inteiro|Lógico",
+  "Intervalo|de|Inteiro;Inteiro|Intervalo", "Intervalo|está_vazio||Lógico", "Intervalo|filtrar|(Inteiro)->Lógico|Lista<Inteiro>",
+  "Intervalo|fim||Inteiro", "Intervalo|início||Inteiro", "Intervalo|para_lista||Lista<Inteiro>",
+  "Intervalo|passo||Inteiro", "Intervalo|primeiro||Opcional<Inteiro>", "Intervalo|quantidade||Inteiro",
+  "Intervalo|reduzir|U;(U,Inteiro)->U|U", "Intervalo|transformar|(Inteiro)->U|Lista<U>", "Intervalo|último||Opcional<Inteiro>",
+  "LeituraDeArquivos|existe|Texto|Lógico", "LeituraDeArquivos|falsa|Mapa<Texto,Texto>|LeituraDeArquivos", "LeituraDeArquivos|ler_octetos|Texto|Resultado<Octetos,ErroDeArquivo>",
+  "LeituraDeArquivos|ler_texto|Texto|Resultado<Texto,ErroDeArquivo>", "LeituraDeArquivos|listar|Texto|Resultado<Lista<Texto>,ErroDeArquivo>", "LeituraDeArquivos|restrita_a|Texto|LeituraDeArquivos", "Lista|acrescentar|T|Lista<T>", "Lista|definir|Inteiro;T|Opcional<Lista<T>>", "Lista|inserir|Inteiro;T|Opcional<Lista<T>>", "Lista|remover_em|Inteiro|Opcional<Lista<T>>", "Grade|definir|Inteiro;Inteiro;T|Opcional<Grade<T>>",
+  "Lista|buscar|(T)->Lógico|Opcional<T>", "Lista|concatenar|Lista<T>|Lista<T>", "Lista|conter|T|Lógico",
+  "Lista|está_vazio||Lógico", "Lista|fatiar|Inteiro;Inteiro|Lista<T>", "Lista|filtrar|(T)->Lógico|Lista<T>",
+  "Lista|gerar|Inteiro;(Inteiro)->T|Lista<T>", "Lista|inverter||Lista<T>", "Lista|juntar|Texto|Texto",
+  "Lista|obter|Inteiro|Opcional<T>", "Lista|ordenar||Lista<T>", "Lista|primeiro||Opcional<T>",
+  "Lista|quantidade||Inteiro", "Lista|reduzir|U;(U,T)->U|U", "Lista|remover|T|Lista<T>",
+  "Lista|repetir|T;Inteiro|Lista<T>", "Lista|transformar|(T)->U|Lista<U>", "Lista|vazia||Lista<T>",
+  "Lista|último||Opcional<T>", "Luz3|ambiente|Cor;Flutuante|Luz3", "Luz3|direcional|Vetor3;Cor;Flutuante|Luz3",
+  "Luz3|pontual|Ponto3;Cor;Flutuante|Luz3", "Luz3|área|Ponto3;Cor;Flutuante;Flutuante|Luz3", "Luz|direcional|Vetor;Cor;Flutuante|Luz",
+  "Lógico|para_texto||Texto", "Mapa|chaves||Lista<C>", "Mapa|conter|C|Lógico",
+  "Mapa|definir|C;V|Mapa<C,V>", "Mapa|está_vazio||Lógico", "Mapa|obter|C|Opcional<V>",
+  "Mapa|quantidade||Inteiro", "Mapa|remover|C|Mapa<C,V>", "Mapa|valores||Lista<V>",
+  "Mapa|vazio||Mapa<C,V>", "Material|cabelo|Cor|Material", "Material|de|Cor;Flutuante;Flutuante;Flutuante;Flutuante|Material",
+  "Material|físico|Cor;Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Flutuante|Material", "Material|metal_gasto|Cor|Material", "Material|pele|Cor|Material",
+  "Material|tecido|Cor|Material", "Material|vidro|Cor|Material", "Mistura|adicionar||Mistura",
+  "Mistura|clarear||Mistura", "Mistura|diferença||Mistura", "Mistura|escurecer||Mistura",
+  "Mistura|luz_suave||Mistura", "Mistura|multiplicar||Mistura", "Mistura|nome||Texto",
+  "Mistura|normal||Mistura", "Mistura|sobrepor||Mistura", "Mistura|tela||Mistura",
+  "MontadorDeImagem|altura||Inteiro", "MontadorDeImagem|camada|Imagem;Mistura;Flutuante|Unidade", "MontadorDeImagem|cartão|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor;Cor|Unidade",
+  "MontadorDeImagem|congelar||Imagem", "MontadorDeImagem|círculo_contorno|Ponto;Flutuante;Flutuante;Cor|Unidade", "MontadorDeImagem|círculo|Ponto;Flutuante;Cor|Unidade",
+  "MontadorDeImagem|elipse|Ponto;Flutuante;Flutuante;Flutuante;Cor|Unidade", "MontadorDeImagem|gradiente_retângulo|Flutuante;Flutuante;Flutuante;Flutuante;Cor;Cor|Unidade", "MontadorDeImagem|gradiente_vertical|Cor;Cor|Unidade",
+  "MontadorDeImagem|largura||Inteiro", "MontadorDeImagem|linha|Ponto;Ponto;Flutuante;Cor|Unidade", "MontadorDeImagem|polígono|Lista<Ponto>;Cor|Unidade",
+  "MontadorDeImagem|ponto|Inteiro;Inteiro;Cor|Unidade", "MontadorDeImagem|preencher|Cor|Unidade", "MontadorDeImagem|retângulo_arredondado|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Unidade",
+  "MontadorDeImagem|retângulo_contorno|Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Unidade", "MontadorDeImagem|retângulo|Flutuante;Flutuante;Flutuante;Flutuante;Cor|Unidade", "MontadorDeImagem|texto_fonte|Fonte;Texto;Flutuante;Flutuante;Flutuante;Cor|Unidade",
+  "MontadorDeImagem|texto_vetorial|Texto;Flutuante;Flutuante;Flutuante;Flutuante;Flutuante;Cor|Unidade", "MontadorDeImagem|transicionar|Imagem;Flutuante|Unidade", "MontadorDeImagem|triângulo|Ponto;Ponto;Ponto;Cor|Unidade",
+  "Octetos|acrescentar|Inteiro|Resultado<Octetos,ErroDeTexto>", "Octetos|adler32||Inteiro", "Octetos|comprimir||Octetos",
+  "Octetos|concatenar|Octetos|Octetos", "Octetos|crc32||Inteiro", "Octetos|de_hexadecimal|Texto|Resultado<Octetos,ErroDeAnálise>",
+  "Octetos|de_inteiro16|Inteiro;Lógico|Octetos", "Octetos|de_inteiro32|Inteiro;Lógico|Octetos", "Octetos|de_inteiro64|Inteiro;Lógico|Octetos",
+  "Octetos|descomprimir||Resultado<Octetos,ErroDeCompressão>", "Octetos|de|Lista<Inteiro>|Resultado<Octetos,ErroDeTexto>", "Octetos|está_vazio||Lógico",
+  "Octetos|fatiar|Inteiro;Inteiro|Octetos", "Octetos|obter|Inteiro|Opcional<Inteiro>", "Octetos|para_hexadecimal||Texto",
+  "Octetos|para_inteiro16|Lógico|Opcional<Inteiro>", "Octetos|para_inteiro32|Lógico|Opcional<Inteiro>", "Octetos|para_inteiro64|Lógico|Opcional<Inteiro>",
+  "Octetos|para_lista||Lista<Inteiro>", "Octetos|para_texto||Resultado<Texto,ErroDeTexto>", "Octetos|quantidade||Inteiro",
+  "Octetos|repetir|Inteiro|Octetos", "Octetos|selo||Inteiro", "Parada|de|Flutuante;Cor|Parada",
+  "Ponto3|de|Flutuante;Flutuante;Flutuante|Ponto3", "Ponto3|diferença|Ponto3|Vetor3", "Ponto3|distância|Ponto3|Flutuante",
+  "Ponto3|interpolar|Ponto3;Flutuante|Ponto3", "Ponto3|origem||Ponto3", "Ponto3|somar|Vetor3|Ponto3",
+  "Ponto|de|Flutuante;Flutuante|Ponto", "Ponto|diferença|Ponto|Vetor", "Ponto|distância|Ponto|Flutuante",
+  "Ponto|interpolar|Ponto;Flutuante|Ponto", "Ponto|origem||Ponto", "Ponto|somar|Vetor|Ponto",
+  "Rede|buscar_texto|Texto|Resultado<Texto,ErroDeRede>", "Rede|enviar_texto|Texto;Texto|Resultado<Texto,ErroDeRede>", "Rede|falsa|Mapa<Texto,Texto>|Rede",
+  "Rede|restrita_a|Texto|Rede", "Relógio|agora||Data", "Relógio|falso|Data|Relógio",
+  "Relógio|hoje||Data", "Ruído|com_semente|Inteiro|Ruído", "Ruído|crista|Flutuante;Flutuante;Inteiro|Flutuante",
+  "Ruído|fbm_torcido|Flutuante;Flutuante;Inteiro;Flutuante|Flutuante", "Ruído|fbm|Flutuante;Flutuante;Inteiro|Flutuante", "Ruído|gradiente|Flutuante;Flutuante;Flutuante|Vetor",
+  "Ruído|semente||Inteiro", "Ruído|turbulência|Flutuante;Flutuante;Inteiro|Flutuante", "Ruído|valor2d|Flutuante;Flutuante|Flutuante",
+  "Superfície|de|Material;Textura|Superfície", "Texto|aparar||Texto", "Texto|conter|Texto|Lógico",
+  "Texto|está_vazio||Lógico", "Texto|para_octetos||Octetos", "Texto|quantidade||Inteiro",
+  "Texto|selo||Inteiro", "Texto|separar|Texto|Lista<Texto>", "Textura|lisa|Cor|Textura",
+  "Textura|listras|Cor;Cor;Flutuante|Textura", "Textura|pontos|Cor;Cor;Flutuante|Textura", "Textura|ruído|Ruído;Cor;Cor;Flutuante|Textura",
+  "Textura|xadrez|Cor;Cor;Flutuante|Textura", "Transformação|aplicar_vetor|Vetor|Vetor", "Transformação|aplicar|Ponto|Ponto",
+  "Transformação|cisalhar|Flutuante;Flutuante|Transformação", "Transformação|compor|Transformação|Transformação", "Transformação|escalar|Flutuante;Flutuante|Transformação",
+  "Transformação|girar|Flutuante|Transformação", "Transformação|identidade||Transformação", "Transformação|inverter||Opcional<Transformação>",
+  "Transformação|transladar|Flutuante;Flutuante|Transformação", "ValorEstrangeiro|avançar|Inteiro|Resultado<ValorEstrangeiro,ErroEstrangeiro>", "ValorEstrangeiro|como_flutuante||Opcional<Flutuante>",
+  "ValorEstrangeiro|como_inteiro||Opcional<Inteiro>", "ValorEstrangeiro|como_octetos||Opcional<Octetos>", "ValorEstrangeiro|como_ponteiro||Opcional<ValorEstrangeiro>",
+  "ValorEstrangeiro|como_texto||Opcional<Texto>", "ValorEstrangeiro|conteúdo||Resultado<ValorEstrangeiro,ErroEstrangeiro>", "ValorEstrangeiro|célula||ValorEstrangeiro",
+  "ValorEstrangeiro|de_flutuante|Flutuante|ValorEstrangeiro", "ValorEstrangeiro|de_inteiro|Inteiro|ValorEstrangeiro", "ValorEstrangeiro|de_octetos|Octetos|ValorEstrangeiro",
+  "ValorEstrangeiro|de_texto|Texto|ValorEstrangeiro", "ValorEstrangeiro|escrever_inteiro|Inteiro;Inteiro;Inteiro|Resultado<Unidade,ErroEstrangeiro>", "ValorEstrangeiro|escrever_octetos|Inteiro;Octetos|Resultado<Unidade,ErroEstrangeiro>",
+  "ValorEstrangeiro|ler_flutuante|Inteiro|Resultado<Flutuante,ErroEstrangeiro>", "ValorEstrangeiro|ler_inteiro|Inteiro;Inteiro|Resultado<Inteiro,ErroEstrangeiro>", "ValorEstrangeiro|ler_octetos|Inteiro;Inteiro|Resultado<Octetos,ErroEstrangeiro>",
+  "ValorEstrangeiro|ler_texto|Inteiro|Resultado<Texto,ErroEstrangeiro>", "ValorEstrangeiro|memória|Inteiro|ValorEstrangeiro", "ValorEstrangeiro|nulo||ValorEstrangeiro",
+  "ValorEstrangeiro|selo||Inteiro", "ValorEstrangeiro|unidade||ValorEstrangeiro", "ValorEstrangeiro|é_nulo||Lógico",
+  "ValorEstrangeiro|é_ponteiro||Lógico", "Vetor3|comprimento||Flutuante", "Vetor3|de|Flutuante;Flutuante;Flutuante|Vetor3",
+  "Vetor3|escalar|Flutuante|Vetor3", "Vetor3|normalizar||Vetor3", "Vetor3|produto_escalar|Vetor3|Flutuante",
+  "Vetor3|produto_vetorial|Vetor3|Vetor3", "Vetor3|refletir|Vetor3|Vetor3", "Vetor3|somar|Vetor3|Vetor3",
+  "Vetor3|subtrair|Vetor3|Vetor3", "Vetor3|zero||Vetor3", "Vetor|comprimento||Flutuante",
+  "Vetor|de|Flutuante;Flutuante|Vetor", "Vetor|escalar|Flutuante|Vetor", "Vetor|girar|Flutuante|Vetor",
+  "Vetor|normalizar||Vetor", "Vetor|perpendicular||Vetor", "Vetor|produto_cruzado|Vetor|Flutuante",
+  "Vetor|produto_escalar|Vetor|Flutuante", "Vetor|refletir|Vetor|Vetor", "Vetor|somar|Vetor|Vetor",
+  "Vetor|subtrair|Vetor|Vetor", "Vetor|zero||Vetor", "Vetor|ângulo||Flutuante",
+  "Vídeo|altura||Inteiro", "Vídeo|de|Lista<Imagem>;Inteiro|Vídeo", "Vídeo|duração||Flutuante",
+  "Vídeo|largura||Inteiro", "Vídeo|para_gif||Octetos", "Vídeo|quadro|Inteiro|Opcional<Imagem>",
+  "Vídeo|quantidade_quadros||Inteiro"
+]
+
+// ------------------------------------------------------------------
+// Arena da AST: lê a S-expressão do leitor para nós planos.
+
+função octetos_de(texto: Texto) -> Lista<Inteiro> {
+  retorne texto.para_octetos().para_lista()
+}
+
+função byte_em(octetos: Lista<Inteiro>, índice: Inteiro) -> Inteiro {
+  retorne caso octetos.obter(índice) {
+    Algum(octeto) => octeto
+    Nenhum => -1
+  }
+}
+
+função texto_de_fatia(octetos: Lista<Inteiro>, início: Inteiro, fim: Inteiro) -> Texto {
+  retorne caso Octetos.de(octetos.fatiar(início, fim)) {
+    Certo(brutos) => caso brutos.para_texto() {
+      Certo(texto) => texto
+      Erro(_) => ""
+    }
+    Erro(_) => ""
+  }
+}
+
+função nó_vazio() -> NóArena {
+  retorne NóArena { espécie: "", valor: "", linha: 1, coluna: 1, filhos: [] }
+}
+
+função nó_em(arena: Lista<NóArena>, índice: Inteiro) -> NóArena {
+  retorne caso arena.obter(índice) {
+    Algum(nó) => nó
+    Nenhum => nó_vazio()
+  }
+}
+
+função definir_nó(arena: Lista<NóArena>, índice: Inteiro, nó: NóArena) -> Lista<NóArena> {
+  retorne caso arena.definir(índice, nó) {
+    Algum(nova_arena) => nova_arena
+    Nenhum => arena
+  }
+}
+
+função espécie_de(arena: Lista<NóArena>, índice: Inteiro) -> Texto {
+  retorne nó_em(arena, índice).espécie
+}
+
+função valor_de(arena: Lista<NóArena>, índice: Inteiro) -> Texto {
+  retorne nó_em(arena, índice).valor
+}
+
+função filhos_de(arena: Lista<NóArena>, índice: Inteiro) -> Lista<Inteiro> {
+  retorne nó_em(arena, índice).filhos
+}
+
+função filho(arena: Lista<NóArena>, índice: Inteiro, posição: Inteiro) -> Inteiro {
+  retorne caso filhos_de(arena, índice).obter(posição) {
+    Algum(filho_índice) => filho_índice
+    Nenhum => -1
+  }
+}
+
+função último_filho(arena: Lista<NóArena>, índice: Inteiro) -> Inteiro {
+  seja filhos = filhos_de(arena, índice)
+  retorne filho(arena, índice, filhos.quantidade() - 1)
+}
+
+função inteiro_de_texto(texto: Texto) -> Inteiro {
+  retorne caso Inteiro.analisar(texto) {
+    Certo(número) => número
+    Erro(_) => 0
+  }
+}
+
+função acrescentar_utf8(octetos: Lista<Inteiro>, código: Inteiro) -> Lista<Inteiro> {
+  retorne se código < 128 {
+    octetos.acrescentar(código)
+  } senão {
+    se código < 2048 {
+      octetos.acrescentar(192 + código.deslocar_direita(6)).acrescentar(128 + código.e_bits(63))
+    } senão {
+      se código < 65536 {
+        octetos.acrescentar(224 + código.deslocar_direita(12)).acrescentar(128 + código.deslocar_direita(6).e_bits(63)).acrescentar(128 + código.e_bits(63))
+      } senão {
+        octetos.acrescentar(240 + código.deslocar_direita(18)).acrescentar(128 + código.deslocar_direita(12).e_bits(63)).acrescentar(128 + código.deslocar_direita(6).e_bits(63)).acrescentar(128 + código.e_bits(63))
+      }
+    }
+  }
+}
+
+função valor_hexadecimal(octeto: Inteiro) -> Inteiro {
+  retorne se octeto >= 48 e octeto <= 57 {
+    octeto - 48
+  } senão {
+    se octeto >= 97 e octeto <= 102 {
+      octeto - 87
+    } senão {
+      se octeto >= 65 e octeto <= 70 {
+        octeto - 55
+      } senão {
+        -1
+      }
+    }
+  }
+}
+
+// Lê a S-expressão; a raiz é o nó de índice 0. Entrada é sempre a
+// saída do leitor, então forma torta vira APR104 interno nomeado.
+função ler_arena(ast: Texto) -> Resultado<Lista<NóArena>, Texto> {
+  seja octetos = octetos_de(ast)
+  variável arena: Lista<NóArena> = []
+  variável pilha: Lista<Inteiro> = []
+  variável atual: Inteiro = 0
+  variável erro: Texto = ""
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja octeto = byte_em(octetos, atual)
+    se erro != "" ou octeto == -1 {
+      pare
+    } senão {
+      se octeto == 32 ou octeto == 10 ou octeto == 9 {
+        atual = atual + 1
+      } senão {
+        se octeto == 40 {
+          pilha = pilha.acrescentar(arena.quantidade())
+          arena = arena.acrescentar(nó_vazio())
+          atual = atual + 1
+        } senão {
+          se octeto == 41 {
+            seja fechado = caso pilha.último() {
+              Algum(índice) => índice
+              Nenhum => -1
+            }
+            se fechado < 0 {
+              erro = "AST interna mal formada: parêntese sobrando"
+              pare
+            } senão {
+              pilha = pilha.fatiar(0, pilha.quantidade() - 1)
+              seja pai = caso pilha.último() {
+                Algum(índice_pai) => índice_pai
+                Nenhum => -1
+              }
+              se pai >= 0 {
+                seja nó_pai = nó_em(arena, pai)
+                arena = definir_nó(arena, pai, NóArena {
+                  espécie: nó_pai.espécie,
+                  valor: nó_pai.valor,
+                  linha: nó_pai.linha,
+                  coluna: nó_pai.coluna,
+                  filhos: nó_pai.filhos.acrescentar(fechado)
+                })
+              } senão {
+                arena = arena
+              }
+              atual = atual + 1
+            }
+          } senão {
+            se octeto == 34 {
+              seja leitura = ler_valor_citado(octetos, atual)
+              seja topo = caso pilha.último() {
+                Algum(índice_topo) => índice_topo
+                Nenhum => -1
+              }
+              se topo < 0 {
+                erro = "AST interna mal formada: valor fora de nó"
+                pare
+              } senão {
+                seja nó_topo = nó_em(arena, topo)
+                arena = definir_nó(arena, topo, NóArena {
+                  espécie: nó_topo.espécie,
+                  valor: leitura.texto,
+                  linha: nó_topo.linha,
+                  coluna: nó_topo.coluna,
+                  filhos: nó_topo.filhos
+                })
+                atual = leitura.fim
+              }
+            } senão {
+              variável fim_átomo: Inteiro = atual
+              para cada _átomo em Intervalo.de(atual, octetos.quantidade()) {
+                seja byte_átomo = byte_em(octetos, fim_átomo)
+                se byte_átomo == 32 ou byte_átomo == 40 ou byte_átomo == 41 ou
+                  byte_átomo == 34 {
+                  pare
+                } senão {
+                  fim_átomo = fim_átomo + 1
+                }
+              }
+              seja átomo = texto_de_fatia(octetos, atual, fim_átomo)
+              seja topo_átomo = caso pilha.último() {
+                Algum(índice_topo) => índice_topo
+                Nenhum => -1
+              }
+              se topo_átomo < 0 {
+                erro = "AST interna mal formada: átomo fora de nó"
+                pare
+              } senão {
+                seja nó_topo_átomo = nó_em(arena, topo_átomo)
+                se átomo.conter("@") {
+                  seja partes = átomo.separar(":")
+                  seja linha_texto = obter_texto(partes, 0)
+                  arena = definir_nó(arena, topo_átomo, NóArena {
+                    espécie: nó_topo_átomo.espécie,
+                    valor: nó_topo_átomo.valor,
+                    linha: inteiro_de_texto(texto_de_fatia(octetos_de(linha_texto), 1, linha_texto.para_octetos().quantidade())),
+                    coluna: inteiro_de_texto(obter_texto(partes, 1)),
+                    filhos: nó_topo_átomo.filhos
+                  })
+                } senão {
+                  arena = definir_nó(arena, topo_átomo, NóArena {
+                    espécie: átomo,
+                    valor: nó_topo_átomo.valor,
+                    linha: nó_topo_átomo.linha,
+                    coluna: nó_topo_átomo.coluna,
+                    filhos: nó_topo_átomo.filhos
+                  })
+                }
+                atual = fim_átomo
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  retorne se erro != "" ou arena.quantidade() == 0 {
+    Erro(diagnosticar(ast, "APR104", 1, 1, 1, "AST interna mal formada", "S-expressão do leitor", erro, ""))
+  } senão {
+    Certo(arena)
+  }
+}
+
+tipo LeituraValor = registro {
+  texto: Texto,
+  fim: Inteiro
+}
+
+função ler_valor_citado(octetos: Lista<Inteiro>, início: Inteiro) -> LeituraValor {
+  variável atual: Inteiro = início + 1
+  variável decodificados: Lista<Inteiro> = []
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja octeto = byte_em(octetos, atual)
+    se octeto == -1 ou octeto == 34 {
+      atual = atual + 1
+      pare
+    } senão {
+      se octeto == 92 {
+        seja escapado = byte_em(octetos, atual + 1)
+        se escapado == 110 {
+          decodificados = decodificados.acrescentar(10)
+          atual = atual + 2
+        } senão {
+          se escapado == 116 {
+            decodificados = decodificados.acrescentar(9)
+            atual = atual + 2
+          } senão {
+            se escapado == 114 {
+              decodificados = decodificados.acrescentar(13)
+              atual = atual + 2
+            } senão {
+              se escapado == 117 {
+                variável código: Inteiro = 0
+                variável varredura: Inteiro = atual + 3
+                para cada _hex em Intervalo.de(varredura, octetos.quantidade()) {
+                  seja valor_hex = valor_hexadecimal(byte_em(octetos, varredura))
+                  se valor_hex >= 0 {
+                    código = código * 16 + valor_hex
+                    varredura = varredura + 1
+                  } senão {
+                    pare
+                  }
+                }
+                decodificados = acrescentar_utf8(decodificados, código)
+                atual = varredura + 1
+              } senão {
+                decodificados = decodificados.acrescentar(escapado)
+                atual = atual + 2
+              }
+            }
+          }
+        }
+      } senão {
+        decodificados = decodificados.acrescentar(octeto)
+        atual = atual + 1
+      }
+    }
+  }
+  retorne LeituraValor {
+    texto: texto_de_fatia(decodificados, 0, decodificados.quantidade()),
+    fim: atual
+  }
+}
+
+função obter_texto(textos: Lista<Texto>, índice: Inteiro) -> Texto {
+  retorne caso textos.obter(índice) {
+    Algum(texto) => texto
+    Nenhum => ""
+  }
+}
+
+// ------------------------------------------------------------------
+// Tipos como texto canônico: "Inteiro", "Lista<Texto>",
+// "Resultado<Texto,ErroDeArquivo>", "(Texto,Inteiro)->Lógico", "?"
+// (desconhecido de importe, compatível com tudo).
+
+função é_tipo_função(tipo_valor: Texto) -> Lógico {
+  retorne byte_em(octetos_de(tipo_valor), 0) == 40
+}
+
+função base_de(tipo_valor: Texto) -> Texto {
+  seja octetos = octetos_de(tipo_valor)
+  variável fim: Inteiro = octetos.quantidade()
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    se byte_em(octetos, índice) == 60 {
+      fim = índice
+      pare
+    } senão {
+      fim = fim
+    }
+  }
+  retorne texto_de_fatia(octetos, 0, fim)
+}
+
+// Separa por vírgula de nível zero dentro de <...> ou (...).
+função separar_nível_zero(texto: Texto) -> Lista<Texto> {
+  seja octetos = octetos_de(texto)
+  variável partes: Lista<Texto> = []
+  variável nível: Inteiro = 0
+  variável início_parte: Inteiro = 0
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    seja octeto = byte_em(octetos, índice)
+    se octeto == 60 ou octeto == 40 {
+      nível = nível + 1
+    } senão {
+      se octeto == 62 ou octeto == 41 {
+        nível = nível - 1
+      } senão {
+        se octeto == 44 e nível == 0 {
+          partes = partes.acrescentar(texto_de_fatia(octetos, início_parte, índice))
+          início_parte = índice + 1
+        } senão {
+          nível = nível
+        }
+      }
+    }
+  }
+  se texto != "" {
+    partes = partes.acrescentar(texto_de_fatia(octetos, início_parte, octetos.quantidade()))
+  } senão {
+    partes = partes
+  }
+  retorne partes
+}
+
+função argumentos_de(tipo_valor: Texto) -> Lista<Texto> {
+  seja octetos = octetos_de(tipo_valor)
+  variável abertura: Inteiro = -1
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    se byte_em(octetos, índice) == 60 {
+      abertura = índice
+      pare
+    } senão {
+      abertura = abertura
+    }
+  }
+  retorne se abertura < 0 {
+    Lista.repetir("", 0)
+  } senão {
+    separar_nível_zero(texto_de_fatia(octetos, abertura + 1, octetos.quantidade() - 1))
+  }
+}
+
+função montar_tipo(base: Texto, argumentos: Lista<Texto>) -> Texto {
+  retorne se argumentos.quantidade() == 0 {
+    base
+  } senão {
+    base + "<" + juntar_textos(argumentos, ",") + ">"
+  }
+}
+
+função parâmetros_função(tipo_valor: Texto) -> Lista<Texto> {
+  seja octetos = octetos_de(tipo_valor)
+  variável nível: Inteiro = 0
+  variável fechamento: Inteiro = octetos.quantidade()
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    seja octeto = byte_em(octetos, índice)
+    se octeto == 40 {
+      nível = nível + 1
+    } senão {
+      se octeto == 41 {
+        nível = nível - 1
+        se nível == 0 {
+          fechamento = índice
+          pare
+        } senão {
+          nível = nível
+        }
+      } senão {
+        nível = nível
+      }
+    }
+  }
+  retorne separar_nível_zero(texto_de_fatia(octetos, 1, fechamento))
+}
+
+função retorno_função(tipo_valor: Texto) -> Texto {
+  seja octetos = octetos_de(tipo_valor)
+  variável nível: Inteiro = 0
+  variável início_retorno: Inteiro = octetos.quantidade()
+  para cada índice em Intervalo.de(0, octetos.quantidade()) {
+    seja octeto = byte_em(octetos, índice)
+    se octeto == 40 {
+      nível = nível + 1
+    } senão {
+      se octeto == 41 {
+        nível = nível - 1
+        se nível == 0 {
+          início_retorno = índice + 3
+          pare
+        } senão {
+          nível = nível
+        }
+      } senão {
+        nível = nível
+      }
+    }
+  }
+  retorne texto_de_fatia(octetos, início_retorno, octetos.quantidade())
+}
+
+função é_marcador(tipo_valor: Texto) -> Lógico {
+  retorne tipo_valor == "T" ou tipo_valor == "U" ou tipo_valor == "C" ou
+    tipo_valor == "V" ou tipo_valor == "E"
+}
+
+função substituir(tipo_valor: Texto, ligações: Mapa<Texto, Texto>) -> Texto {
+  retorne se é_marcador(tipo_valor) {
+    caso ligações.obter(tipo_valor) {
+      Algum(ligado) => ligado
+      Nenhum => "?"
+    }
+  } senão {
+    se é_tipo_função(tipo_valor) {
+      seja parâmetros = parâmetros_função(tipo_valor).transformar(
+        função(parâmetro: Texto) -> Texto {
+          retorne substituir(parâmetro, ligações)
+        }
+      )
+      "(" + juntar_textos(parâmetros, ",") + ")->" + substituir(retorno_função(tipo_valor), ligações)
+    } senão {
+      seja argumentos = argumentos_de(tipo_valor)
+      se argumentos.quantidade() == 0 {
+        tipo_valor
+      } senão {
+        montar_tipo(base_de(tipo_valor), argumentos.transformar(
+          função(argumento: Texto) -> Texto {
+            retorne substituir(argumento, ligações)
+          }
+        ))
+      }
+    }
+  }
+}
+
+// Liga marcadores do padrão (T, U, C, V, E) a partir do tipo real.
+função unificar(padrão: Texto, real: Texto, ligações: Mapa<Texto, Texto>) -> Mapa<Texto, Texto> {
+  retorne se é_marcador(padrão) {
+    se ligações.conter(padrão) ou real == "?" {
+      ligações
+    } senão {
+      ligações.definir(padrão, real)
+    }
+  } senão {
+    se é_tipo_função(padrão) e é_tipo_função(real) {
+      seja parâmetros_padrão = parâmetros_função(padrão)
+      seja parâmetros_real = parâmetros_função(real)
+      variável atuais: Mapa<Texto, Texto> = ligações
+      para cada parâmetro_padrão, índice em parâmetros_padrão {
+        atuais = unificar(parâmetro_padrão, obter_texto(parâmetros_real, índice), atuais)
+      }
+      unificar(retorno_função(padrão), retorno_função(real), atuais)
+    } senão {
+      se base_de(padrão) == base_de(real) {
+        seja argumentos_padrão = argumentos_de(padrão)
+        seja argumentos_real = argumentos_de(real)
+        variável atuais_argumentos: Mapa<Texto, Texto> = ligações
+        para cada argumento_padrão, índice_argumento em argumentos_padrão {
+          atuais_argumentos = unificar(argumento_padrão, obter_texto(argumentos_real, índice_argumento), atuais_argumentos)
+        }
+        atuais_argumentos
+      } senão {
+        ligações
+      }
+    }
+  }
+}
+
+função compatível(esperado: Texto, real: Texto) -> Lógico {
+  retorne se esperado == "?" ou real == "?" ou esperado == real {
+    verdadeiro
+  } senão {
+    se é_tipo_função(esperado) e é_tipo_função(real) {
+      seja parâmetros_esperado = parâmetros_função(esperado)
+      seja parâmetros_real = parâmetros_função(real)
+      variável ok: Lógico = parâmetros_esperado.quantidade() == parâmetros_real.quantidade() e
+        compatível(retorno_função(esperado), retorno_função(real))
+      para cada parâmetro_esperado, índice em parâmetros_esperado {
+        se não compatível(parâmetro_esperado, obter_texto(parâmetros_real, índice)) {
+          ok = falso
+        } senão {
+          ok = ok
+        }
+      }
+      ok
+    } senão {
+      se base_de(esperado) == base_de(real) e não é_tipo_função(esperado) {
+        seja argumentos_esperado = argumentos_de(esperado)
+        seja argumentos_real = argumentos_de(real)
+        variável ok_argumentos: Lógico = argumentos_esperado.quantidade() == argumentos_real.quantidade()
+        para cada argumento_esperado, índice_argumento em argumentos_esperado {
+          se não compatível(argumento_esperado, obter_texto(argumentos_real, índice_argumento)) {
+            ok_argumentos = falso
+          } senão {
+            ok_argumentos = ok_argumentos
+          }
+        }
+        ok_argumentos
+      } senão {
+        falso
+      }
+    }
+  }
+}
+
+// Tipo comum de dois ramos/elementos compatíveis, preenchendo "?".
+função tipo_comum(primeiro: Texto, segundo: Texto) -> Texto {
+  retorne se primeiro == "?" {
+    segundo
+  } senão {
+    se segundo == "?" ou primeiro == segundo {
+      primeiro
+    } senão {
+      se base_de(primeiro) == base_de(segundo) e não é_tipo_função(primeiro) {
+        seja argumentos_primeiro = argumentos_de(primeiro)
+        seja argumentos_segundo = argumentos_de(segundo)
+        variável comuns: Lista<Texto> = []
+        para cada argumento_primeiro, índice em argumentos_primeiro {
+          comuns = comuns.acrescentar(tipo_comum(argumento_primeiro, obter_texto(argumentos_segundo, índice)))
+        }
+        montar_tipo(base_de(primeiro), comuns)
+      } senão {
+        primeiro
+      }
+    }
+  }
+}
+
+função é_capacidade(tipo_valor: Texto) -> Lógico {
+  retorne CAPACIDADES.conter(base_de(tipo_valor))
+}
+
+função é_numérico(tipo_valor: Texto) -> Lógico {
+  retorne tipo_valor == "Inteiro" ou tipo_valor == "Decimal" ou
+    tipo_valor == "Flutuante"
+}
+
+função contém_função(tipo_valor: Texto) -> Lógico {
+  retorne se é_tipo_função(tipo_valor) {
+    verdadeiro
+  } senão {
+    variável achou: Lógico = falso
+    para cada argumento em argumentos_de(tipo_valor) {
+      se contém_função(argumento) {
+        achou = verdadeiro
+      } senão {
+        achou = achou
+      }
+    }
+    achou
+  }
+}
+
+função contém_capacidade(tipo_valor: Texto) -> Lógico {
+  retorne se é_capacidade(tipo_valor) {
+    verdadeiro
+  } senão {
+    variável achou: Lógico = falso
+    para cada argumento em argumentos_de(tipo_valor) {
+      se contém_capacidade(argumento) {
+        achou = verdadeiro
+      } senão {
+        achou = achou
+      }
+    }
+    achou
+  }
+}
+
+função juntar_textos(textos: Lista<Texto>, separador: Texto) -> Texto {
+  variável texto: Texto = ""
+  para cada trecho, índice em textos {
+    se índice > 0 {
+      texto = texto + separador + trecho
+    } senão {
+      texto = trecho
+    }
+  }
+  retorne texto
+}
+
+// ------------------------------------------------------------------
+// Tabelas do núcleo e do módulo
+
+função construtor_simples(nome: Texto) -> Construtor {
+  retorne Construtor { nome_valor: nome, argumentos: [], linha: 1, coluna: 1 }
+}
+
+função construtor_com(nome: Texto, argumentos: Lista<Texto>) -> Construtor {
+  retorne Construtor { nome_valor: nome, argumentos: argumentos, linha: 1, coluna: 1 }
+}
+
+função variantes_núcleo(nome: Texto, construtores: Lista<Construtor>) -> TipoDecl {
+  retorne TipoDecl {
+    nome_valor: nome,
+    espécie: "variantes",
+    campos: [],
+    construtores: construtores,
+    base: "",
+    linha: 1,
+    coluna: 1
+  }
+}
+
+função tipos_do_núcleo() -> Lista<TipoDecl> {
+  retorne [
+    variantes_núcleo("Opcional", [construtor_com("Algum", ["T"]), construtor_simples("Nenhum")]),
+    variantes_núcleo("Resultado", [construtor_com("Certo", ["T"]), construtor_com("Erro", ["E"])]),
+    variantes_núcleo("ErroDeTexto", [construtor_simples("NãoÉUtf8"), construtor_com("ForaDoIntervalo", ["Inteiro"])]),
+    variantes_núcleo("ErroDeCompressão", [construtor_simples("DadosInválidos")]),
+    variantes_núcleo("ErroDeConta", [
+      construtor_simples("Estouro"), construtor_simples("DivisãoPorZero"),
+      construtor_simples("NãoÉInteiro"), construtor_simples("IntervaloVazio"),
+      construtor_simples("NãoÉDecimal")
+    ]),
+    variantes_núcleo("ErroDeArquivo", [
+      construtor_com("NãoEncontrado", ["Texto"]),
+      construtor_com("SemPermissão", ["Texto"]),
+      construtor_com("ForaDoAlcance", ["Texto"]),
+      construtor_com("NãoÉTexto", ["Texto"]),
+      construtor_com("FalhaDoSistema", ["Texto"])
+    ]),
+    variantes_núcleo("ErroDeRede", [
+      construtor_com("EndereçoInválido", ["Texto"]),
+      construtor_com("ForaDoAlcance", ["Texto"]),
+      construtor_com("SemResposta", ["Texto"]),
+      construtor_com("Resposta", ["Inteiro", "Texto"])
+    ]),
+    variantes_núcleo("ErroDeAnálise", [
+      construtor_com("FormatoInválido", ["Texto"]),
+      construtor_com("ForaDoIntervalo", ["Texto"])
+    ]),
+    variantes_núcleo("ErroDeArgumento", [
+      construtor_com("ForaDoVocabulário", ["Texto", "Texto"]),
+      construtor_com("Ambíguo", ["Texto", "Texto"])
+    ]),
+    variantes_núcleo("ErroEstrangeiro", [
+      construtor_com("BibliotecaNãoEncontrada", ["Texto"]),
+      construtor_com("SímboloNãoEncontrado", ["Texto"]),
+      construtor_com("AssinaturaInválida", ["Texto"]),
+      construtor_com("ArgumentoInválido", ["Texto"]),
+      construtor_com("BilheteVencido", ["Texto"]),
+      construtor_com("ForaDoAlcance", ["Texto"]),
+      construtor_com("FalhaEstrangeira", ["Texto"])
+    ]),
+    variantes_núcleo("ErroDeFonte", [
+      construtor_com("DadosInválidos", ["Texto"]),
+      construtor_com("FormatoNãoAceito", ["Texto"]),
+      construtor_com("TabelaAusente", ["Texto"]),
+      construtor_com("TabelaInválida", ["Texto"])
+    ])
+  ]
+}
+
+função métodos_mapa() -> Mapa<Texto, Texto> {
+  variável mapa: Mapa<Texto, Texto> = Mapa.vazio()
+  para cada linha_método em METODOS {
+    seja partes = linha_método.separar("|")
+    mapa = mapa.definir(obter_texto(partes, 0) + "." + obter_texto(partes, 1),
+      obter_texto(partes, 2) + "|" + obter_texto(partes, 3))
+  }
+  retorne mapa
+}
+
+função tipo_declarado(tabelas: Tabelas, nome: Texto) -> TipoDecl {
+  variável achado: TipoDecl = TipoDecl {
+    nome_valor: "",
+    espécie: "",
+    campos: [],
+    construtores: [],
+    base: "",
+    linha: 1,
+    coluna: 1
+  }
+  para cada declaração em tabelas.tipos {
+    se declaração.nome_valor == nome {
+      achado = declaração
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função função_declarada(tabelas: Tabelas, nome: Texto) -> FunDecl {
+  variável achada: FunDecl = FunDecl {
+    nome_valor: "",
+    parâmetros: [],
+    retorno: "",
+    linha: 1,
+    coluna: 1
+  }
+  para cada declaração em tabelas.funções {
+    se declaração.nome_valor == nome {
+      achada = declaração
+    } senão {
+      achada = achada
+    }
+  }
+  retorne achada
+}
+
+função erro_em(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, código: Texto, comprimento: Inteiro, mensagem: Texto, esperado: Texto, encontrado: Texto, correção: Texto) -> Texto {
+  seja nó = nó_em(arena, índice)
+  seja largura = se comprimento > 0 {
+    comprimento
+  } senão {
+    se nó.valor.quantidade() > 0 {
+      nó.valor.quantidade()
+    } senão {
+      1
+    }
+  }
+  retorne diagnosticar(contexto.fonte, código, nó.linha, nó.coluna, largura, mensagem, esperado, encontrado, correção)
+}
+
+função erro_tipo_diferente(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, esperado: Texto, encontrado: Texto) -> Texto {
+  retorne erro_em(contexto, arena, índice, "APR305", 0,
+    "esperado " + esperado + ", encontrado " + encontrado, esperado, encontrado, "")
+}
+
+função contexto_novo(fonte: Texto, retorno: Texto, função_atual: Texto, em_teste: Lógico, em_função: Lógico) -> Contexto {
+  retorne Contexto {
+    fonte: fonte,
+    retorno: retorno,
+    função_atual: função_atual,
+    em_teste: em_teste,
+    em_função: em_função,
+    laços: 0,
+    nível: 0,
+    em_resultado: falso
+  }
+}
+
+função contexto_com(contexto: Contexto, laços: Inteiro, nível: Inteiro, em_resultado: Lógico) -> Contexto {
+  retorne Contexto {
+    fonte: contexto.fonte,
+    retorno: contexto.retorno,
+    função_atual: contexto.função_atual,
+    em_teste: contexto.em_teste,
+    em_função: contexto.em_função,
+    laços: laços,
+    nível: nível,
+    em_resultado: em_resultado
+  }
+}
+
+// ------------------------------------------------------------------
+// Ambiente de nomes
+
+função ligação_em(ambiente: Lista<Ligação>, nome: Texto) -> Inteiro {
+  variável achado: Inteiro = -1
+  para cada ligação, índice em ambiente {
+    se ligação.nome_valor == nome {
+      achado = índice
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função ligação_na(ambiente: Lista<Ligação>, índice: Inteiro) -> Ligação {
+  retorne caso ambiente.obter(índice) {
+    Algum(ligação) => ligação
+    Nenhum => Ligação {
+      nome_valor: "",
+      espécie: "",
+      tipo_valor: "?",
+      usado: verdadeiro,
+      linha: 1,
+      coluna: 1,
+      nível: 0
+    }
+  }
+}
+
+função marcar_usado(ambiente: Lista<Ligação>, índice: Inteiro) -> Lista<Ligação> {
+  seja ligação = ligação_na(ambiente, índice)
+  retorne caso ambiente.definir(índice, Ligação {
+    nome_valor: ligação.nome_valor,
+    espécie: ligação.espécie,
+    tipo_valor: ligação.tipo_valor,
+    usado: verdadeiro,
+    linha: ligação.linha,
+    coluna: ligação.coluna,
+    nível: ligação.nível
+  }) {
+    Algum(novo_ambiente) => novo_ambiente
+    Nenhum => ambiente
+  }
+}
+
+função é_espécie_local(espécie: Texto) -> Lógico {
+  retorne espécie == "seja" ou espécie == "variável" ou
+    espécie == "parâmetro" ou espécie == "para-cada" ou espécie == "padrão"
+}
+
+função nome_local_existe(ambiente: Lista<Ligação>, nome: Texto) -> Lógico {
+  variável achou: Lógico = falso
+  para cada ligação em ambiente {
+    se ligação.nome_valor == nome e é_espécie_local(ligação.espécie) {
+      achou = verdadeiro
+    } senão {
+      achou = achou
+    }
+  }
+  retorne achou
+}
+
+função começa_com_sublinhado(nome: Texto) -> Lógico {
+  retorne byte_em(octetos_de(nome), 0) == 95
+}
+
+// Confere nomes não usados declarados de marca em diante.
+função conferir_não_usados(contexto: Contexto, ambiente: Lista<Ligação>, marca: Inteiro) -> Resultado<Unidade, Texto> {
+  para cada ligação, índice em ambiente {
+    se índice >= marca e não ligação.usado e
+      (ligação.espécie == "seja" ou ligação.espécie == "variável" ou
+        ligação.espécie == "parâmetro" ou ligação.espécie == "para-cada") e
+      não começa_com_sublinhado(ligação.nome_valor) {
+      retorne Erro(diagnosticar(contexto.fonte, "APR505", ligação.linha, ligação.coluna, ligação.nome_valor.quantidade(), "nome não usado: '" + ligação.nome_valor + "'", "", "", "usar o nome ou prefixar com _"))
+    } senão {
+      seja _segue = unidade
+    }
+  }
+  retorne Certo(unidade)
+}
+
+// ------------------------------------------------------------------
+// Validação de referência de tipo
+
+função aridade_núcleo(base: Texto) -> Inteiro {
+  retorne caso base {
+    "Lista" => 1
+    "Mapa" => 2
+    "Conjunto" => 1
+    "Opcional" => 1
+    "Resultado" => 2
+    "Grade" => 1
+    _ => -1
+  }
+}
+
+função validar_tipo_texto(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipo_valor: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  retorne se é_tipo_função(tipo_valor) {
+    seja _parâmetros_ok = tente validar_lista_tipos(contexto, arena, índice, parâmetros_função(tipo_valor), tabelas, ambiente)
+    validar_tipo_texto(contexto, arena, índice, retorno_função(tipo_valor), tabelas, ambiente)
+  } senão {
+    seja base = base_de(tipo_valor)
+    seja argumentos = argumentos_de(tipo_valor)
+    seja declaração = tipo_declarado(tabelas, base)
+    seja índice_importado = ligação_em(ambiente, base)
+    seja é_importado = índice_importado >= 0 e
+      ligação_na(ambiente, índice_importado).espécie == "importado"
+    se não TIPOS_NUCLEO.conter(base) e declaração.nome_valor == "" e não é_importado {
+      Erro(erro_em(contexto, arena, índice, "APR207", base.quantidade(), "nome não declarado: '" + base + "'", "tipo declarado ou do núcleo", base, ""))
+    } senão {
+      se aridade_núcleo(base) >= 0 e argumentos.quantidade() != aridade_núcleo(base) {
+        Erro(erro_em(contexto, arena, índice, "APR104", 0, "tipo " + base + " pede " + aridade_núcleo(base).para_texto() + " argumento(s) de tipo", base + " com argumentos entre < >", tipo_valor, ""))
+      } senão {
+        se aridade_núcleo(base) < 0 e argumentos.quantidade() > 0 {
+          Erro(erro_em(contexto, arena, índice, "APR104", 0, "tipo " + base + " não tem argumentos de tipo na v0.1", base, tipo_valor, ""))
+        } senão {
+          validar_argumentos_tipo(contexto, arena, índice, argumentos, tabelas, ambiente)
+        }
+      }
+    }
+  }
+}
+
+função validar_lista_tipos(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipos: Lista<Texto>, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada tipo_item em tipos {
+    seja _ok = tente validar_tipo_texto(contexto, arena, índice, tipo_item, tabelas, ambiente)
+  }
+  retorne Certo(unidade)
+}
+
+função validar_argumentos_tipo(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, argumentos: Lista<Texto>, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada argumento em argumentos {
+    se é_tipo_função(argumento) {
+      retorne Erro(erro_em(contexto, arena, índice, "APR310", 0, "função não se guarda em coleção na v0.1", "tipo de valor", argumento, ""))
+    } senão {
+      se contém_capacidade(argumento) {
+        retorne Erro(erro_em(contexto, arena, índice, "APR401", 0, "capacidade não se põe em coleção; só entra como parâmetro", "tipo de valor", argumento, ""))
+      } senão {
+        seja _ok = tente validar_tipo_texto(contexto, arena, índice, argumento, tabelas, ambiente)
+      }
+    }
+  }
+  retorne Certo(unidade)
+}
+
+função validar_tipo_nó(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  retorne validar_tipo_texto(contexto, arena, índice, valor_de(arena, índice), tabelas, ambiente)
+}
+
+// ------------------------------------------------------------------
+// Programa: coleta, validação de declarações e corpos
+
+público função analisar(fonte: Texto) -> Resultado<Texto, Texto> {
+  seja ast = tente analisar_sintaxe(fonte)
+  seja arena = tente ler_arena(ast)
+  seja _conferido = tente conferir_programa(fonte, arena)
+  retorne Certo(ast)
+}
+
+função é_reservado(nome: Texto) -> Lógico {
+  retorne TIPOS_NUCLEO.conter(nome) ou nome == "Algum" ou nome == "Nenhum" ou
+    nome == "Certo" ou nome == "Erro" ou nome == "unidade"
+}
+
+função tem_público(arena: Lista<NóArena>, item: Inteiro) -> Lógico {
+  retorne espécie_de(arena, filho(arena, item, 0)) == "público"
+}
+
+função filhos_sem_marcador(arena: Lista<NóArena>, item: Inteiro) -> Lista<Inteiro> {
+  seja filhos = filhos_de(arena, item)
+  retorne se tem_público(arena, item) {
+    filhos.fatiar(1, filhos.quantidade())
+  } senão {
+    filhos
+  }
+}
+
+função obter_inteiro(números: Lista<Inteiro>, índice: Inteiro) -> Inteiro {
+  retorne caso números.obter(índice) {
+    Algum(número) => número
+    Nenhum => -1
+  }
+}
+
+função conferir_programa(fonte: Texto, arena: Lista<NóArena>) -> Resultado<Unidade, Texto> {
+  seja contexto = contexto_novo(fonte, "", "", falso, falso)
+  variável tipos: Lista<TipoDecl> = tipos_do_núcleo()
+  variável funções: Lista<FunDecl> = []
+  variável ambiente: Lista<Ligação> = []
+  para cada item em filhos_de(arena, 0) {
+    seja espécie_item = espécie_de(arena, item)
+    seja nome_item = valor_de(arena, item)
+    seja nó_item = nó_em(arena, item)
+    se espécie_item == "importe" {
+      para cada filho_importe em filhos_de(arena, item) {
+        seja nome_importado = valor_de(arena, filho_importe)
+        se ligação_em(ambiente, nome_importado) >= 0 ou
+          função_declarada(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_importado).nome_valor != "" {
+          retorne Erro(erro_em(contexto, arena, filho_importe, "APR204", 0, "nome repetido ou sombreamento: '" + nome_importado + "'", "", "", ""))
+        } senão {
+          ambiente = ambiente.acrescentar(Ligação {
+            nome_valor: nome_importado,
+            espécie: "importado",
+            tipo_valor: "?",
+            usado: falso,
+            linha: nó_item.linha,
+            coluna: nó_item.coluna,
+            nível: 0
+          })
+        }
+      }
+    } senão {
+      se espécie_item == "tipo-registro" ou espécie_item == "tipo-variantes" ou
+        espécie_item == "tipo-distinto" ou espécie_item == "tipo-sem-corpo" {
+        se é_reservado(nome_item) ou nome_item == "principal" {
+          retorne Erro(erro_em(contexto, arena, item, "APR205", 0, "nome reservado do núcleo não se redeclara: '" + nome_item + "'", "", "", ""))
+        } senão {
+          se tipo_declarado(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_item).nome_valor != "" ou
+            função_declarada(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_item).nome_valor != "" {
+            retorne Erro(erro_em(contexto, arena, item, "APR204", 0, "nome repetido ou sombreamento: '" + nome_item + "'", "", "", ""))
+          } senão {
+            tipos = tipos.acrescentar(montar_tipo_decl(arena, item))
+          }
+        }
+      } senão {
+        se espécie_item == "função" {
+          se é_reservado(nome_item) {
+            retorne Erro(erro_em(contexto, arena, item, "APR205", 0, "nome reservado do núcleo não se redeclara: '" + nome_item + "'", "", "", ""))
+          } senão {
+            se nome_item == "principal" e
+              função_declarada(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_item).nome_valor != "" {
+              retorne Erro(erro_em(contexto, arena, item, "APR404", 0, "mais de uma função principal no módulo", "exatamente uma principal", "principal repetida", ""))
+            } senão {
+              se função_declarada(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_item).nome_valor != "" ou
+                tipo_declarado(Tabelas { tipos: tipos, funções: funções, métodos: Mapa.vazio() }, nome_item).nome_valor != "" {
+                retorne Erro(erro_em(contexto, arena, item, "APR204", 0, "nome repetido ou sombreamento: '" + nome_item + "'", "", "", ""))
+              } senão {
+                funções = funções.acrescentar(montar_fun_decl(arena, item))
+              }
+            }
+          }
+        } senão {
+          se espécie_item == "constante" {
+            se é_reservado(nome_item) ou nome_item == "principal" {
+              retorne Erro(erro_em(contexto, arena, item, "APR205", 0, "nome reservado do núcleo não se redeclara: '" + nome_item + "'", "", "", ""))
+            } senão {
+              seja índice_existente = ligação_em(ambiente, nome_item)
+              se índice_existente >= 0 e
+                ligação_na(ambiente, índice_existente).espécie == "constante" {
+                retorne Erro(erro_em(contexto, arena, item, "APR204", 0, "nome repetido ou sombreamento: '" + nome_item + "'", "", "", ""))
+              } senão {
+                seja filhos_item = filhos_sem_marcador(arena, item)
+                seja primeiro_filho = obter_inteiro(filhos_item, 0)
+                seja anotação = se espécie_de(arena, primeiro_filho) == "tipo" {
+                  valor_de(arena, primeiro_filho)
+                } senão {
+                  "?"
+                }
+                ambiente = ambiente.acrescentar(Ligação {
+                  nome_valor: nome_item,
+                  espécie: "constante",
+                  tipo_valor: anotação,
+                  usado: verdadeiro,
+                  linha: nó_item.linha,
+                  coluna: nó_item.coluna,
+                  nível: 0
+                })
+              }
+            }
+          } senão {
+            seja _teste_ou_outro = unidade
+          }
+        }
+      }
+    }
+  }
+  seja tabelas = Tabelas { tipos: tipos, funções: funções, métodos: métodos_mapa() }
+  seja _declarações_ok = tente validar_declarações(contexto, arena, tabelas, ambiente)
+  para cada item_constante em filhos_de(arena, 0) {
+    se espécie_de(arena, item_constante) == "constante" {
+      ambiente = tente conferir_constante(contexto, arena, item_constante, tabelas, ambiente)
+    } senão {
+      ambiente = ambiente
+    }
+  }
+  para cada item_corpo em filhos_de(arena, 0) {
+    se espécie_de(arena, item_corpo) == "função" {
+      ambiente = tente conferir_função_item(contexto, arena, item_corpo, tabelas, ambiente)
+    } senão {
+      se espécie_de(arena, item_corpo) == "teste" {
+        ambiente = tente conferir_teste_item(contexto, arena, item_corpo, tabelas, ambiente)
+      } senão {
+        ambiente = ambiente
+      }
+    }
+  }
+  para cada nó_arena em arena {
+    se nó_arena.espécie == "tipo" ou nó_arena.espécie == "registro-literal" {
+      seja índice_importado = ligação_em(ambiente, base_de(nó_arena.valor))
+      se índice_importado >= 0 {
+        ambiente = marcar_usado(ambiente, índice_importado)
+      } senão {
+        ambiente = ambiente
+      }
+    } senão {
+      ambiente = ambiente
+    }
+  }
+  para cada ligação em ambiente {
+    se ligação.espécie == "importado" e não ligação.usado {
+      retorne Erro(diagnosticar(fonte, "APR206", ligação.linha, ligação.coluna, 7, "importação não usada: '" + ligação.nome_valor + "'", "", "", "remover o nome do importe ou usar o nome"))
+    } senão {
+      seja _segue = unidade
+    }
+  }
+  retorne Certo(unidade)
+}
+
+função montar_tipo_decl(arena: Lista<NóArena>, item: Inteiro) -> TipoDecl {
+  seja espécie_item = espécie_de(arena, item)
+  seja nó_item = nó_em(arena, item)
+  variável campos: Lista<Campo> = []
+  variável construtores: Lista<Construtor> = []
+  variável base: Texto = ""
+  para cada filho_item em filhos_sem_marcador(arena, item) {
+    seja espécie_filho = espécie_de(arena, filho_item)
+    seja nó_filho = nó_em(arena, filho_item)
+    se espécie_filho == "campo" {
+      campos = campos.acrescentar(Campo {
+        nome_valor: valor_de(arena, filho_item),
+        tipo_valor: valor_de(arena, filho(arena, filho_item, 0)),
+        linha: nó_filho.linha,
+        coluna: nó_filho.coluna
+      })
+    } senão {
+      se espécie_filho == "variante" {
+        variável argumentos: Lista<Texto> = []
+        para cada filho_variante em filhos_de(arena, filho_item) {
+          argumentos = argumentos.acrescentar(valor_de(arena, filho_variante))
+        }
+        construtores = construtores.acrescentar(Construtor {
+          nome_valor: valor_de(arena, filho_item),
+          argumentos: argumentos,
+          linha: nó_filho.linha,
+          coluna: nó_filho.coluna
+        })
+      } senão {
+        se espécie_filho == "tipo" {
+          base = valor_de(arena, filho_item)
+        } senão {
+          base = base
+        }
+      }
+    }
+  }
+  retorne TipoDecl {
+    nome_valor: valor_de(arena, item),
+    espécie: caso espécie_item {
+      "tipo-registro" => "registro"
+      "tipo-variantes" => "variantes"
+      "tipo-distinto" => "distinto"
+      _ => "sem-corpo"
+    },
+    campos: campos,
+    construtores: construtores,
+    base: base,
+    linha: nó_item.linha,
+    coluna: nó_item.coluna
+  }
+}
+
+função montar_fun_decl(arena: Lista<NóArena>, item: Inteiro) -> FunDecl {
+  seja filhos_item = filhos_sem_marcador(arena, item)
+  seja nó_parâmetros = obter_inteiro(filhos_item, 0)
+  variável parâmetros: Lista<Campo> = []
+  para cada filho_parâmetro em filhos_de(arena, nó_parâmetros) {
+    seja nó_parâmetro = nó_em(arena, filho_parâmetro)
+    parâmetros = parâmetros.acrescentar(Campo {
+      nome_valor: valor_de(arena, filho_parâmetro),
+      tipo_valor: valor_de(arena, filho(arena, filho_parâmetro, 0)),
+      linha: nó_parâmetro.linha,
+      coluna: nó_parâmetro.coluna
+    })
+  }
+  seja nó_item = nó_em(arena, item)
+  retorne FunDecl {
+    nome_valor: valor_de(arena, item),
+    parâmetros: parâmetros,
+    retorno: valor_de(arena, obter_inteiro(filhos_item, 1)),
+    linha: nó_item.linha,
+    coluna: nó_item.coluna
+  }
+}
+
+função validar_declarações(contexto: Contexto, arena: Lista<NóArena>, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada item em filhos_de(arena, 0) {
+    seja espécie_item = espécie_de(arena, item)
+    seja nome_item = valor_de(arena, item)
+    se espécie_item == "tipo-sem-corpo" {
+      retorne Erro(erro_em(contexto, arena, item, "APR304", 0, "tipo sem registro, variantes ou distinto não existe; para dar significado a um tipo, use distinto", "registro, variantes ou distinto", nome_item, "tipo " + nome_item + " = distinto Texto"))
+    } senão {
+      se espécie_item == "tipo-registro" ou espécie_item == "tipo-variantes" ou
+        espécie_item == "tipo-distinto" {
+        seja declaração = tipo_declarado(tabelas, nome_item)
+        seja _tipo_ok = tente validar_tipo_decl(contexto, arena, item, declaração, tabelas, ambiente)
+      } senão {
+        se espécie_item == "função" {
+          seja declaração_função = função_declarada(tabelas, nome_item)
+          seja _função_ok = tente validar_fun_decl(contexto, arena, item, declaração_função, tabelas, ambiente)
+        } senão {
+          se espécie_item == "constante" {
+            seja filhos_item = filhos_sem_marcador(arena, item)
+            seja primeiro_filho = obter_inteiro(filhos_item, 0)
+            se espécie_de(arena, primeiro_filho) == "tipo" {
+              seja anotação = valor_de(arena, primeiro_filho)
+              seja _anotação_ok = tente validar_tipo_nó(contexto, arena, primeiro_filho, tabelas, ambiente)
+              se contém_capacidade(anotação) {
+                retorne Erro(erro_em(contexto, arena, item, "APR401", 0, "capacidade não se guarda em constante; só entra como parâmetro", "tipo de valor", anotação, ""))
+              } senão {
+                seja _segue = unidade
+              }
+            } senão {
+              seja _sem_anotação = unidade
+            }
+          } senão {
+            seja _outro_item = unidade
+          }
+        }
+      }
+    }
+  }
+  retorne Certo(unidade)
+}
+
+função validar_tipo_decl(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, declaração: TipoDecl, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada campo, índice_campo em declaração.campos {
+    para cada outro_campo, índice_outro em declaração.campos {
+      se índice_outro < índice_campo e outro_campo.nome_valor == campo.nome_valor {
+        retorne Erro(diagnosticar(contexto.fonte, "APR204", campo.linha, campo.coluna, campo.nome_valor.quantidade(), "nome repetido ou sombreamento: '" + campo.nome_valor + "'", "", "", ""))
+      } senão {
+        seja _segue_campo = unidade
+      }
+    }
+    seja _campo_tipo_ok = tente validar_tipo_texto(contexto, arena, item, campo.tipo_valor, tabelas, ambiente)
+    se é_tipo_função(campo.tipo_valor) {
+      retorne Erro(erro_em(contexto, arena, item, "APR310", 0, "função não se guarda em registro na v0.1", "tipo de valor", campo.tipo_valor, ""))
+    } senão {
+      se contém_capacidade(campo.tipo_valor) {
+        retorne Erro(erro_em(contexto, arena, item, "APR401", 0, "capacidade não se guarda em registro; só entra como parâmetro", "tipo de valor", campo.tipo_valor, ""))
+      } senão {
+        seja _campo_ok = unidade
+      }
+    }
+  }
+  para cada construtor, índice_construtor em declaração.construtores {
+    para cada outro_construtor, índice_outro_construtor em declaração.construtores {
+      se índice_outro_construtor < índice_construtor e
+        outro_construtor.nome_valor == construtor.nome_valor {
+        retorne Erro(diagnosticar(contexto.fonte, "APR204", construtor.linha, construtor.coluna, construtor.nome_valor.quantidade(), "nome repetido ou sombreamento: '" + construtor.nome_valor + "'", "", "", ""))
+      } senão {
+        seja _segue_construtor = unidade
+      }
+    }
+    seja _conteúdo_ok = tente validar_lista_tipos(contexto, arena, item, construtor.argumentos, tabelas, ambiente)
+  }
+  se declaração.espécie == "distinto" {
+    seja _base_ok = tente validar_tipo_texto(contexto, arena, item, declaração.base, tabelas, ambiente)
+    se contém_capacidade(declaração.base) {
+      retorne Erro(erro_em(contexto, arena, item, "APR401", 0, "capacidade não vira distinto; só entra como parâmetro", "tipo de valor", declaração.base, ""))
+    } senão {
+      seja _distinto_ok = unidade
+    }
+  } senão {
+    seja _não_distinto = unidade
+  }
+  retorne Certo(unidade)
+}
+
+função validar_fun_decl(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, declaração: FunDecl, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada parâmetro, índice_parâmetro em declaração.parâmetros {
+    para cada outro_parâmetro, índice_outro em declaração.parâmetros {
+      se índice_outro < índice_parâmetro e outro_parâmetro.nome_valor == parâmetro.nome_valor {
+        retorne Erro(diagnosticar(contexto.fonte, "APR204", declaração.linha, declaração.coluna, 6, "nome repetido ou sombreamento: '" + parâmetro.nome_valor + "'", "", "", ""))
+      } senão {
+        seja _segue_parâmetro = unidade
+      }
+    }
+    seja _parâmetro_tipo_ok = tente validar_tipo_texto(contexto, arena, item, parâmetro.tipo_valor, tabelas, ambiente)
+  }
+  seja _retorno_tipo_ok = tente validar_tipo_texto(contexto, arena, item, declaração.retorno, tabelas, ambiente)
+  retorne se declaração.nome_valor == "principal" {
+    validar_principal(contexto, arena, item, declaração)
+  } senão {
+    se é_capacidade(declaração.retorno) {
+      Erro(erro_em(contexto, arena, item, "APR401", 6, "capacidade não se devolve de função comum", "tipo de valor", declaração.retorno, ""))
+    } senão {
+      Certo(unidade)
+    }
+  }
+}
+
+função validar_principal(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, declaração: FunDecl) -> Resultado<Unidade, Texto> {
+  se tem_público(arena, item) {
+    retorne Erro(erro_em(contexto, arena, item, "APR404", 7, "principal não é público; quem chama é o hospedeiro", "função principal sem público", "público função principal", ""))
+  } senão {
+    seja _segue = unidade
+  }
+  para cada parâmetro em declaração.parâmetros {
+    se não é_capacidade(parâmetro.tipo_valor) {
+      retorne Erro(diagnosticar(contexto.fonte, "APR404", parâmetro.linha, parâmetro.coluna, parâmetro.nome_valor.quantidade(), "parâmetro de principal só pode ser capacidade: '" + parâmetro.nome_valor + "' é " + parâmetro.tipo_valor, "capacidade", parâmetro.tipo_valor, ""))
+    } senão {
+      seja _parâmetro_ok = unidade
+    }
+  }
+  se declaração.retorno != "Unidade" e
+    não (base_de(declaração.retorno) == "Resultado" e
+      obter_texto(argumentos_de(declaração.retorno), 0) == "Unidade") {
+    retorne Erro(erro_em(contexto, arena, item, "APR404", 6, "principal devolve Unidade ou Resultado<Unidade, E>", "Unidade ou Resultado<Unidade, E>", declaração.retorno, ""))
+  } senão {
+    seja _segue = unidade
+  }
+  retorne Certo(unidade)
+}
+
+// ------------------------------------------------------------------
+// Corpos, blocos e comandos
+
+função conferir_constante(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Lista<Ligação>, Texto> {
+  seja filhos_item = filhos_sem_marcador(arena, item)
+  seja primeiro_filho = obter_inteiro(filhos_item, 0)
+  seja tem_anotação = espécie_de(arena, primeiro_filho) == "tipo"
+  seja anotação = se tem_anotação {
+    valor_de(arena, primeiro_filho)
+  } senão {
+    ""
+  }
+  seja índice_valor = último_filho(arena, item)
+  seja _restrição_ok = tente conferir_valor_constante(contexto, arena, item, índice_valor, tabelas, ambiente)
+  seja conferido = tente conferir_expressão(contexto, arena, índice_valor, tabelas, ambiente, anotação)
+  se tem_anotação e não compatível(anotação, conferido.tipo_valor) {
+    retorne Erro(erro_tipo_diferente(contexto, arena, índice_valor, anotação, conferido.tipo_valor))
+  } senão {
+    seja _segue = unidade
+  }
+  seja índice_ligação = ligação_em(conferido.ambiente, valor_de(arena, item))
+  seja ligação = ligação_na(conferido.ambiente, índice_ligação)
+  retorne caso conferido.ambiente.definir(índice_ligação, Ligação {
+    nome_valor: ligação.nome_valor,
+    espécie: ligação.espécie,
+    tipo_valor: se tem_anotação {
+      anotação
+    } senão {
+      conferido.tipo_valor
+    },
+    usado: verdadeiro,
+    linha: ligação.linha,
+    coluna: ligação.coluna,
+    nível: ligação.nível
+  }) {
+    Algum(novo_ambiente) => Certo(novo_ambiente)
+    Nenhum => Certo(conferido.ambiente)
+  }
+}
+
+// Constante de módulo: só literais, coleções de literais,
+// construtores e funções de tipo do núcleo sobre literais.
+função conferir_valor_constante(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  seja espécie_nó = espécie_de(arena, índice)
+  retorne se espécie_nó == "inteiro" ou espécie_nó == "decimal" ou
+    espécie_nó == "flutuante" ou espécie_nó == "texto" ou
+    espécie_nó == "lógico" ou espécie_nó == "unidade" {
+    Certo(unidade)
+  } senão {
+    se espécie_nó == "nome" {
+      seja nome = valor_de(arena, índice)
+      se função_declarada(tabelas, nome).nome_valor != "" {
+        Erro(erro_em(contexto, arena, item, "APR104", 4, "constante de módulo não guarda função nem chama função", "literal ou construtor sobre literal", nome, ""))
+      } senão {
+        Certo(unidade)
+      }
+    } senão {
+      se espécie_nó == "lista" ou espécie_nó == "mapa" ou espécie_nó == "par" ou
+        espécie_nó == "registro-literal" ou espécie_nó == "campo-valor" {
+        seja _filhos_ok = tente conferir_filhos_constante(contexto, arena, item, filhos_de(arena, índice), tabelas, ambiente)
+        Certo(unidade)
+      } senão {
+        se espécie_nó == "chamada" {
+          seja nome_chamada = valor_de(arena, índice)
+          se função_declarada(tabelas, nome_chamada).nome_valor != "" {
+            Erro(erro_em(contexto, arena, item, "APR104", 4, "constante de módulo não chama função", "literal ou construtor sobre literal", nome_chamada, ""))
+          } senão {
+            seja _argumentos_ok = tente conferir_filhos_constante(contexto, arena, item, filhos_de(arena, índice), tabelas, ambiente)
+            Certo(unidade)
+          }
+        } senão {
+          se espécie_nó == "chamada-método" ou espécie_nó == "acesso" {
+            seja receptor = filho(arena, índice, 0)
+            se espécie_de(arena, receptor) == "nome" e
+              TIPOS_NUCLEO.conter(valor_de(arena, receptor)) {
+              seja argumentos = filhos_de(arena, índice).fatiar(1, filhos_de(arena, índice).quantidade())
+              seja _argumentos_método_ok = tente conferir_filhos_constante(contexto, arena, item, argumentos, tabelas, ambiente)
+              Certo(unidade)
+            } senão {
+              Erro(erro_em(contexto, arena, item, "APR104", 4, "constante de módulo só aceita literal, coleção de literais e construtor sobre literal", "literal ou construtor sobre literal", espécie_nó, ""))
+            }
+          } senão {
+            Erro(erro_em(contexto, arena, item, "APR104", 4, "constante de módulo só aceita literal, coleção de literais e construtor sobre literal", "literal ou construtor sobre literal", espécie_nó, ""))
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_filhos_constante(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, filhos: Lista<Inteiro>, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Unidade, Texto> {
+  para cada filho_constante em filhos {
+    seja _filho_ok = tente conferir_valor_constante(contexto, arena, item, filho_constante, tabelas, ambiente)
+  }
+  retorne Certo(unidade)
+}
+
+função conferir_função_item(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Lista<Ligação>, Texto> {
+  seja declaração = função_declarada(tabelas, valor_de(arena, item))
+  seja contexto_função = contexto_novo(contexto.fonte, declaração.retorno, declaração.nome_valor, falso, verdadeiro)
+  variável ambiente_local: Lista<Ligação> = ambiente
+  para cada parâmetro em declaração.parâmetros {
+    ambiente_local = ambiente_local.acrescentar(Ligação {
+      nome_valor: parâmetro.nome_valor,
+      espécie: "parâmetro",
+      tipo_valor: parâmetro.tipo_valor,
+      usado: falso,
+      linha: parâmetro.linha,
+      coluna: parâmetro.coluna,
+      nível: 0
+    })
+  }
+  seja bloco_lido = tente conferir_bloco(contexto_função, arena, último_filho(arena, item), tabelas, ambiente_local, "comandos", "")
+  se declaração.retorno != "Unidade" e não bloco_lido.garante {
+    retorne Erro(erro_em(contexto, arena, item, "APR501", 6, "caminho da função '" + declaração.nome_valor + "' cai fora sem retorne", "retorne em todo caminho", "fim do bloco", ""))
+  } senão {
+    seja _segue = unidade
+  }
+  seja _parâmetros_usados = tente conferir_não_usados(contexto_função, bloco_lido.ambiente, ambiente.quantidade())
+  retorne Certo(bloco_lido.ambiente.fatiar(0, ambiente.quantidade()))
+}
+
+função conferir_teste_item(contexto: Contexto, arena: Lista<NóArena>, item: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Lista<Ligação>, Texto> {
+  seja contexto_teste = contexto_novo(contexto.fonte, "", "", verdadeiro, falso)
+  seja bloco_lido = tente conferir_bloco(contexto_teste, arena, último_filho(arena, item), tabelas, ambiente, "comandos", "")
+  retorne Certo(bloco_lido.ambiente.fatiar(0, ambiente.quantidade()))
+}
+
+função é_espécie_comando(espécie: Texto) -> Lógico {
+  retorne espécie == "seja" ou espécie == "variável" ou
+    espécie == "atribuição" ou espécie == "retorne" ou
+    espécie == "verifique" ou espécie == "para-cada" ou
+    espécie == "pare" ou espécie == "continue"
+}
+
+função conferir_bloco(contexto: Contexto, arena: Lista<NóArena>, índice_bloco: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, modo: Texto, esperado: Texto) -> Resultado<ParBloco, Texto> {
+  seja marca = ambiente.quantidade()
+  seja comandos = filhos_de(arena, índice_bloco)
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  variável garante: Lógico = falso
+  variável tipo_final: Texto = "Unidade"
+  para cada comando, posição em comandos {
+    seja esperado_comando = se modo == "valor" e posição == comandos.quantidade() - 1 {
+      esperado
+    } senão {
+      ""
+    }
+    seja conferido = tente conferir_comando(contexto, arena, comando, tabelas, ambiente_atual, esperado_comando)
+    ambiente_atual = conferido.ambiente
+    se conferido.garante {
+      garante = verdadeiro
+    } senão {
+      garante = garante
+    }
+    tipo_final = conferido.tipo_valor
+    seja é_final_valor = modo == "valor" e posição == comandos.quantidade() - 1
+    se não é_espécie_comando(espécie_de(arena, comando)) e não é_final_valor e
+      conferido.tipo_valor != "Unidade" e conferido.tipo_valor != "retorna" e
+      conferido.tipo_valor != "?" {
+      seja mensagem = se base_de(conferido.tipo_valor) == "Resultado" ou
+        base_de(conferido.tipo_valor) == "Opcional" {
+        "valor descartado (Resultado/Opcional ignorado deve ser tratado com caso ou tente): " + conferido.tipo_valor
+      } senão {
+        "valor descartado: " + conferido.tipo_valor
+      }
+      retorne Erro(erro_em(contexto, arena, comando, "APR502", 1, mensagem, "Unidade ou valor tratado", conferido.tipo_valor, ""))
+    } senão {
+      garante = garante
+    }
+  }
+  seja _usados_ok = tente conferir_não_usados(contexto, ambiente_atual, marca)
+  retorne Certo(ParBloco {
+    tipo_valor: se modo == "valor" {
+      tipo_final
+    } senão {
+      "Unidade"
+    },
+    ambiente: ambiente_atual.fatiar(0, marca),
+    garante: garante
+  })
+}
+
+função conferir_comando(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado_final: Texto) -> Resultado<ParComando, Texto> {
+  seja espécie_comando = espécie_de(arena, índice)
+  retorne se espécie_comando == "seja" ou espécie_comando == "variável" {
+    conferir_declaração_local(contexto, arena, índice, tabelas, ambiente)
+  } senão {
+    se espécie_comando == "atribuição" {
+      conferir_atribuição(contexto, arena, índice, tabelas, ambiente)
+    } senão {
+      se espécie_comando == "retorne" {
+        se não contexto.em_função {
+          Erro(erro_em(contexto, arena, índice, "APR104", 7, "retorne só dentro de função", "função", "teste ou módulo", ""))
+        } senão {
+          seja conferido = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, contexto.retorno)
+          se não compatível(contexto.retorno, conferido.tipo_valor) {
+            Erro(erro_tipo_diferente(contexto, arena, filho(arena, índice, 0), contexto.retorno, conferido.tipo_valor))
+          } senão {
+            Certo(ParComando { ambiente: conferido.ambiente, garante: verdadeiro, tipo_valor: "retorna" })
+          }
+        }
+      } senão {
+        se espécie_comando == "verifique" {
+          se não contexto.em_teste {
+            Erro(erro_em(contexto, arena, índice, "APR503", 9, "verifique só dentro de teste", "bloco teste", "função", ""))
+          } senão {
+            seja conferido_verifique = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, "Lógico")
+            se não compatível("Lógico", conferido_verifique.tipo_valor) {
+              Erro(erro_em(contexto, arena, filho(arena, índice, 0), "APR503", 0, "verifique pede expressão Lógico", "Lógico", conferido_verifique.tipo_valor, ""))
+            } senão {
+              Certo(ParComando { ambiente: conferido_verifique.ambiente, garante: falso, tipo_valor: "Unidade" })
+            }
+          }
+        } senão {
+          se espécie_comando == "para-cada" {
+            conferir_para_cada(contexto, arena, índice, tabelas, ambiente)
+          } senão {
+            se espécie_comando == "pare" ou espécie_comando == "continue" {
+              se contexto.laços == 0 {
+                Erro(erro_em(contexto, arena, índice, "APR509", 0, espécie_comando + " fora de para cada", "para cada", espécie_comando, ""))
+              } senão {
+                Certo(ParComando { ambiente: ambiente, garante: falso, tipo_valor: "retorna" })
+              }
+            } senão {
+              seja conferido_expressão = tente conferir_expressão(contexto, arena, índice, tabelas, ambiente, esperado_final)
+              Certo(ParComando {
+                ambiente: conferido_expressão.ambiente,
+                garante: conferido_expressão.tipo_valor == "retorna",
+                tipo_valor: conferido_expressão.tipo_valor
+              })
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_declaração_local(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParComando, Texto> {
+  seja nome = valor_de(arena, índice)
+  seja filhos_declaração = filhos_de(arena, índice)
+  seja primeiro_filho = obter_inteiro(filhos_declaração, 0)
+  seja tem_anotação = espécie_de(arena, primeiro_filho) == "tipo"
+  seja anotação = se tem_anotação {
+    valor_de(arena, primeiro_filho)
+  } senão {
+    ""
+  }
+  se nome != "_" e nome_local_existe(ambiente, nome) {
+    retorne Erro(erro_em(contexto, arena, índice, "APR204", espécie_de(arena, índice).quantidade(), "nome repetido ou sombreamento: '" + nome + "'", "", "", ""))
+  } senão {
+    seja _segue = unidade
+  }
+  se tem_anotação {
+    seja _anotação_ok = tente validar_tipo_nó(contexto, arena, primeiro_filho, tabelas, ambiente)
+  } senão {
+    seja _sem_anotação = unidade
+  }
+  seja índice_valor = último_filho(arena, índice)
+  seja conferido = tente conferir_expressão(contexto, arena, índice_valor, tabelas, ambiente, anotação)
+  se tem_anotação e não compatível(anotação, conferido.tipo_valor) {
+    retorne Erro(erro_tipo_diferente(contexto, arena, índice_valor, anotação, conferido.tipo_valor))
+  } senão {
+    seja _segue = unidade
+  }
+  seja nó_declaração = nó_em(arena, índice)
+  seja ambiente_novo = se nome == "_" {
+    conferido.ambiente
+  } senão {
+    conferido.ambiente.acrescentar(Ligação {
+      nome_valor: nome,
+      espécie: espécie_de(arena, índice),
+      tipo_valor: se tem_anotação {
+        anotação
+      } senão {
+        conferido.tipo_valor
+      },
+      usado: falso,
+      linha: nó_declaração.linha,
+      coluna: nó_declaração.coluna,
+      nível: contexto.nível
+    })
+  }
+  retorne Certo(ParComando { ambiente: ambiente_novo, garante: falso, tipo_valor: "Unidade" })
+}
+
+função conferir_atribuição(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParComando, Texto> {
+  seja nome = valor_de(arena, índice)
+  seja índice_ligação = ligação_em(ambiente, nome)
+  seja ligação = ligação_na(ambiente, índice_ligação)
+  retorne se índice_ligação < 0 ou ligação.espécie != "variável" {
+    Erro(erro_em(contexto, arena, índice, "APR504", nome.quantidade(), "atribuição só sobre variável local: '" + nome + "' não é", "variável local", nome, ""))
+  } senão {
+    seja conferido = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, ligação.tipo_valor)
+    se não compatível(ligação.tipo_valor, conferido.tipo_valor) {
+      Erro(erro_tipo_diferente(contexto, arena, filho(arena, índice, 0), ligação.tipo_valor, conferido.tipo_valor))
+    } senão {
+      Certo(ParComando {
+        ambiente: marcar_usado(conferido.ambiente, ligação_em(conferido.ambiente, nome)),
+        garante: falso,
+        tipo_valor: "Unidade"
+      })
+    }
+  }
+}
+
+função conferir_para_cada(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParComando, Texto> {
+  seja nomes = valor_de(arena, índice).separar(",")
+  seja nome_item = obter_texto(nomes, 0)
+  seja nome_índice = obter_texto(nomes, 1)
+  seja conferido_coleção = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, "")
+  seja tipo_coleção = conferido_coleção.tipo_valor
+  seja tipo_elemento = se base_de(tipo_coleção) == "Lista" {
+    obter_texto(argumentos_de(tipo_coleção), 0)
+  } senão {
+    se tipo_coleção == "Intervalo" {
+      "Inteiro"
+    } senão {
+      se base_de(tipo_coleção) == "Grade" {
+        "Lista<" + obter_texto(argumentos_de(tipo_coleção), 0) + ">"
+      } senão {
+        se tipo_coleção == "?" {
+          "?"
+        } senão {
+          ""
+        }
+      }
+    }
+  }
+  retorne se tipo_elemento == "" {
+    Erro(erro_em(contexto, arena, índice, "APR321", 4, "para cada só itera Lista, Intervalo e Grade", "Lista, Intervalo ou Grade", tipo_coleção, ""))
+  } senão {
+    se nome_item != "_" e nome_local_existe(conferido_coleção.ambiente, nome_item) {
+      Erro(erro_em(contexto, arena, índice, "APR204", 4, "nome repetido ou sombreamento: '" + nome_item + "'", "", "", ""))
+    } senão {
+      se nome_índice != "" e nome_índice != "_" e
+        (nome_índice == nome_item ou nome_local_existe(conferido_coleção.ambiente, nome_índice)) {
+        Erro(erro_em(contexto, arena, índice, "APR204", 4, "nome repetido ou sombreamento: '" + nome_índice + "'", "", "", ""))
+      } senão {
+        seja nó_para = nó_em(arena, índice)
+        variável ambiente_laço: Lista<Ligação> = conferido_coleção.ambiente
+        se nome_item != "_" {
+          ambiente_laço = ambiente_laço.acrescentar(Ligação {
+            nome_valor: nome_item,
+            espécie: "para-cada",
+            tipo_valor: tipo_elemento,
+            usado: falso,
+            linha: nó_para.linha,
+            coluna: nó_para.coluna,
+            nível: contexto.nível
+          })
+        } senão {
+          ambiente_laço = ambiente_laço
+        }
+        se nome_índice != "" e nome_índice != "_" {
+          ambiente_laço = ambiente_laço.acrescentar(Ligação {
+            nome_valor: nome_índice,
+            espécie: "para-cada",
+            tipo_valor: "Inteiro",
+            usado: falso,
+            linha: nó_para.linha,
+            coluna: nó_para.coluna,
+            nível: contexto.nível
+          })
+        } senão {
+          ambiente_laço = ambiente_laço
+        }
+        seja contexto_laço = contexto_com(contexto, contexto.laços + 1, contexto.nível, contexto.em_resultado)
+        seja bloco_lido = tente conferir_bloco(contexto_laço, arena, filho(arena, índice, 1), tabelas, ambiente_laço, "comandos", "")
+        seja _laço_usados = tente conferir_não_usados(contexto, bloco_lido.ambiente, ambiente.quantidade())
+        Certo(ParComando {
+          ambiente: bloco_lido.ambiente.fatiar(0, ambiente.quantidade()),
+          garante: falso,
+          tipo_valor: "Unidade"
+        })
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Expressões
+
+função assinatura_texto(parâmetros: Lista<Campo>, retorno: Texto) -> Texto {
+  variável tipos: Lista<Texto> = []
+  para cada parâmetro em parâmetros {
+    tipos = tipos.acrescentar(parâmetro.tipo_valor)
+  }
+  retorne "(" + juntar_textos(tipos, ",") + ")->" + retorno
+}
+
+função construtor_do_tipo(declaração: TipoDecl, nome: Texto) -> Construtor {
+  variável achado: Construtor = Construtor {
+    nome_valor: "",
+    argumentos: [],
+    linha: 1,
+    coluna: 1
+  }
+  para cada construtor em declaração.construtores {
+    se construtor.nome_valor == nome {
+      achado = construtor
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+// Resolve construtor sem qualificação pelo tipo esperado ou pela
+// unicidade; espécie "ambíguo" ou "desconhecido" quando não resolve.
+função resolver_construtor(tabelas: Tabelas, nome: Texto, esperado: Texto) -> TipoDecl {
+  variável candidatos: Lista<TipoDecl> = []
+  para cada declaração em tabelas.tipos {
+    se construtor_do_tipo(declaração, nome).nome_valor != "" {
+      candidatos = candidatos.acrescentar(declaração)
+    } senão {
+      candidatos = candidatos
+    }
+  }
+  variável escolhido: TipoDecl = TipoDecl {
+    nome_valor: "",
+    espécie: "desconhecido",
+    campos: [],
+    construtores: [],
+    base: "",
+    linha: 1,
+    coluna: 1
+  }
+  para cada candidato em candidatos {
+    se candidato.nome_valor == base_de(esperado) {
+      escolhido = candidato
+    } senão {
+      escolhido = escolhido
+    }
+  }
+  retorne se escolhido.nome_valor != "" {
+    escolhido
+  } senão {
+    se candidatos.quantidade() == 1 {
+      caso candidatos.obter(0) {
+        Algum(único) => único
+        Nenhum => escolhido
+      }
+    } senão {
+      se candidatos.quantidade() > 1 {
+        TipoDecl {
+          nome_valor: "",
+          espécie: "ambíguo",
+          campos: [],
+          construtores: [],
+          base: "",
+          linha: 1,
+          coluna: 1
+        }
+      } senão {
+        escolhido
+      }
+    }
+  }
+}
+
+função conferir_argumentos(contexto: Contexto, arena: Lista<NóArena>, argumentos: Lista<Inteiro>, tipos_parâmetros: Lista<Texto>, tabelas: Tabelas, ambiente: Lista<Ligação>, código_diferença: Texto) -> Resultado<Lista<Ligação>, Texto> {
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  para cada argumento, índice em argumentos {
+    seja tipo_parâmetro = obter_texto(tipos_parâmetros, índice)
+    seja conferido = tente conferir_expressão(contexto, arena, argumento, tabelas, ambiente_atual, tipo_parâmetro)
+    ambiente_atual = conferido.ambiente
+    se não compatível(tipo_parâmetro, conferido.tipo_valor) {
+      retorne Erro(erro_em(contexto, arena, argumento, código_diferença, 0, "esperado " + tipo_parâmetro + ", encontrado " + conferido.tipo_valor, tipo_parâmetro, conferido.tipo_valor, ""))
+    } senão {
+      ambiente_atual = ambiente_atual
+    }
+  }
+  retorne Certo(ambiente_atual)
+}
+
+função erro_quantidade_argumentos(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, esperado: Inteiro, encontrado: Inteiro) -> Texto {
+  retorne erro_em(contexto, arena, índice, "APR319", 0, "quantidade de argumentos diferente da assinatura: esperado " + esperado.para_texto() + ", encontrado " + encontrado.para_texto(), esperado.para_texto() + " argumento(s)", encontrado.para_texto() + " argumento(s)", "")
+}
+
+função conferir_expressão(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja espécie_nó = espécie_de(arena, índice)
+  retorne se espécie_nó == "inteiro" {
+    Certo(ParTipo {
+      tipo_valor: se esperado == "Decimal" e valor_de(arena, índice).conter(" ") {
+        "Decimal"
+      } senão {
+        "Inteiro"
+      },
+      ambiente: ambiente
+    })
+  } senão {
+    se espécie_nó == "decimal" {
+      Certo(ParTipo { tipo_valor: "Decimal", ambiente: ambiente })
+    } senão {
+      se espécie_nó == "flutuante" {
+        Certo(ParTipo { tipo_valor: "Flutuante", ambiente: ambiente })
+      } senão {
+        se espécie_nó == "texto" {
+          Certo(ParTipo { tipo_valor: "Texto", ambiente: ambiente })
+        } senão {
+          se espécie_nó == "lógico" {
+            Certo(ParTipo { tipo_valor: "Lógico", ambiente: ambiente })
+          } senão {
+            se espécie_nó == "unidade" {
+              Certo(ParTipo { tipo_valor: "Unidade", ambiente: ambiente })
+            } senão {
+              se espécie_nó == "nome" {
+                conferir_nome(contexto, arena, índice, tabelas, ambiente, esperado)
+              } senão {
+                se espécie_nó == "chamada" {
+                  conferir_chamada(contexto, arena, índice, tabelas, ambiente, esperado)
+                } senão {
+                  se espécie_nó == "acesso" ou espécie_nó == "chamada-método" {
+                    conferir_acesso_ou_método(contexto, arena, índice, tabelas, ambiente, esperado)
+                  } senão {
+                    se espécie_nó == "binário" {
+                      conferir_binário(contexto, arena, índice, tabelas, ambiente, esperado)
+                    } senão {
+                      se espécie_nó == "unário" {
+                        conferir_unário(contexto, arena, índice, tabelas, ambiente, esperado)
+                      } senão {
+                        se espécie_nó == "se" {
+                          conferir_se(contexto, arena, índice, tabelas, ambiente, esperado)
+                        } senão {
+                          se espécie_nó == "caso" {
+                            conferir_caso(contexto, arena, índice, tabelas, ambiente, esperado)
+                          } senão {
+                            se espécie_nó == "tente" {
+                              conferir_tente(contexto, arena, índice, tabelas, ambiente)
+                            } senão {
+                              se espécie_nó == "resultado" {
+                                conferir_resultado(contexto, arena, índice, tabelas, ambiente)
+                              } senão {
+                                se espécie_nó == "função-anônima" {
+                                  conferir_anônima(contexto, arena, índice, tabelas, ambiente, esperado)
+                                } senão {
+                                  se espécie_nó == "lista" {
+                                    conferir_lista(contexto, arena, índice, tabelas, ambiente, esperado)
+                                  } senão {
+                                    se espécie_nó == "mapa" {
+                                      conferir_mapa(contexto, arena, índice, tabelas, ambiente, esperado)
+                                    } senão {
+                                      se espécie_nó == "registro-literal" {
+                                        conferir_registro_literal(contexto, arena, índice, tabelas, ambiente)
+                                      } senão {
+                                        se espécie_nó == "com" {
+                                          conferir_com(contexto, arena, índice, tabelas, ambiente)
+                                        } senão {
+                                          Erro(erro_em(contexto, arena, índice, "APR104", 0, "construção fora da gramática: esperado expressão", "expressão", espécie_nó, ""))
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_nome(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja nome = valor_de(arena, índice)
+  seja índice_ligação = ligação_em(ambiente, nome)
+  retorne se índice_ligação >= 0 {
+    seja ligação = ligação_na(ambiente, índice_ligação)
+    se ligação.espécie == "variável" e ligação.nível < contexto.nível {
+      Erro(erro_em(contexto, arena, índice, "APR507", nome.quantidade(), "função anônima capturando variável '" + nome + "'", "seja ou parâmetro capturado", "variável", ""))
+    } senão {
+      Certo(ParTipo {
+        tipo_valor: ligação.tipo_valor,
+        ambiente: marcar_usado(ambiente, índice_ligação)
+      })
+    }
+  } senão {
+    seja declaração_função = função_declarada(tabelas, nome)
+    se declaração_função.nome_valor != "" {
+      Certo(ParTipo {
+        tipo_valor: assinatura_texto(declaração_função.parâmetros, declaração_função.retorno),
+        ambiente: ambiente
+      })
+    } senão {
+      seja declaração_construtor = resolver_construtor(tabelas, nome, esperado)
+      se declaração_construtor.espécie == "ambíguo" {
+        Erro(erro_em(contexto, arena, índice, "APR303", nome.quantidade(), "construtor de variante sem tipo conhecido nem qualificação: '" + nome + "'", "tipo esperado ou construtor qualificado", nome, ""))
+      } senão {
+        se declaração_construtor.espécie == "desconhecido" {
+          Erro(erro_em(contexto, arena, índice, "APR207", nome.quantidade(), "nome não declarado: '" + nome + "'", "nome declarado", nome, ""))
+        } senão {
+          seja construtor = construtor_do_tipo(declaração_construtor, nome)
+          se construtor.argumentos.quantidade() > 0 {
+            Erro(erro_quantidade_argumentos(contexto, arena, índice, construtor.argumentos.quantidade(), 0))
+          } senão {
+            Certo(ParTipo {
+              tipo_valor: se compatível(esperado, declaração_construtor.nome_valor) e esperado != "" {
+                esperado
+              } senão {
+                se declaração_construtor.nome_valor == "Opcional" {
+                  "Opcional<?>"
+                } senão {
+                  declaração_construtor.nome_valor
+                }
+              },
+              ambiente: ambiente
+            })
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_chamada(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja nome = valor_de(arena, índice)
+  seja argumentos = filhos_de(arena, índice)
+  seja índice_ligação = ligação_em(ambiente, nome)
+  retorne se nome == "Certo" ou nome == "Erro" ou nome == "Algum" {
+    conferir_chamada_núcleo(contexto, arena, índice, nome, argumentos, tabelas, ambiente, esperado)
+  } senão {
+    se índice_ligação >= 0 {
+      seja ligação = ligação_na(ambiente, índice_ligação)
+      se ligação.espécie == "variável" e ligação.nível < contexto.nível {
+        Erro(erro_em(contexto, arena, índice, "APR507", nome.quantidade(), "função anônima capturando variável '" + nome + "'", "seja ou parâmetro capturado", "variável", ""))
+      } senão {
+        se é_tipo_função(ligação.tipo_valor) {
+          seja parâmetros = parâmetros_função(ligação.tipo_valor)
+          se argumentos.quantidade() != parâmetros.quantidade() {
+            Erro(erro_quantidade_argumentos(contexto, arena, índice, parâmetros.quantidade(), argumentos.quantidade()))
+          } senão {
+            seja ambiente_argumentos = tente conferir_argumentos(contexto, arena, argumentos, parâmetros, tabelas, marcar_usado(ambiente, índice_ligação), "APR318")
+            Certo(ParTipo {
+              tipo_valor: retorno_função(ligação.tipo_valor),
+              ambiente: ambiente_argumentos
+            })
+          }
+        } senão {
+          se ligação.tipo_valor == "?" {
+            seja ambiente_argumentos_desconhecido = tente conferir_argumentos(contexto, arena, argumentos, Lista.repetir("?", argumentos.quantidade()), tabelas, marcar_usado(ambiente, índice_ligação), "APR318")
+            Certo(ParTipo { tipo_valor: "?", ambiente: ambiente_argumentos_desconhecido })
+          } senão {
+            Erro(erro_em(contexto, arena, índice, "APR308", nome.quantidade(), "chamar valor que não é função: '" + nome + "' é " + ligação.tipo_valor, "função", ligação.tipo_valor, ""))
+          }
+        }
+      }
+    } senão {
+      seja declaração_função = função_declarada(tabelas, nome)
+      se declaração_função.nome_valor != "" {
+        variável tipos_parâmetros: Lista<Texto> = []
+        para cada parâmetro em declaração_função.parâmetros {
+          tipos_parâmetros = tipos_parâmetros.acrescentar(parâmetro.tipo_valor)
+        }
+        se argumentos.quantidade() != tipos_parâmetros.quantidade() {
+          Erro(erro_quantidade_argumentos(contexto, arena, índice, tipos_parâmetros.quantidade(), argumentos.quantidade()))
+        } senão {
+          seja ambiente_argumentos_função = tente conferir_argumentos(contexto, arena, argumentos, tipos_parâmetros, tabelas, ambiente, "APR318")
+          Certo(ParTipo { tipo_valor: declaração_função.retorno, ambiente: ambiente_argumentos_função })
+        }
+      } senão {
+        seja declaração_tipo = tipo_declarado(tabelas, nome)
+        se declaração_tipo.espécie == "distinto" {
+          se argumentos.quantidade() != 1 {
+            Erro(erro_quantidade_argumentos(contexto, arena, índice, 1, argumentos.quantidade()))
+          } senão {
+            seja ambiente_argumento_distinto = tente conferir_argumentos(contexto, arena, argumentos, [declaração_tipo.base], tabelas, ambiente, "APR305")
+            Certo(ParTipo { tipo_valor: nome, ambiente: ambiente_argumento_distinto })
+          }
+        } senão {
+          seja declaração_construtor = resolver_construtor(tabelas, nome, esperado)
+          se declaração_construtor.espécie == "ambíguo" {
+            Erro(erro_em(contexto, arena, índice, "APR303", nome.quantidade(), "construtor de variante sem tipo conhecido nem qualificação: '" + nome + "'", "tipo esperado ou construtor qualificado", nome, ""))
+          } senão {
+            se declaração_construtor.espécie == "desconhecido" {
+              se declaração_tipo.nome_valor != "" ou TIPOS_NUCLEO.conter(nome) {
+                Erro(erro_em(contexto, arena, índice, "APR308", nome.quantidade(), "chamar tipo que não é distinto nem construtor: '" + nome + "'", "função ou construtor", nome, ""))
+              } senão {
+                Erro(erro_em(contexto, arena, índice, "APR207", nome.quantidade(), "nome não declarado: '" + nome + "'", "nome declarado", nome, ""))
+              }
+            } senão {
+              seja construtor = construtor_do_tipo(declaração_construtor, nome)
+              se argumentos.quantidade() != construtor.argumentos.quantidade() {
+                Erro(erro_quantidade_argumentos(contexto, arena, índice, construtor.argumentos.quantidade(), argumentos.quantidade()))
+              } senão {
+                seja ambiente_argumentos_construtor = tente conferir_argumentos(contexto, arena, argumentos, construtor.argumentos, tabelas, ambiente, "APR305")
+                Certo(ParTipo {
+                  tipo_valor: se compatível(esperado, declaração_construtor.nome_valor) e esperado != "" {
+                    esperado
+                  } senão {
+                    declaração_construtor.nome_valor
+                  },
+                  ambiente: ambiente_argumentos_construtor
+                })
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_chamada_núcleo(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, nome: Texto, argumentos: Lista<Inteiro>, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  retorne se argumentos.quantidade() != 1 {
+    Erro(erro_quantidade_argumentos(contexto, arena, índice, 1, argumentos.quantidade()))
+  } senão {
+    seja argumento = obter_inteiro(argumentos, 0)
+    seja esperado_argumento = se nome == "Certo" e base_de(esperado) == "Resultado" {
+      obter_texto(argumentos_de(esperado), 0)
+    } senão {
+      se nome == "Erro" e base_de(esperado) == "Resultado" {
+        obter_texto(argumentos_de(esperado), 1)
+      } senão {
+        se nome == "Algum" e base_de(esperado) == "Opcional" {
+          obter_texto(argumentos_de(esperado), 0)
+        } senão {
+          ""
+        }
+      }
+    }
+    seja conferido = tente conferir_expressão(contexto, arena, argumento, tabelas, ambiente, esperado_argumento)
+    se esperado_argumento != "" e não compatível(esperado_argumento, conferido.tipo_valor) {
+      Erro(erro_tipo_diferente(contexto, arena, argumento, esperado_argumento, conferido.tipo_valor))
+    } senão {
+      Certo(ParTipo {
+        tipo_valor: se nome == "Certo" {
+          se base_de(esperado) == "Resultado" {
+            esperado
+          } senão {
+            "Resultado<" + conferido.tipo_valor + ",?>"
+          }
+        } senão {
+          se nome == "Erro" {
+            se base_de(esperado) == "Resultado" {
+              esperado
+            } senão {
+              "Resultado<?," + conferido.tipo_valor + ">"
+            }
+          } senão {
+            se base_de(esperado) == "Opcional" {
+              esperado
+            } senão {
+              "Opcional<" + conferido.tipo_valor + ">"
+            }
+          }
+        },
+        ambiente: conferido.ambiente
+      })
+    }
+  }
+}
+
+função capacidade_do_método(método: Texto, receptor_nome: Texto) -> Texto {
+  retorne caso método {
+    "ler_texto" => "LeituraDeArquivos"
+    "ler_octetos" => "LeituraDeArquivos"
+    "existe" => "LeituraDeArquivos"
+    "listar" => "LeituraDeArquivos"
+    "escrever_texto" => "EscritaDeArquivos"
+    "escrever_octetos" => "EscritaDeArquivos"
+    "apagar" => "EscritaDeArquivos"
+    "criar_pasta" => "EscritaDeArquivos"
+    "mudar_nome" => "EscritaDeArquivos"
+    "buscar_texto" => "Rede"
+    "enviar_texto" => "Rede"
+    "agora" => "Relógio"
+    "hoje" => "Relógio"
+    "flutuante" => "Aleatório"
+    "inteiro_entre" => "Aleatório"
+    "escolher" => "Aleatório"
+    "embaralhar" => "Aleatório"
+    "registrar" => "Diário"
+    "avisar" => "Diário"
+    "lista" => "Argumentos"
+    "restritos_ao_vocabulario" => "Argumentos"
+    "abrir" => "Estrangeiras"
+    "restritas_a" => "Estrangeiras"
+    "restrita_a" => se receptor_nome.conter("escrita") {
+      "EscritaDeArquivos"
+    } senão {
+      se receptor_nome.conter("rede") {
+        "Rede"
+      } senão {
+        se receptor_nome.conter("ambiente") {
+          "Ambiente"
+        } senão {
+          "LeituraDeArquivos"
+        }
+      }
+    }
+    "obter" => se receptor_nome.conter("ambiente") {
+      "Ambiente"
+    } senão {
+      ""
+    }
+    _ => ""
+  }
+}
+
+função erro_sem_capacidade(contexto: Contexto, arena: Lista<NóArena>, índice_receptor: Inteiro, receptor_nome: Texto, método: Texto, capacidade: Texto) -> Texto {
+  seja função_atual = se contexto.função_atual != "" {
+    contexto.função_atual
+  } senão {
+    "principal"
+  }
+  retorne erro_em(contexto, arena, índice_receptor, "APR402",
+    receptor_nome.quantidade() + método.quantidade() + 1,
+    "efeito não declarado: '" + receptor_nome + "." + método + "' exige capacidade como parâmetro",
+    "parâmetro '" + receptor_nome + ": " + capacidade + "' na função '" + função_atual + "'",
+    "nenhum parâmetro de capacidade",
+    "função " + função_atual + "(" + receptor_nome + ": " + capacidade + ")")
+}
+
+função é_tipo_conhecido(tabelas: Tabelas, ambiente: Lista<Ligação>, nome: Texto) -> Lógico {
+  seja índice_importado = ligação_em(ambiente, nome)
+  retorne TIPOS_NUCLEO.conter(nome) ou tipo_declarado(tabelas, nome).nome_valor != "" ou
+    (índice_importado >= 0 e ligação_na(ambiente, índice_importado).espécie == "importado")
+}
+
+função conferir_acesso_ou_método(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja método = valor_de(arena, índice)
+  seja receptor = filho(arena, índice, 0)
+  seja é_chamada = espécie_de(arena, índice) == "chamada-método"
+  retorne se espécie_de(arena, receptor) == "nome" e
+    ligação_em(ambiente, valor_de(arena, receptor)) < 0 e
+    função_declarada(tabelas, valor_de(arena, receptor)).nome_valor == "" {
+    seja receptor_nome = valor_de(arena, receptor)
+    se é_tipo_conhecido(tabelas, ambiente, receptor_nome) {
+      conferir_qualificado(contexto, arena, índice, receptor_nome, método, é_chamada, tabelas, ambiente, esperado)
+    } senão {
+      seja declaração_construtor = resolver_construtor(tabelas, receptor_nome, "")
+      se declaração_construtor.nome_valor != "" {
+        conferir_método_sobre_tipo(contexto, arena, índice, método, é_chamada, declaração_construtor.nome_valor, tabelas, ambiente, esperado)
+      } senão {
+        seja capacidade = capacidade_do_método(método, receptor_nome)
+        se capacidade != "" {
+          Erro(erro_sem_capacidade(contexto, arena, receptor, receptor_nome, método, capacidade))
+        } senão {
+          Erro(erro_em(contexto, arena, receptor, "APR207", receptor_nome.quantidade(), "nome não declarado: '" + receptor_nome + "'", "nome declarado", receptor_nome, ""))
+        }
+      }
+    }
+  } senão {
+    seja conferido_receptor = tente conferir_expressão(contexto, arena, receptor, tabelas, ambiente, "")
+    conferir_método_sobre_tipo(contexto, arena, índice, método, é_chamada, conferido_receptor.tipo_valor, tabelas, conferido_receptor.ambiente, esperado)
+  }
+}
+
+// Receptor é nome de tipo: construtor qualificado ou função de tipo.
+função conferir_qualificado(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipo_nome: Texto, método: Texto, é_chamada: Lógico, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja declaração = tipo_declarado(tabelas, tipo_nome)
+  seja construtor = construtor_do_tipo(declaração, método)
+  seja argumentos = filhos_de(arena, índice).fatiar(1, filhos_de(arena, índice).quantidade())
+  retorne se construtor.nome_valor != "" {
+    se é_chamada {
+      se argumentos.quantidade() != construtor.argumentos.quantidade() {
+        Erro(erro_quantidade_argumentos(contexto, arena, índice, construtor.argumentos.quantidade(), argumentos.quantidade()))
+      } senão {
+        seja ambiente_argumentos = tente conferir_argumentos(contexto, arena, argumentos, construtor.argumentos, tabelas, ambiente, "APR305")
+        Certo(ParTipo {
+          tipo_valor: se compatível(esperado, tipo_nome) e esperado != "" {
+            esperado
+          } senão {
+            tipo_nome
+          },
+          ambiente: ambiente_argumentos
+        })
+      }
+    } senão {
+      se construtor.argumentos.quantidade() > 0 {
+        Erro(erro_quantidade_argumentos(contexto, arena, índice, construtor.argumentos.quantidade(), 0))
+      } senão {
+        Certo(ParTipo {
+          tipo_valor: se compatível(esperado, tipo_nome) e esperado != "" {
+            esperado
+          } senão {
+            tipo_nome
+          },
+          ambiente: ambiente
+        })
+      }
+    }
+  } senão {
+    se é_chamada {
+      conferir_chamada_tabela(contexto, arena, índice, tipo_nome, método, argumentos, tabelas, ambiente, esperado)
+    } senão {
+      seja assinatura = caso tabelas.métodos.obter(tipo_nome + "." + método) {
+        Algum(texto_assinatura) => texto_assinatura
+        Nenhum => ""
+      }
+      se assinatura != "" {
+        seja partes = assinatura.separar("|")
+        seja parâmetros = se obter_texto(partes, 0) == "" {
+          Lista.repetir("", 0)
+        } senão {
+          obter_texto(partes, 0).separar(";")
+        }
+        Certo(ParTipo {
+          tipo_valor: "(" + juntar_textos(parâmetros, ",") + ")->" + obter_texto(partes, 1),
+          ambiente: ambiente
+        })
+      } senão {
+        Erro(erro_em(contexto, arena, índice, "APR207", método.quantidade(), "nome não declarado: '" + tipo_nome + "." + método + "'", "construtor ou função de tipo", método, ""))
+      }
+    }
+  }
+}
+
+função ligações_do_receptor(tipo_receptor: Texto) -> Mapa<Texto, Texto> {
+  seja argumentos = argumentos_de(tipo_receptor)
+  variável ligações: Mapa<Texto, Texto> = Mapa.vazio()
+  se argumentos.quantidade() >= 1 e obter_texto(argumentos, 0) != "" {
+    ligações = ligações.definir("T", obter_texto(argumentos, 0))
+    ligações = ligações.definir("C", obter_texto(argumentos, 0))
+  } senão {
+    ligações = ligações
+  }
+  se argumentos.quantidade() >= 2 e obter_texto(argumentos, 1) != "" {
+    ligações = ligações.definir("V", obter_texto(argumentos, 1))
+    ligações = ligações.definir("E", obter_texto(argumentos, 1))
+  } senão {
+    ligações = ligações
+  }
+  retorne ligações
+}
+
+função é_comparável(tabelas: Tabelas, tipo_valor: Texto) -> Lógico {
+  seja base = base_de(tipo_valor)
+  retorne se base == "Inteiro" ou base == "Decimal" ou base == "Flutuante" ou
+    base == "Texto" ou base == "Data" ou tipo_valor == "?" {
+    verdadeiro
+  } senão {
+    seja declaração = tipo_declarado(tabelas, base)
+    declaração.espécie == "distinto" e é_comparável(tabelas, declaração.base)
+  }
+}
+
+// Chamada de método da biblioteca sobre tipo_receptor (valor ou tipo).
+função conferir_chamada_tabela(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipo_receptor: Texto, método: Texto, argumentos: Lista<Inteiro>, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja base = base_de(tipo_receptor)
+  seja assinatura = caso tabelas.métodos.obter(base + "." + método) {
+    Algum(texto_assinatura) => texto_assinatura
+    Nenhum => ""
+  }
+  retorne se assinatura == "" {
+    Erro(erro_em(contexto, arena, índice, "APR316", método.quantidade(), "método inexistente '" + método + "' em " + tipo_receptor, "método da biblioteca de " + base, método, sugestão_método(tabelas, base, método)))
+  } senão {
+    se é_capacidade(base) e
+      (método == "falsa" ou método == "falso" ou método == "falsos") e
+      não contexto.em_teste {
+      Erro(erro_em(contexto, arena, índice, "APR403", método.quantidade(), "capacidade falsa só dentro de teste", "bloco teste", base + "." + método, ""))
+    } senão {
+      seja partes = assinatura.separar("|")
+      seja parâmetros = se obter_texto(partes, 0) == "" {
+        Lista.repetir("", 0)
+      } senão {
+        obter_texto(partes, 0).separar(";")
+      }
+      seja retorno = obter_texto(partes, 1)
+      se argumentos.quantidade() != parâmetros.quantidade() {
+        Erro(erro_quantidade_argumentos(contexto, arena, índice, parâmetros.quantidade(), argumentos.quantidade()))
+      } senão {
+        se método == "ordenar" e base == "Lista" e
+          não é_comparável(tabelas, obter_texto(argumentos_de(tipo_receptor), 0)) {
+          Erro(erro_em(contexto, arena, índice, "APR317", método.quantidade(), "ordenar pede elemento comparável", "Inteiro, Decimal, Flutuante, Texto ou Data", obter_texto(argumentos_de(tipo_receptor), 0), ""))
+        } senão {
+          variável ligações = ligações_do_receptor(tipo_receptor)
+          se esperado != "" {
+            ligações = unificar(retorno, esperado, ligações)
+          } senão {
+            ligações = ligações
+          }
+          variável ambiente_atual: Lista<Ligação> = ambiente
+          variável erro_argumento: Texto = ""
+          para cada argumento, posição em argumentos {
+            seja parâmetro = obter_texto(parâmetros, posição)
+            seja esperado_argumento = substituir(parâmetro, ligações)
+            seja conferido = tente conferir_expressão(contexto, arena, argumento, tabelas, ambiente_atual, esperado_argumento)
+            ambiente_atual = conferido.ambiente
+            ligações = unificar(parâmetro, conferido.tipo_valor, ligações)
+            se erro_argumento == "" e
+              não compatível(substituir(parâmetro, ligações), conferido.tipo_valor) {
+              erro_argumento = erro_em(contexto, arena, argumento, "APR318", 0, "esperado " + substituir(parâmetro, ligações) + ", encontrado " + conferido.tipo_valor, substituir(parâmetro, ligações), conferido.tipo_valor, "")
+            } senão {
+              erro_argumento = erro_argumento
+            }
+          }
+          se erro_argumento != "" {
+            Erro(erro_argumento)
+          } senão {
+            Certo(ParTipo {
+              tipo_valor: substituir(retorno, ligações),
+              ambiente: ambiente_atual
+            })
+          }
+        }
+      }
+    }
+  }
+}
+
+função sugestão_método(tabelas: Tabelas, base: Texto, método: Texto) -> Texto {
+  variável sugestão: Texto = ""
+  para cada chave em tabelas.métodos.chaves() {
+    seja partes = chave.separar(".")
+    se obter_texto(partes, 0) == base e sugestão == "" e
+      (obter_texto(partes, 1).conter(método) ou método.conter(obter_texto(partes, 1))) {
+      sugestão = obter_texto(partes, 1)
+    } senão {
+      sugestão = sugestão
+    }
+  }
+  retorne sugestão
+}
+
+// Método ou campo sobre valor de tipo_receptor já conferido.
+função conferir_método_sobre_tipo(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, método: Texto, é_chamada: Lógico, tipo_receptor: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja argumentos = filhos_de(arena, índice).fatiar(1, filhos_de(arena, índice).quantidade())
+  retorne se tipo_receptor == "?" {
+    seja ambiente_argumentos = tente conferir_argumentos(contexto, arena, argumentos, Lista.repetir("?", argumentos.quantidade()), tabelas, ambiente, "APR318")
+    Certo(ParTipo { tipo_valor: "?", ambiente: ambiente_argumentos })
+  } senão {
+    se é_chamada {
+      seja declaração = tipo_declarado(tabelas, base_de(tipo_receptor))
+      se declaração.espécie == "distinto" {
+        Erro(erro_em(contexto, arena, índice, "APR309", método.quantidade(), "operação do tipo interno sobre distinto: '" + método + "' é de " + declaração.base + ", não de " + declaração.nome_valor, declaração.nome_valor + ".valor." + método + "(...)", método, declaração.nome_valor + ".valor"))
+      } senão {
+        conferir_chamada_tabela(contexto, arena, índice, tipo_receptor, método, argumentos, tabelas, ambiente, esperado)
+      }
+    } senão {
+      conferir_campo(contexto, arena, índice, método, tipo_receptor, tabelas, ambiente)
+    }
+  }
+}
+
+função conferir_campo(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, campo: Texto, tipo_receptor: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  seja declaração = tipo_declarado(tabelas, base_de(tipo_receptor))
+  variável tipo_campo: Texto = ""
+  para cada campo_declarado em declaração.campos {
+    se campo_declarado.nome_valor == campo {
+      tipo_campo = campo_declarado.tipo_valor
+    } senão {
+      tipo_campo = tipo_campo
+    }
+  }
+  retorne se tipo_campo != "" {
+    Certo(ParTipo { tipo_valor: tipo_campo, ambiente: ambiente })
+  } senão {
+    se declaração.espécie == "distinto" e campo == "valor" {
+      Certo(ParTipo { tipo_valor: declaração.base, ambiente: ambiente })
+    } senão {
+      seja tipo_núcleo = campo_núcleo(base_de(tipo_receptor), campo)
+      se tipo_núcleo != "" {
+        Certo(ParTipo { tipo_valor: tipo_núcleo, ambiente: ambiente })
+      } senão {
+        se declaração.nome_valor == "" e
+          não TIPOS_NUCLEO.conter(base_de(tipo_receptor)) {
+          Certo(ParTipo { tipo_valor: "?", ambiente: ambiente })
+        } senão {
+          Erro(erro_em(contexto, arena, índice, "APR316", campo.quantidade(), "campo inexistente '" + campo + "' em " + tipo_receptor, "campo de " + base_de(tipo_receptor), campo, ""))
+        }
+      }
+    }
+  }
+}
+
+função campo_núcleo(base: Texto, campo: Texto) -> Texto {
+  variável achado: Texto = ""
+  para cada linha_campo em CAMPOS_NUCLEO {
+    seja partes = linha_campo.separar("|")
+    se obter_texto(partes, 0) == base e obter_texto(partes, 1) == campo {
+      achado = obter_texto(partes, 2)
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função conferir_binário(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja operador = valor_de(arena, índice)
+  seja esquerdo = filho(arena, índice, 0)
+  seja direito = filho(arena, índice, 1)
+  retorne se operador == "e" ou operador == "ou" {
+    seja conferido_esquerdo = tente conferir_expressão(contexto, arena, esquerdo, tabelas, ambiente, "Lógico")
+    se não compatível("Lógico", conferido_esquerdo.tipo_valor) {
+      Erro(erro_tipo_diferente(contexto, arena, esquerdo, "Lógico", conferido_esquerdo.tipo_valor))
+    } senão {
+      seja conferido_direito = tente conferir_expressão(contexto, arena, direito, tabelas, conferido_esquerdo.ambiente, "Lógico")
+      se não compatível("Lógico", conferido_direito.tipo_valor) {
+        Erro(erro_tipo_diferente(contexto, arena, direito, "Lógico", conferido_direito.tipo_valor))
+      } senão {
+        Certo(ParTipo { tipo_valor: "Lógico", ambiente: conferido_direito.ambiente })
+      }
+    }
+  } senão {
+    se operador == "==" ou operador == "!=" {
+      conferir_igualdade(contexto, arena, índice, tabelas, ambiente)
+    } senão {
+      se operador == "<" ou operador == "<=" ou operador == ">" ou operador == ">=" {
+        seja conferido_esquerdo_comp = tente conferir_expressão(contexto, arena, esquerdo, tabelas, ambiente, "")
+        seja conferido_direito_comp = tente conferir_expressão(contexto, arena, direito, tabelas, conferido_esquerdo_comp.ambiente, conferido_esquerdo_comp.tipo_valor)
+        se não compatível(conferido_esquerdo_comp.tipo_valor, conferido_direito_comp.tipo_valor) {
+          Erro(erro_em(contexto, arena, índice, "APR307", operador.quantidade(), "comparação entre tipos diferentes: " + conferido_esquerdo_comp.tipo_valor + " e " + conferido_direito_comp.tipo_valor, "mesmo tipo dos dois lados", conferido_direito_comp.tipo_valor, ""))
+        } senão {
+          se não é_comparável(tabelas, conferido_esquerdo_comp.tipo_valor) {
+            Erro(erro_em(contexto, arena, índice, "APR307", operador.quantidade(), "tipo sem comparação: " + conferido_esquerdo_comp.tipo_valor, "Inteiro, Decimal, Flutuante, Texto ou Data", conferido_esquerdo_comp.tipo_valor, ""))
+          } senão {
+            Certo(ParTipo { tipo_valor: "Lógico", ambiente: conferido_direito_comp.ambiente })
+          }
+        }
+      } senão {
+        seja conferido_esquerdo_conta = tente conferir_expressão(contexto, arena, esquerdo, tabelas, ambiente, esperado)
+        seja conferido_direito_conta = tente conferir_expressão(contexto, arena, direito, tabelas, conferido_esquerdo_conta.ambiente, conferido_esquerdo_conta.tipo_valor)
+        se não compatível(conferido_esquerdo_conta.tipo_valor, conferido_direito_conta.tipo_valor) {
+          Erro(erro_tipo_diferente(contexto, arena, direito, conferido_esquerdo_conta.tipo_valor, conferido_direito_conta.tipo_valor))
+        } senão {
+          seja tipo_conta = tipo_comum(conferido_esquerdo_conta.tipo_valor, conferido_direito_conta.tipo_valor)
+          se é_numérico(tipo_conta) ou (operador == "+" e tipo_conta == "Texto") ou
+            tipo_conta == "?" {
+            Certo(ParTipo { tipo_valor: tipo_conta, ambiente: conferido_direito_conta.ambiente })
+          } senão {
+            Erro(erro_em(contexto, arena, índice, "APR308", operador.quantidade(), "operador '" + operador + "' não aceita " + tipo_conta, "número do mesmo tipo" + se operador == "+" {
+              " ou Texto com Texto"
+            } senão {
+              ""
+            }, tipo_conta, ""))
+          }
+        }
+      }
+    }
+  }
+}
+
+função precisa_esperado(arena: Lista<NóArena>, índice: Inteiro) -> Lógico {
+  seja espécie_nó = espécie_de(arena, índice)
+  retorne (espécie_nó == "chamada" e
+    (valor_de(arena, índice) == "Certo" ou valor_de(arena, índice) == "Erro" ou
+      valor_de(arena, índice) == "Algum")) ou
+    (espécie_nó == "nome" e valor_de(arena, índice) == "Nenhum") ou
+    (espécie_nó == "lista" e filhos_de(arena, índice).quantidade() == 0)
+}
+
+função conferir_igualdade(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  seja esquerdo = filho(arena, índice, 0)
+  seja direito = filho(arena, índice, 1)
+  seja primeiro = se precisa_esperado(arena, esquerdo) e
+    não precisa_esperado(arena, direito) {
+    direito
+  } senão {
+    esquerdo
+  }
+  seja segundo = se primeiro == esquerdo {
+    direito
+  } senão {
+    esquerdo
+  }
+  seja conferido_primeiro = tente conferir_expressão(contexto, arena, primeiro, tabelas, ambiente, "")
+  seja conferido_segundo = tente conferir_expressão(contexto, arena, segundo, tabelas, conferido_primeiro.ambiente, conferido_primeiro.tipo_valor)
+  retorne se não compatível(conferido_primeiro.tipo_valor, conferido_segundo.tipo_valor) {
+    Erro(erro_em(contexto, arena, índice, "APR307", 2, "igualdade entre tipos diferentes: " + conferido_primeiro.tipo_valor + " e " + conferido_segundo.tipo_valor, "mesmo tipo dos dois lados", conferido_segundo.tipo_valor, ""))
+  } senão {
+    se contém_função(conferido_primeiro.tipo_valor) ou
+      contém_capacidade(conferido_primeiro.tipo_valor) ou
+      contém_função(conferido_segundo.tipo_valor) ou
+      contém_capacidade(conferido_segundo.tipo_valor) {
+      Erro(erro_em(contexto, arena, índice, "APR307", 2, "tipo sem igualdade: " + conferido_primeiro.tipo_valor, "valor comparável por estrutura", conferido_primeiro.tipo_valor, ""))
+    } senão {
+      Certo(ParTipo { tipo_valor: "Lógico", ambiente: conferido_segundo.ambiente })
+    }
+  }
+}
+
+função conferir_unário(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja operador = valor_de(arena, índice)
+  seja operando = filho(arena, índice, 0)
+  retorne se operador == "não" {
+    seja conferido = tente conferir_expressão(contexto, arena, operando, tabelas, ambiente, "Lógico")
+    se não compatível("Lógico", conferido.tipo_valor) {
+      Erro(erro_tipo_diferente(contexto, arena, operando, "Lógico", conferido.tipo_valor))
+    } senão {
+      Certo(ParTipo { tipo_valor: "Lógico", ambiente: conferido.ambiente })
+    }
+  } senão {
+    seja conferido_negativo = tente conferir_expressão(contexto, arena, operando, tabelas, ambiente, esperado)
+    se é_numérico(conferido_negativo.tipo_valor) ou conferido_negativo.tipo_valor == "?" {
+      Certo(conferido_negativo)
+    } senão {
+      Erro(erro_em(contexto, arena, índice, "APR308", 1, "negação numérica não aceita " + conferido_negativo.tipo_valor, "número", conferido_negativo.tipo_valor, ""))
+    }
+  }
+}
+
+função conferir_se(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja condição = filho(arena, índice, 0)
+  seja conferido_condição = tente conferir_expressão(contexto, arena, condição, tabelas, ambiente, "Lógico")
+  retorne se não compatível("Lógico", conferido_condição.tipo_valor) {
+    Erro(erro_em(contexto, arena, condição, "APR306", 0, "condição do se não é Lógico", "Lógico", conferido_condição.tipo_valor, ""))
+  } senão {
+    seja ramo_então = tente conferir_bloco(contexto, arena, filho(arena, índice, 1), tabelas, conferido_condição.ambiente, "valor", esperado)
+    seja esperado_senão = se esperado != "" {
+      esperado
+    } senão {
+      ramo_então.tipo_valor
+    }
+    seja ramo_senão = tente conferir_bloco(contexto, arena, filho(arena, índice, 2), tabelas, ramo_então.ambiente, "valor", esperado_senão)
+    se ramo_então.tipo_valor != "retorna" e ramo_senão.tipo_valor != "retorna" e
+      não compatível(ramo_então.tipo_valor, ramo_senão.tipo_valor) {
+      Erro(erro_em(contexto, arena, último_filho(arena, filho(arena, índice, 2)), "APR314", 0, "esperado " + ramo_então.tipo_valor + ", encontrado " + ramo_senão.tipo_valor, ramo_então.tipo_valor, ramo_senão.tipo_valor, ""))
+    } senão {
+      Certo(ParTipo {
+        tipo_valor: se ramo_então.tipo_valor == "retorna" {
+          ramo_senão.tipo_valor
+        } senão {
+          se ramo_senão.tipo_valor == "retorna" {
+            ramo_então.tipo_valor
+          } senão {
+            tipo_comum(ramo_então.tipo_valor, ramo_senão.tipo_valor)
+          }
+        },
+        ambiente: ramo_senão.ambiente
+      })
+    }
+  }
+}
+
+função conferir_caso(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja examinado = filho(arena, índice, 0)
+  seja conferido_examinado = tente conferir_expressão(contexto, arena, examinado, tabelas, ambiente, "")
+  seja tipo_examinado = conferido_examinado.tipo_valor
+  variável ambiente_atual: Lista<Ligação> = conferido_examinado.ambiente
+  variável tipo_braços: Texto = esperado
+  variável cobertos: Lista<Texto> = []
+  variável cobre_tudo: Lógico = falso
+  variável erro_braço: Texto = ""
+  para cada braço, posição em filhos_de(arena, índice) {
+    se posição > 0 e erro_braço == "" {
+      se cobre_tudo {
+        erro_braço = erro_em(contexto, arena, filho(arena, braço, 0), "APR508", 0, "braço de caso inalcançável: padrão anterior já cobre tudo", "braço alcançável", valor_de(arena, filho(arena, braço, 0)), "")
+      } senão {
+        seja padrão_conferido = tente conferir_padrão(contexto, arena, filho(arena, braço, 0), tipo_examinado, tabelas, ambiente_atual)
+        se padrão_conferido.cobre_tudo {
+          cobre_tudo = verdadeiro
+        } senão {
+          cobre_tudo = cobre_tudo
+        }
+        se padrão_conferido.construtor != "" {
+          cobertos = cobertos.acrescentar(padrão_conferido.construtor)
+        } senão {
+          cobertos = cobertos
+        }
+        seja corpo = filho(arena, braço, 1)
+        seja esperado_corpo = se tipo_braços != "" {
+          tipo_braços
+        } senão {
+          ""
+        }
+        seja conferido_corpo = se espécie_de(arena, corpo) == "bloco" {
+          seja bloco_corpo = tente conferir_bloco(contexto, arena, corpo, tabelas, padrão_conferido.ambiente, "valor", esperado_corpo)
+          ParTipo { tipo_valor: bloco_corpo.tipo_valor, ambiente: bloco_corpo.ambiente }
+        } senão {
+          tente conferir_expressão(contexto, arena, corpo, tabelas, padrão_conferido.ambiente, esperado_corpo)
+        }
+        ambiente_atual = conferido_corpo.ambiente.fatiar(0, ambiente_atual.quantidade())
+        se conferido_corpo.tipo_valor != "retorna" {
+          se tipo_braços == "" {
+            tipo_braços = conferido_corpo.tipo_valor
+          } senão {
+            se não compatível(tipo_braços, conferido_corpo.tipo_valor) {
+              erro_braço = erro_em(contexto, arena, corpo, "APR314", 0, "esperado " + tipo_braços + ", encontrado " + conferido_corpo.tipo_valor, tipo_braços, conferido_corpo.tipo_valor, "")
+            } senão {
+              tipo_braços = tipo_comum(tipo_braços, conferido_corpo.tipo_valor)
+            }
+          }
+        } senão {
+          tipo_braços = tipo_braços
+        }
+      }
+    } senão {
+      ambiente_atual = ambiente_atual
+    }
+  }
+  retorne se erro_braço != "" {
+    Erro(erro_braço)
+  } senão {
+    seja faltantes = construtores_faltantes(tabelas, tipo_examinado, cobertos, cobre_tudo)
+    se faltantes != "" {
+      Erro(erro_em(contexto, arena, índice, "APR506", 4, "caso não exaustivo; falta tratar: " + faltantes, "braço para " + faltantes, "braços para " + juntar_textos(cobertos, ", "), ""))
+    } senão {
+      Certo(ParTipo {
+        tipo_valor: se tipo_braços == "" {
+          "retorna"
+        } senão {
+          tipo_braços
+        },
+        ambiente: ambiente_atual
+      })
+    }
+  }
+}
+
+função construtores_faltantes(tabelas: Tabelas, tipo_examinado: Texto, cobertos: Lista<Texto>, cobre_tudo: Lógico) -> Texto {
+  retorne se cobre_tudo ou tipo_examinado == "?" {
+    ""
+  } senão {
+    se tipo_examinado == "Lógico" {
+      variável faltantes_lógico: Lista<Texto> = []
+      se não cobertos.conter("verdadeiro") {
+        faltantes_lógico = faltantes_lógico.acrescentar("verdadeiro")
+      } senão {
+        faltantes_lógico = faltantes_lógico
+      }
+      se não cobertos.conter("falso") {
+        faltantes_lógico = faltantes_lógico.acrescentar("falso")
+      } senão {
+        faltantes_lógico = faltantes_lógico
+      }
+      juntar_textos(faltantes_lógico, ", ")
+    } senão {
+      seja declaração = tipo_declarado(tabelas, base_de(tipo_examinado))
+      se declaração.espécie == "variantes" {
+        variável faltantes: Lista<Texto> = []
+        para cada construtor em declaração.construtores {
+          se não cobertos.conter(construtor.nome_valor) {
+            faltantes = faltantes.acrescentar(construtor.nome_valor)
+          } senão {
+            faltantes = faltantes
+          }
+        }
+        juntar_textos(faltantes, ", ")
+      } senão {
+        se declaração.nome_valor == "" e TIPOS_NUCLEO.conter(base_de(tipo_examinado)) {
+          "padrão curinga _"
+        } senão {
+          se declaração.nome_valor == "" {
+            ""
+          } senão {
+            "padrão curinga _"
+          }
+        }
+      }
+    }
+  }
+}
+
+função conferir_padrão(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipo_examinado: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParPadrão, Texto> {
+  seja espécie_padrão = espécie_de(arena, índice)
+  retorne se espécie_padrão == "padrão-curinga" {
+    Certo(ParPadrão { ambiente: ambiente, construtor: "", cobre_tudo: verdadeiro })
+  } senão {
+    se espécie_padrão == "padrão-nome" {
+      seja nome = valor_de(arena, índice)
+      se nome_local_existe(ambiente, nome) {
+        Erro(erro_em(contexto, arena, índice, "APR204", nome.quantidade(), "nome repetido ou sombreamento: '" + nome + "'", "", "", ""))
+      } senão {
+        seja nó_padrão = nó_em(arena, índice)
+        Certo(ParPadrão {
+          ambiente: ambiente.acrescentar(Ligação {
+            nome_valor: nome,
+            espécie: "padrão",
+            tipo_valor: tipo_examinado,
+            usado: verdadeiro,
+            linha: nó_padrão.linha,
+            coluna: nó_padrão.coluna,
+            nível: contexto.nível
+          }),
+          construtor: "",
+          cobre_tudo: verdadeiro
+        })
+      }
+    } senão {
+      se espécie_padrão == "padrão-literal" {
+        seja partes = valor_de(arena, índice).separar(":")
+        seja tipo_literal = caso obter_texto(partes, 0) {
+          "inteiro" => "Inteiro"
+          "decimal" => "Decimal"
+          "flutuante" => "Flutuante"
+          "texto" => "Texto"
+          "lógico" => "Lógico"
+          _ => "?"
+        }
+        se não compatível(tipo_examinado, tipo_literal) {
+          Erro(erro_tipo_diferente(contexto, arena, índice, tipo_examinado, tipo_literal))
+        } senão {
+          Certo(ParPadrão {
+            ambiente: ambiente,
+            construtor: se tipo_literal == "Lógico" {
+              obter_texto(partes, 1)
+            } senão {
+              ""
+            },
+            cobre_tudo: falso
+          })
+        }
+      } senão {
+        conferir_padrão_construtor(contexto, arena, índice, tipo_examinado, tabelas, ambiente)
+      }
+    }
+  }
+}
+
+função conferir_padrão_construtor(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipo_examinado: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParPadrão, Texto> {
+  seja valor_padrão = valor_de(arena, índice)
+  seja partes = valor_padrão.separar(".")
+  seja nome_construtor = obter_texto(partes, partes.quantidade() - 1)
+  seja declaração = tipo_declarado(tabelas, base_de(tipo_examinado))
+  seja construtor = construtor_do_tipo(declaração, nome_construtor)
+  retorne se tipo_examinado == "?" ou declaração.nome_valor == "" {
+    seja ambiente_subpadrões = tente conferir_subpadrões(contexto, arena, índice, Lista.repetir("?", filhos_de(arena, índice).quantidade()), tabelas, ambiente)
+    Certo(ParPadrão { ambiente: ambiente_subpadrões, construtor: nome_construtor, cobre_tudo: falso })
+  } senão {
+    se construtor.nome_valor == "" {
+      Erro(erro_em(contexto, arena, índice, "APR207", nome_construtor.quantidade(), "nome não declarado: '" + nome_construtor + "' não é construtor de " + tipo_examinado, "construtor de " + tipo_examinado, nome_construtor, ""))
+    } senão {
+      se filhos_de(arena, índice).quantidade() != construtor.argumentos.quantidade() {
+        Erro(erro_quantidade_argumentos(contexto, arena, índice, construtor.argumentos.quantidade(), filhos_de(arena, índice).quantidade()))
+      } senão {
+        seja ligações = ligações_do_receptor(tipo_examinado)
+        variável tipos_conteúdo: Lista<Texto> = []
+        para cada argumento_construtor em construtor.argumentos {
+          tipos_conteúdo = tipos_conteúdo.acrescentar(substituir(argumento_construtor, ligações))
+        }
+        seja ambiente_conteúdo = tente conferir_subpadrões(contexto, arena, índice, tipos_conteúdo, tabelas, ambiente)
+        Certo(ParPadrão { ambiente: ambiente_conteúdo, construtor: nome_construtor, cobre_tudo: falso })
+      }
+    }
+  }
+}
+
+função conferir_subpadrões(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tipos_conteúdo: Lista<Texto>, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<Lista<Ligação>, Texto> {
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  para cada subpadrão, posição em filhos_de(arena, índice) {
+    seja conferido = tente conferir_padrão(contexto, arena, subpadrão, obter_texto(tipos_conteúdo, posição), tabelas, ambiente_atual)
+    ambiente_atual = conferido.ambiente
+  }
+  retorne Certo(ambiente_atual)
+}
+
+função conferir_tente(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  retorne se não contexto.em_função {
+    Erro(erro_em(contexto, arena, índice, "APR313", 5, "tente fora de função; em teste, trate com caso", "função", "teste ou módulo", ""))
+  } senão {
+    seja conferido = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, "")
+    se base_de(conferido.tipo_valor) == "Resultado" {
+      seja tipo_erro = obter_texto(argumentos_de(conferido.tipo_valor), 1)
+      se base_de(contexto.retorno) != "Resultado" ou
+        não compatível(obter_texto(argumentos_de(contexto.retorno), 1), tipo_erro) {
+        Erro(erro_em(contexto, arena, índice, "APR311", 5, "tente com tipo de erro diferente do retorno da função", contexto.retorno, conferido.tipo_valor, ""))
+      } senão {
+        Certo(ParTipo {
+          tipo_valor: obter_texto(argumentos_de(conferido.tipo_valor), 0),
+          ambiente: conferido.ambiente
+        })
+      }
+    } senão {
+      se base_de(conferido.tipo_valor) == "Opcional" {
+        se base_de(contexto.retorno) != "Opcional" {
+          Erro(erro_em(contexto, arena, índice, "APR311", 5, "tente de Opcional pede retorno Opcional na função", "Opcional", contexto.retorno, ""))
+        } senão {
+          Certo(ParTipo {
+            tipo_valor: obter_texto(argumentos_de(conferido.tipo_valor), 0),
+            ambiente: conferido.ambiente
+          })
+        }
+      } senão {
+        se conferido.tipo_valor == "?" {
+          Certo(ParTipo { tipo_valor: "?", ambiente: conferido.ambiente })
+        } senão {
+          Erro(erro_em(contexto, arena, índice, "APR312", 5, "tente sobre valor que não é Resultado nem Opcional", "Resultado ou Opcional", conferido.tipo_valor, ""))
+        }
+      }
+    }
+  }
+}
+
+função conferir_resultado(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  retorne se contexto.em_resultado {
+    Erro(erro_em(contexto, arena, índice, "APR320", 9, "resultado(...) não aninha; um cobre a conta toda", "conta numérica", "resultado dentro de resultado", ""))
+  } senão {
+    seja contexto_conta = contexto_com(contexto, contexto.laços, contexto.nível, verdadeiro)
+    seja conferido = tente conferir_expressão(contexto_conta, arena, filho(arena, índice, 0), tabelas, ambiente, "")
+    se conferido.tipo_valor == "Inteiro" ou conferido.tipo_valor == "Decimal" ou
+      conferido.tipo_valor == "?" {
+      Certo(ParTipo {
+        tipo_valor: "Resultado<" + conferido.tipo_valor + ",ErroDeConta>",
+        ambiente: conferido.ambiente
+      })
+    } senão {
+      Erro(erro_em(contexto, arena, índice, "APR320", 9, "resultado(...) só aceita conta numérica de Inteiro ou Decimal", "Inteiro ou Decimal", conferido.tipo_valor, ""))
+    }
+  }
+}
+
+função conferir_anônima(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja filhos_anônima = filhos_de(arena, índice)
+  seja nó_parâmetros = obter_inteiro(filhos_anônima, 0)
+  seja retorno = valor_de(arena, obter_inteiro(filhos_anônima, 1))
+  variável parâmetros: Lista<Campo> = []
+  para cada filho_parâmetro em filhos_de(arena, nó_parâmetros) {
+    seja nó_parâmetro = nó_em(arena, filho_parâmetro)
+    parâmetros = parâmetros.acrescentar(Campo {
+      nome_valor: valor_de(arena, filho_parâmetro),
+      tipo_valor: valor_de(arena, filho(arena, filho_parâmetro, 0)),
+      linha: nó_parâmetro.linha,
+      coluna: nó_parâmetro.coluna
+    })
+  }
+  seja assinatura = assinatura_texto(parâmetros, retorno)
+  retorne se esperado != "" e é_tipo_função(esperado) e
+    não compatível(esperado, assinatura) {
+    Erro(erro_em(contexto, arena, índice, "APR318", 6, "esperado " + esperado + ", encontrado " + assinatura, esperado, assinatura, ""))
+  } senão {
+    se é_capacidade(retorno) {
+      Erro(erro_em(contexto, arena, índice, "APR401", 6, "capacidade não se devolve de função comum", "tipo de valor", retorno, ""))
+    } senão {
+      conferir_anônima_corpo(contexto, arena, índice, parâmetros, retorno, assinatura, tabelas, ambiente)
+    }
+  }
+}
+
+função conferir_anônima_corpo(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, parâmetros: Lista<Campo>, retorno: Texto, assinatura: Texto, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  variável ambiente_local: Lista<Ligação> = ambiente
+  para cada parâmetro, posição em parâmetros {
+    se é_capacidade(parâmetro.tipo_valor) {
+      retorne Erro(erro_em(contexto, arena, índice, "APR401", 6, "capacidade só entra como parâmetro de função nomeada chamada pelo hospedeiro ou por quem a recebeu", "tipo de valor", parâmetro.tipo_valor, ""))
+    } senão {
+      para cada outro_parâmetro, posição_outro em parâmetros {
+        se posição_outro < posição e outro_parâmetro.nome_valor == parâmetro.nome_valor {
+          retorne Erro(erro_em(contexto, arena, índice, "APR204", 6, "nome repetido ou sombreamento: '" + parâmetro.nome_valor + "'", "", "", ""))
+        } senão {
+          seja _segue_parâmetro = unidade
+        }
+      }
+      seja _parâmetro_tipo_ok = tente validar_tipo_texto(contexto, arena, índice, parâmetro.tipo_valor, tabelas, ambiente)
+      ambiente_local = ambiente_local.acrescentar(Ligação {
+        nome_valor: parâmetro.nome_valor,
+        espécie: "parâmetro",
+        tipo_valor: parâmetro.tipo_valor,
+        usado: falso,
+        linha: parâmetro.linha,
+        coluna: parâmetro.coluna,
+        nível: contexto.nível + 1
+      })
+    }
+  }
+  seja _retorno_tipo_ok = tente validar_tipo_texto(contexto, arena, índice, retorno, tabelas, ambiente)
+  seja contexto_anônima = Contexto {
+    fonte: contexto.fonte,
+    retorno: retorno,
+    função_atual: contexto.função_atual,
+    em_teste: contexto.em_teste,
+    em_função: verdadeiro,
+    laços: 0,
+    nível: contexto.nível + 1,
+    em_resultado: falso
+  }
+  seja bloco_lido = tente conferir_bloco(contexto_anônima, arena, último_filho(arena, índice), tabelas, ambiente_local, "comandos", "")
+  retorne se retorno != "Unidade" e não bloco_lido.garante {
+    Erro(erro_em(contexto, arena, índice, "APR501", 6, "caminho da função anônima cai fora sem retorne", "retorne em todo caminho", "fim do bloco", ""))
+  } senão {
+    seja _parâmetros_usados = tente conferir_não_usados(contexto_anônima, bloco_lido.ambiente, ambiente.quantidade())
+    Certo(ParTipo {
+      tipo_valor: assinatura,
+      ambiente: bloco_lido.ambiente.fatiar(0, ambiente.quantidade())
+    })
+  }
+}
+
+função conferir_lista(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja esperado_elemento = se base_de(esperado) == "Lista" {
+    obter_texto(argumentos_de(esperado), 0)
+  } senão {
+    ""
+  }
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  variável tipo_elemento: Texto = esperado_elemento
+  variável erro_elemento: Texto = ""
+  para cada elemento em filhos_de(arena, índice) {
+    seja conferido = tente conferir_expressão(contexto, arena, elemento, tabelas, ambiente_atual, tipo_elemento)
+    ambiente_atual = conferido.ambiente
+    se erro_elemento == "" e é_tipo_função(conferido.tipo_valor) {
+      erro_elemento = erro_em(contexto, arena, elemento, "APR310", 6, "função não se guarda em coleção na v0.1", "tipo de valor", conferido.tipo_valor, "")
+    } senão {
+      se erro_elemento == "" e contém_capacidade(conferido.tipo_valor) {
+        erro_elemento = erro_em(contexto, arena, elemento, "APR401", 0, "capacidade não se põe em coleção; só entra como parâmetro", "tipo de valor", conferido.tipo_valor, "")
+      } senão {
+        se erro_elemento == "" e tipo_elemento != "" e
+          não compatível(tipo_elemento, conferido.tipo_valor) {
+          erro_elemento = erro_tipo_diferente(contexto, arena, elemento, tipo_elemento, conferido.tipo_valor)
+        } senão {
+          tipo_elemento = tipo_comum(tipo_elemento, conferido.tipo_valor)
+        }
+      }
+    }
+  }
+  retorne se erro_elemento != "" {
+    Erro(erro_elemento)
+  } senão {
+    Certo(ParTipo {
+      tipo_valor: "Lista<" + se tipo_elemento == "" {
+        "?"
+      } senão {
+        tipo_elemento
+      } + ">",
+      ambiente: ambiente_atual
+    })
+  }
+}
+
+função conferir_mapa(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>, esperado: Texto) -> Resultado<ParTipo, Texto> {
+  seja esperado_chave = se base_de(esperado) == "Mapa" {
+    obter_texto(argumentos_de(esperado), 0)
+  } senão {
+    ""
+  }
+  seja esperado_valor = se base_de(esperado) == "Mapa" {
+    obter_texto(argumentos_de(esperado), 1)
+  } senão {
+    ""
+  }
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  variável tipo_chave: Texto = esperado_chave
+  variável tipo_valor_mapa: Texto = esperado_valor
+  variável chaves_literais: Lista<Texto> = []
+  variável erro_par: Texto = ""
+  para cada par em filhos_de(arena, índice) {
+    seja chave = filho(arena, par, 0)
+    seja valor_par = filho(arena, par, 1)
+    seja espécie_chave = espécie_de(arena, chave)
+    se espécie_chave == "texto" ou espécie_chave == "inteiro" ou
+      espécie_chave == "decimal" ou espécie_chave == "lógico" {
+      seja chave_literal = espécie_chave + ":" + valor_de(arena, chave)
+      se chaves_literais.conter(chave_literal) e erro_par == "" {
+        erro_par = erro_em(contexto, arena, chave, "APR315", 0, "chave repetida em mapa literal: " + valor_de(arena, chave), "chave única", valor_de(arena, chave), "")
+      } senão {
+        chaves_literais = chaves_literais.acrescentar(chave_literal)
+      }
+    } senão {
+      chaves_literais = chaves_literais
+    }
+    seja conferido_chave = tente conferir_expressão(contexto, arena, chave, tabelas, ambiente_atual, tipo_chave)
+    ambiente_atual = conferido_chave.ambiente
+    seja conferido_valor = tente conferir_expressão(contexto, arena, valor_par, tabelas, ambiente_atual, tipo_valor_mapa)
+    ambiente_atual = conferido_valor.ambiente
+    se erro_par == "" e tipo_chave != "" e
+      não compatível(tipo_chave, conferido_chave.tipo_valor) {
+      erro_par = erro_tipo_diferente(contexto, arena, chave, tipo_chave, conferido_chave.tipo_valor)
+    } senão {
+      se erro_par == "" e tipo_valor_mapa != "" e
+        não compatível(tipo_valor_mapa, conferido_valor.tipo_valor) {
+        erro_par = erro_tipo_diferente(contexto, arena, valor_par, tipo_valor_mapa, conferido_valor.tipo_valor)
+      } senão {
+        tipo_chave = tipo_comum(tipo_chave, conferido_chave.tipo_valor)
+        tipo_valor_mapa = tipo_comum(tipo_valor_mapa, conferido_valor.tipo_valor)
+      }
+    }
+  }
+  retorne se erro_par != "" {
+    Erro(erro_par)
+  } senão {
+    Certo(ParTipo {
+      tipo_valor: "Mapa<" + se tipo_chave == "" {
+        "?"
+      } senão {
+        tipo_chave
+      } + "," + se tipo_valor_mapa == "" {
+        "?"
+      } senão {
+        tipo_valor_mapa
+      } + ">",
+      ambiente: ambiente_atual
+    })
+  }
+}
+
+função conferir_registro_literal(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  seja nome_tipo = valor_de(arena, índice)
+  seja declaração = tipo_declarado(tabelas, nome_tipo)
+  seja índice_importado = ligação_em(ambiente, nome_tipo)
+  seja é_importado = índice_importado >= 0 e
+    ligação_na(ambiente, índice_importado).espécie == "importado"
+  retorne se declaração.espécie == "registro" {
+    conferir_campos_registro(contexto, arena, índice, declaração, tabelas, ambiente)
+  } senão {
+    se é_importado {
+      variável ambiente_atual: Lista<Ligação> = marcar_usado(ambiente, índice_importado)
+      para cada campo_valor em filhos_de(arena, índice) {
+        seja conferido = tente conferir_expressão(contexto, arena, filho(arena, campo_valor, 0), tabelas, ambiente_atual, "")
+        ambiente_atual = conferido.ambiente
+      }
+      Certo(ParTipo { tipo_valor: nome_tipo, ambiente: ambiente_atual })
+    } senão {
+      se declaração.nome_valor == "" {
+        Erro(erro_em(contexto, arena, índice, "APR207", nome_tipo.quantidade(), "nome não declarado: '" + nome_tipo + "'", "tipo registro declarado", nome_tipo, ""))
+      } senão {
+        Erro(erro_em(contexto, arena, índice, "APR104", nome_tipo.quantidade(), "literal de registro só para tipo registro", "tipo registro", nome_tipo, ""))
+      }
+    }
+  }
+}
+
+função conferir_campos_registro(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, declaração: TipoDecl, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  variável ambiente_atual: Lista<Ligação> = ambiente
+  variável vistos: Lista<Texto> = []
+  variável erro_campo: Texto = ""
+  para cada campo_valor em filhos_de(arena, índice) {
+    seja nome_campo = valor_de(arena, campo_valor)
+    variável campo_declarado: Campo = Campo {
+      nome_valor: "",
+      tipo_valor: "",
+      linha: 1,
+      coluna: 1
+    }
+    para cada campo em declaração.campos {
+      se campo.nome_valor == nome_campo {
+        campo_declarado = campo
+      } senão {
+        campo_declarado = campo_declarado
+      }
+    }
+    se vistos.conter(nome_campo) e erro_campo == "" {
+      erro_campo = erro_em(contexto, arena, campo_valor, "APR302", nome_campo.quantidade(), "campo repetido em registro literal: '" + nome_campo + "'", "campo uma vez só", nome_campo, "")
+    } senão {
+      se campo_declarado.nome_valor == "" e erro_campo == "" {
+        erro_campo = erro_em(contexto, arena, campo_valor, "APR302", nome_campo.quantidade(), "campo desconhecido em " + declaração.nome_valor + ": '" + nome_campo + "'", "campo declarado", nome_campo, "")
+      } senão {
+        vistos = vistos.acrescentar(nome_campo)
+      }
+    }
+    seja conferido = tente conferir_expressão(contexto, arena, filho(arena, campo_valor, 0), tabelas, ambiente_atual, campo_declarado.tipo_valor)
+    ambiente_atual = conferido.ambiente
+    se erro_campo == "" e campo_declarado.nome_valor != "" e
+      não compatível(campo_declarado.tipo_valor, conferido.tipo_valor) {
+      erro_campo = erro_tipo_diferente(contexto, arena, filho(arena, campo_valor, 0), campo_declarado.tipo_valor, conferido.tipo_valor)
+    } senão {
+      erro_campo = erro_campo
+    }
+  }
+  retorne se erro_campo != "" {
+    Erro(erro_campo)
+  } senão {
+    variável faltantes: Lista<Texto> = []
+    para cada campo_declarado em declaração.campos {
+      se não vistos.conter(campo_declarado.nome_valor) {
+        faltantes = faltantes.acrescentar(campo_declarado.nome_valor)
+      } senão {
+        faltantes = faltantes
+      }
+    }
+    se faltantes.quantidade() > 0 {
+      Erro(erro_em(contexto, arena, índice, "APR301", declaração.nome_valor.quantidade(), "registro literal sem campo obrigatório: " + juntar_textos(faltantes, ", "), "todos os campos de " + declaração.nome_valor, "faltando " + juntar_textos(faltantes, ", "), ""))
+    } senão {
+      Certo(ParTipo { tipo_valor: declaração.nome_valor, ambiente: ambiente_atual })
+    }
+  }
+}
+
+função conferir_com(contexto: Contexto, arena: Lista<NóArena>, índice: Inteiro, tabelas: Tabelas, ambiente: Lista<Ligação>) -> Resultado<ParTipo, Texto> {
+  seja conferido_receptor = tente conferir_expressão(contexto, arena, filho(arena, índice, 0), tabelas, ambiente, "")
+  seja declaração = tipo_declarado(tabelas, base_de(conferido_receptor.tipo_valor))
+  retorne se conferido_receptor.tipo_valor == "?" {
+    variável ambiente_atual: Lista<Ligação> = conferido_receptor.ambiente
+    para cada campo_valor em filhos_de(arena, índice).fatiar(1, filhos_de(arena, índice).quantidade()) {
+      seja conferido = tente conferir_expressão(contexto, arena, filho(arena, campo_valor, 0), tabelas, ambiente_atual, "")
+      ambiente_atual = conferido.ambiente
+    }
+    Certo(ParTipo { tipo_valor: "?", ambiente: ambiente_atual })
+  } senão {
+    se declaração.espécie != "registro" {
+      Erro(erro_em(contexto, arena, índice, "APR308", 3, "cópia com troca só sobre registro", "registro", conferido_receptor.tipo_valor, ""))
+    } senão {
+      variável ambiente_registro: Lista<Ligação> = conferido_receptor.ambiente
+      variável erro_campo: Texto = ""
+      para cada campo_valor em filhos_de(arena, índice).fatiar(1, filhos_de(arena, índice).quantidade()) {
+        seja nome_campo = valor_de(arena, campo_valor)
+        variável campo_declarado: Campo = Campo {
+          nome_valor: "",
+          tipo_valor: "",
+          linha: 1,
+          coluna: 1
+        }
+        para cada campo em declaração.campos {
+          se campo.nome_valor == nome_campo {
+            campo_declarado = campo
+          } senão {
+            campo_declarado = campo_declarado
+          }
+        }
+        se campo_declarado.nome_valor == "" e erro_campo == "" {
+          erro_campo = erro_em(contexto, arena, campo_valor, "APR302", nome_campo.quantidade(), "campo desconhecido em " + declaração.nome_valor + ": '" + nome_campo + "'", "campo declarado", nome_campo, "")
+        } senão {
+          erro_campo = erro_campo
+        }
+        seja conferido = tente conferir_expressão(contexto, arena, filho(arena, campo_valor, 0), tabelas, ambiente_registro, campo_declarado.tipo_valor)
+        ambiente_registro = conferido.ambiente
+        se erro_campo == "" e campo_declarado.nome_valor != "" e
+          não compatível(campo_declarado.tipo_valor, conferido.tipo_valor) {
+          erro_campo = erro_tipo_diferente(contexto, arena, filho(arena, campo_valor, 0), campo_declarado.tipo_valor, conferido.tipo_valor)
+        } senão {
+          erro_campo = erro_campo
+        }
+      }
+      se erro_campo != "" {
+        Erro(erro_campo)
+      } senão {
+        Certo(ParTipo { tipo_valor: conferido_receptor.tipo_valor, ambiente: ambiente_registro })
+      }
+    }
+  }
+}

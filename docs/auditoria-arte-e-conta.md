@@ -1,6 +1,6 @@
 # Aprumo — auditoria de arte e conta
 
-Pedido de o autor em 31/12/2026: olhar direitinho cada coisa que falta
+Pedido do autor em 31/12/2026: olhar direitinho cada coisa que falta
 para fazer imagem/arte e conta de verdade, de forma completa — até
 proporção áurea — sem se prender à listinha anterior (matemática,
 binário no nativo, `para cada`). Só auditoria: nada implementado.

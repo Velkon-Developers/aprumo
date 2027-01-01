@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Catálogo><casa>Velkon Developers</casa><serviços><item><id>site</id><nome>Site que vende pelos olhos</nome><preço>1000.00</preço><estado construtor="Disponível"/><etiquetas><item>página</item><item>vitrine</item></etiquetas></item><item><id>sistema</id><nome>Sistema de agendamento</nome><preço>900.00</preço><estado construtor="EmBreve"><valor>primeiro cliente</valor></estado><etiquetas><item>agendamento</item><item>whatsapp</item></etiquetas></item></serviços><moeda>BRL</moeda></Catálogo>

@@ -1,6 +1,6 @@
 # Aprumo — auditoria do construtor nosso (fatia 18)
 
-Data: 31/12/2026. Pedido de o autor: traduzir o código/mecanismo
+Data: 31/12/2026. Pedido do autor: traduzir o código/mecanismo
 de baixo da imagem realista para Aprumo nativo em português —
 independência, não aluguel. Sem baixar Blender, sem produto
 estrangeiro executando, sem batalha/x1. Auditoria feita antes

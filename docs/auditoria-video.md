@@ -1,6 +1,6 @@
 # Aprumo — auditoria de animação, tempo e vídeo
 
-Data: 31/12/2026. Fatia 20, aprovada por o autor: vídeo feito em
+Data: 31/12/2026. Fatia 20, aprovada pelo autor: vídeo feito em
 Aprumo para hoje, peça de comemoração, sem gerador
 externo nem produto estrangeiro executando. Auditoria do que
 falta para cena como dado se mover no tempo e virar arquivo

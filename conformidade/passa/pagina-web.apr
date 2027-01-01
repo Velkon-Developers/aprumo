@@ -1,0 +1,125 @@
+// espera: passa
+// fatia web (7.16): página como dado — estrutura semântica,
+// estilo/layout responsivo e interação fechada gerando
+// HTML/CSS/JS; texto escapado, destino perigoso recusado na
+// geração, estilo inseguro descartado, sem HTML/JS solto.
+
+função pagina_exemplo() -> Página {
+  seja corpo = [
+    Elemento.cabeçalho([
+      Elemento.título(1, "Aprumo"),
+      Elemento.navegação([
+        Elemento.ligação("Início", "#inicio"),
+        Elemento.ligação("Contato", "#contato")
+      ]),
+      Elemento.botão("Tema", "botao-tema")
+    ]),
+    Elemento.conteúdo_principal([
+      Elemento.seção("inicio", [
+        Elemento.título(2, "Página nascida em português"),
+        Elemento.parágrafo("Texto com <script>alert(1)</script> & aspas \"x\""),
+        Elemento.seção("cartoes", [
+          Elemento.cartão("Estrutura", "Semântica por construtor."),
+          Elemento.cartão("Estilo", "Responsivo por dado."),
+          Elemento.cartão("Interação", "Fechada, sem JS livre.")
+        ]).com_classe("grade"),
+        Elemento.botão("Contar", "botao-contar"),
+        Elemento.parágrafo("0").com_identificador("numero"),
+        Elemento.botão("Mostrar", "botao-mostrar"),
+        Elemento.parágrafo("segredo").com_identificador("segredo").com_classe("oculto")
+      ]),
+      Elemento.seção("contato", [
+        Elemento.título(2, "Contato"),
+        Elemento.campo("busca", "Buscar na lista", "busca"),
+        Elemento.lista(["maçã", "banana", "uva"]).com_identificador("frutas"),
+        Elemento.formulário("form-contato", [
+          Elemento.campo("nome", "Nome", "texto"),
+          Elemento.campo("correio", "Correio", "correio"),
+          Elemento.área_de_texto("mensagem", "Mensagem"),
+          Elemento.botão("Enviar", "botao-enviar")
+        ]),
+        Elemento.parágrafo("").com_identificador("resposta")
+      ])
+    ]),
+    Elemento.rodapé([Elemento.parágrafo("Feito em Aprumo.")])
+  ]
+  seja pagina = Página.de("Aprumo — página", "Página gerada pela Aprumo", corpo)
+  seja com_tema = pagina.com_tema(Cor.rgb(16, 16, 20), Cor.rgb(245, 240, 230), Cor.rgb(212, 175, 55))
+  seja com_estilo = com_tema.com_estilo("destaque", Estilo.de(["font-size" => "1.25rem", "color" => "var(--destaque)"]))
+  seja com_tema_interativo = com_estilo.com_interação(Interação.alternar_tema("botao-tema"))
+  seja com_contador = com_tema_interativo.com_interação(Interação.contador("botao-contar", "numero", 0))
+  seja com_mostrar = com_contador.com_interação(Interação.alternar_classe("botao-mostrar", "segredo", "oculto"))
+  seja com_filtro = com_mostrar.com_interação(Interação.filtrar_lista("busca", "frutas"))
+  retorne com_filtro.com_interação(Interação.mostrar_mensagem("form-contato", "resposta", "Recebido. Obrigado!"))
+}
+
+teste "estrutura semântica e documento completo" {
+  seja html = pagina_exemplo().para_html()
+  verifique html.conter("<!doctype html>")
+  verifique html.conter("lang=\"pt-BR\"")
+  verifique html.conter("name=\"viewport\"")
+  verifique html.conter("<header>")
+  verifique html.conter("<nav aria-label=\"Navegação\">")
+  verifique html.conter("<main>")
+  verifique html.conter("<section id=\"inicio\">")
+  verifique html.conter("<article class=\"cartão\">")
+  verifique html.conter("<footer>")
+  verifique html.conter("<label for=\"correio\">Correio</label>")
+  verifique html.conter("type=\"email\"")
+  verifique html.conter("<textarea id=\"mensagem\"")
+  verifique pagina_exemplo().título() == "Aprumo — página"
+  verifique pagina_exemplo().quantidade_elementos() > 20
+}
+
+teste "texto escapado e destino perigoso vira cerquilha" {
+  seja html = pagina_exemplo().para_html()
+  verifique html.conter("&lt;script&gt;alert(1)&lt;/script&gt;")
+  verifique html.conter("&amp;")
+  seja perigosa = Elemento.ligação("clique", "javascript:alert(1)")
+  verifique perigosa.para_html() == "<a href=\"#\">clique</a>"
+  seja imagem = Elemento.imagem("um corvo", "corvo.png")
+  verifique imagem.para_html().conter("alt=\"um corvo\"")
+}
+
+teste "estilo responsivo, tema e declaração segura" {
+  seja css = pagina_exemplo().para_css()
+  verifique css.conter("--destaque:#D4AF37")
+  verifique css.conter("grid-template-columns:repeat(auto-fit")
+  verifique css.conter("@media (max-width:40rem)")
+  verifique css.conter("prefers-reduced-motion")
+  verifique css.conter(".destaque{color: var(--destaque); font-size: 1.25rem;}")
+  seja estilo = Estilo.vazio().com_declaracao("color", "red; } body{display:none")
+  verifique estilo.para_css() == ""
+  verifique Estilo.de(["margin-top" => "1rem"]).para_css() == "margin-top: 1rem;"
+}
+
+teste "interação fechada gera ouvinte sem JS livre" {
+  seja js = pagina_exemplo().para_javascript()
+  verifique js.conter("addEventListener('click'")
+  verifique js.conter("classList.toggle")
+  verifique js.conter("aria-expanded")
+  verifique js.conter("preventDefault")
+  verifique js.conter("dataset.tema")
+  verifique js.conter("querySelectorAll('li')")
+  seja simples = Página.de("Só texto", "sem interação", [Elemento.parágrafo("oi")])
+  verifique simples.para_javascript() == ""
+  verifique simples.para_html().conter("<script>") == falso
+}
+
+teste "imutável: com classe e com interação devolvem valor novo" {
+  seja base = Elemento.parágrafo("oi")
+  seja com_classe = base.com_classe("destaque")
+  verifique base.para_html() == "<p>oi</p>"
+  verifique com_classe.para_html() == "<p class=\"destaque\">oi</p>"
+  verifique base == Elemento.parágrafo("oi")
+  verifique Elemento.título(9, "preso").para_html() == "<h6>preso</h6>"
+}
+
+teste "código escapado e vídeo como dado" {
+  seja codigo = Elemento.código("seja x = 1 < 2")
+  verifique codigo.para_html() == "<pre><code>seja x = 1 &lt; 2</code></pre>"
+  seja video = Elemento.vídeo("Reel da Aprumo", "video-velkon-aprumo-v3.mp4")
+  verifique video.para_html().conter("<video controls")
+  verifique video.para_html().conter("src=\"video-velkon-aprumo-v3.mp4\"")
+  verifique Elemento.vídeo("x", "javascript:alert(1)").para_html().conter("src=\"#\"")
+}

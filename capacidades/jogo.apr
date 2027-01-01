@@ -1,0 +1,88 @@
+// Jogo jogável nascido em Aprumo (fatia jogo, seção 7.19 da
+// especificação, sobre a página como dado da 7.16): coleta
+// declarada em português — tela, placar, cores e ritmo são
+// dado conferido; o JavaScript do navegador é gerado pelo
+// construtor fechado Interação.jogo, nunca escrito à mão.
+//
+// Rodar da raiz do pacote:
+//   ./aprumo/aprumo executar capacidades/jogo.apr
+// gera jogo.html ao lado do programa. Abrir no navegador,
+// clicar na tela e coletar os alvos com setas/WASD ou
+// arrastando o ponteiro; P pausa, R reinicia.
+módulo jogo
+
+função montar_jogo() -> Jogo {
+  seja base = Jogo.coleta(
+    "Coleta do Corvo",
+    720,
+    480,
+    8,
+    45
+  )
+  seja colorido = base.com_cores(Cor.rgb(14, 13, 12), Cor.rgb(212, 175, 55), Cor.rgb(196, 122, 66))
+  retorne colorido.com_velocidade(300)
+}
+
+função montar_pagina() -> Página {
+  seja jogo = montar_jogo()
+  seja elementos = [
+    Elemento.cabeçalho([Elemento.título(1, "Coleta do Corvo"), Elemento.parágrafo("Jogo nascido em Aprumo: colete os 8 alvos em 45 segundos.")]),
+    Elemento.conteúdo_principal(
+      [
+        Elemento.parágrafo("Pontos: 0 de 8 · Tempo: 45 s").com_identificador("placar"),
+        Elemento.tela(
+          "tela-jogo",
+          "Tela do jogo Coleta do Corvo. Use as setas ou WASD para mover e coletar os alvos; P pausa, R reinicia.",
+          jogo.largura(),
+          jogo.altura()
+        ),
+        Elemento.parágrafo("Clique na tela e use setas/WASD ou arraste o ponteiro. P pausa, R reinicia.").com_identificador("mensagem")
+      ]
+    ),
+    Elemento.rodapé([Elemento.parágrafo("Velkon Developers · Aprumo — jogo gerado por capacidades/jogo.apr.")])
+  ]
+  seja pagina = Página.de("Coleta do Corvo — jogo nascido em Aprumo", "Jogo de coleta jogável no navegador, declarado em Aprumo como dado.", elementos)
+  seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(212, 175, 55))
+  seja com_estilo = com_tema.com_estilo(
+    "tela-jogo",
+    Estilo.de(
+      [
+        "max-width" => "100%",
+        "height" => "auto",
+        "border-radius" => "1rem",
+        "display" => "block",
+        "margin" => "1rem auto"
+      ]
+    )
+  )
+  retorne com_estilo.com_interação(
+    Interação.jogo(
+      jogo,
+      "tela-jogo",
+      "placar",
+      "mensagem"
+    )
+  )
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja pagina = montar_pagina()
+  tente escrita.escrever_texto("jogo.html", pagina.para_html())
+  diário.registrar("jogo gerado: jogo.html ao lado do programa — nada publicado")
+  retorne Certo(unidade)
+}
+
+teste "jogo completo na página gerada" {
+  seja html = montar_pagina().para_html()
+  verifique html.conter("<canvas id=\"tela-jogo\"")
+  verifique html.conter("width=\"720\"")
+  verifique html.conter("height=\"480\"")
+  verifique html.conter("tabindex=\"0\"")
+  verifique html.conter("aria-label=\"Tela do jogo")
+  verifique html.conter("requestAnimationFrame")
+  verifique html.conter("keydown")
+  verifique html.conter("pointerdown")
+  verifique html.conter("Coleta do Corvo")
+  verifique montar_jogo().alvos() == 8
+  verifique montar_jogo().segundos() == 45
+}

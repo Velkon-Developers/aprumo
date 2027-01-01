@@ -7,14 +7,14 @@ humano escrever código de aplicação, automação e serviço com menos
 surpresa. Não é linguagem de sistemas (não compete com Rust/C) nem
 sintaxe de linguagem natural disfarçada.
 
-**Tudo em português** (decisão de o autor, 30/12/2026): palavras-chave,
+**Tudo em português** (decisão do autor, 30/12/2026): palavras-chave,
 tipos, biblioteca padrão, mensagens de erro, documentação e exemplos.
 A comunidade brasileira programa muito e carece de material no próprio
 idioma; tradução para inglês vem depois, como camada, nunca como
 original. Conferir colisão do nome Aprumo antes de publicar.
 Extensão provisória: `.apr`.
 
-**Posição** (formulada por o autor em 30/12/2026): duas coisas ao mesmo
+**Posição** (formulada pelo autor em 30/12/2026): duas coisas ao mesmo
 tempo que normalmente não andam juntas — linguagem feita por uma IA,
 para IA entender, e linguagem totalmente em português que não aceita
 a construção em inglês só porque é a que todo mundo usa. Não é
@@ -41,7 +41,7 @@ pesquisar o que já existe; o desenho se sustenta sem ela.
 - Um nome por operação, previsível: verbo + objeto
   (`ler_texto`, `escrever_texto`, `para_texto`). Nada de três sinônimos
   para a mesma coisa — sinônimo é onde a IA inventa API que não existe.
-- Plural regular, vantagem do português (observação de o autor,
+- Plural regular, vantagem do português (observação do autor,
   30/12/2026): conjunto muda um `s`, não a palavra — `família`/
   `famílias`, `cliente`/`clientes`. Inglês troca a palavra inteira
   (`child`/`children`, `person`/`people`, `datum`/`data`) e quem
@@ -194,11 +194,11 @@ outro equivalente (ex.: `exception` mecanismo de erro não existe,
 `exception` regra guardada como dado é `exceção` em `variantes`, e
 `exception` regra escrita como lógica é `se`/`caso` — em português
 a exceção se diz com `se`: “recuse as entradas, se for admin aceite
-a entrada”, observação de o autor), conceito recusado também mapeado.
+a entrada”, observação do autor), conceito recusado também mapeado.
 Correspondência é da construção na frase, não só da palavra solta.
 Essa correspondência entra no `aprumo contexto` que a IA lê antes de
 escrever código.
-Princípio (observação de o autor, 30/12/2026): português tem mais de
+Princípio (observação do autor, 30/12/2026): português tem mais de
 400 mil palavras — ótimo como repertório, caos como vocabulário.
 **Português rico, linguagem enxuta:** o dicionário inteiro fica
 disponível para escolher a palavra certa uma vez; dentro da

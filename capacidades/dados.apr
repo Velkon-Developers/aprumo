@@ -1,0 +1,118 @@
+// Catálogo tipado da casa (fatia dados, seção 7.17 da
+// especificação): o mesmo registro nasce em Aprumo e sai em
+// JSON, XML e YAML conferidos contra o tipo, volta de cada
+// formato provando igualdade, e responde consulta estilo
+// GraphQL só com os campos pedidos. Nunca mapa solto.
+//
+// Rodar da raiz do pacote:
+//   ./aprumo/aprumo executar capacidades/dados.apr
+// escreve dados.json, dados.xml e dados.yaml ao lado do
+// programa e registra a consulta no diário. As cópias ao lado
+// deste arquivo são a saída dele. Preços de demonstração.
+módulo dados
+
+tipo ServiçoId = distinto Texto
+tipo EstadoDoServiço = variantes { Disponível, EmBreve(Texto) }
+tipo Serviço = registro {
+  id: ServiçoId,
+  nome: Texto,
+  preço: Decimal,
+  estado: EstadoDoServiço,
+  etiquetas: Lista<Texto>,
+}
+tipo Catálogo = registro {
+  casa: Texto,
+  serviços: Lista<Serviço>,
+  moeda: Texto,
+}
+
+função catalogo() -> Catálogo {
+  retorne Catálogo {
+    casa: "Velkon Developers",
+    moeda: "BRL",
+    serviços: [
+      Serviço {
+        id: ServiçoId("site"),
+        nome: "Site que vende pelos olhos",
+        preço: 1.000_00,
+        estado: EstadoDoServiço.Disponível,
+        etiquetas: ["página", "vitrine"]
+      },
+      Serviço {
+        id: ServiçoId("sistema"),
+        nome: "Sistema de agendamento",
+        preço: 900_00,
+        estado: EstadoDoServiço.EmBreve("primeiro cliente"),
+        etiquetas: ["agendamento", "whatsapp"]
+      }
+    ]
+  }
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja catalogo = catalogo()
+  caso catalogo.para_json() {
+    Certo(json) => {
+      tente escrita.escrever_texto("dados.json", json)
+      caso Catálogo.de_json(json) {
+        Certo(voltou) => diário.registrar("json ida e volta: " + (voltou == catalogo).para_texto())
+        Erro(erro) => diário.avisar("json não voltou")
+      }
+    }
+    Erro(erro) => diário.avisar("json não codificou")
+  }
+  caso catalogo.para_xml() {
+    Certo(xml) => {
+      tente escrita.escrever_texto("dados.xml", xml)
+      caso Catálogo.de_xml(xml) {
+        Certo(voltou) => diário.registrar("xml ida e volta: " + (voltou == catalogo).para_texto())
+        Erro(erro) => diário.avisar("xml não voltou")
+      }
+    }
+    Erro(erro) => diário.avisar("xml não codificou")
+  }
+  caso catalogo.para_yaml() {
+    Certo(yaml) => {
+      tente escrita.escrever_texto("dados.yaml", yaml)
+      caso Catálogo.de_yaml(yaml) {
+        Certo(voltou) => diário.registrar("yaml ida e volta: " + (voltou == catalogo).para_texto())
+        Erro(erro) => diário.avisar("yaml não voltou")
+      }
+    }
+    Erro(erro) => diário.avisar("yaml não codificou")
+  }
+  caso catalogo.consultar_texto("{ casa serviços(limite: 1) { nome preço estado { construtor } } }") {
+    Certo(resposta) => diário.registrar("consulta: " + resposta)
+    Erro(erro) => diário.avisar("consulta recusada")
+  }
+  retorne Certo(unidade)
+}
+
+teste "catálogo da casa nos três formatos e na consulta" {
+  seja catalogo = catalogo()
+  caso catalogo.para_json() {
+    Certo(json) => {
+      verifique Catálogo.de_json(json) == Certo(catalogo)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  caso catalogo.para_xml() {
+    Certo(xml) => {
+      verifique Catálogo.de_xml(xml) == Certo(catalogo)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  caso catalogo.para_yaml() {
+    Certo(yaml) => {
+      verifique Catálogo.de_yaml(yaml) == Certo(catalogo)
+    }
+    Erro(erro) => {
+      verifique falso
+    }
+  }
+  verifique catalogo.consultar_texto("{ casa }") == Certo("{\"casa\":\"Velkon Developers\"}")
+}

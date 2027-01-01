@@ -27,7 +27,7 @@ Posse uniforme no gerador: expressão entrega referência própria,
 quem guarda transfere ou retém, quem morre solta — fim de
 escopo, sobrescrita e último uso. Perfil rápido intocado.
 
-Fatia 12 (desenho de o autor, bifurcação e trem-bala): perfil
+Fatia 12 (desenho do autor, bifurcação e trem-bala): perfil
 rápido escolhido no início do projeto (`compilar --perfil
 rapido`), mesma língua e semântica; arena linear, lista/texto
 em fileira mutável amortizada igual Vec/String, sem árvore,
@@ -41,7 +41,7 @@ sob demanda (limite levantado) e APR602 continua valendo.
 Perfil árvore (fatias 8 a 11) continua o padrão para projeto
 grande.
 
-Fatia 11 (desenho de o autor, setores e lenhador): lista/texto em
+Fatia 11 (desenho do autor, setores e lenhador): lista/texto em
 setores contíguos grandes (256 itens/2048 bytes), selo curto
 letra+versão no tronco-DNA, montador mutável dentro do setor
 adotado sem cópia ao congelar, mapa de setores vivos entregue
@@ -59,14 +59,14 @@ transformar/filtrar/reduzir); ao publicar, congela uma vez em
 galhos selados com tronco-DNA. Sem prova, caminho arborizado.
 Versão publicada é imutável e versão velha fica intacta.
 
-Fatia 9 (desenho de o autor, mapa da linha): percursos seguem o
+Fatia 9 (desenho do autor, mapa da linha): percursos seguem o
 roteiro dos galhos selados no tronco, com busca antecipada da
 próxima estação para o cache e galhos contíguos na arena na ordem
 de construção; transformar/reduzir numérico usa ponteiros sem
 aliasing e alinhamento para o compilador vetorizar onde a
 semântica e a conferência de estouro permitem.
 
-Fatia 8 (desenho de o autor, pensamento arborizado): Lista e Texto
+Fatia 8 (desenho do autor, pensamento arborizado): Lista e Texto
 arborizados com tronco-DNA. O tronco guarda a receita de
 construção, a quantidade, o selo geral e o selo de cada galho com
 endereço e início; galho selado não se reconfere item a item —
@@ -145,7 +145,7 @@ PREAMBULO = r"""
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
-/* Fatia 12 — bifurcação de perfis (desenho de o autor): 0 é a
+/* Fatia 12 — bifurcação de perfis (desenho do autor): 0 é a
    árvore que floresce (fatias 8 a 11, projeto grande); 1 é o
    trem-bala (projeto pequeno e rápido): arena linear, fileira
    mutável amortizada, bilhete no lugar do selo, sem lenhador.
@@ -374,7 +374,7 @@ static inline void apr_busca_antecipada(const void *p) {
     if (p) __builtin_prefetch(p, 0, 3);
 }
 
-/* Fatia 11 — setores, selo curto e lenhador (desenho de o autor):
+/* Fatia 11 — setores, selo curto e lenhador (desenho do autor):
    uma estrutura só tipo lista, dividida em setores contíguos
    grandes; montador mutável dentro do setor; tronco-DNA guarda
    mapa, significado de cada letra e selo curto letra+versão
@@ -1354,6 +1354,24 @@ static double apr_flutuante_suavizar(double valor) {
     if (isnan(valor)) return NAN;
     double parte = valor < 0.0 ? 0.0 : valor > 1.0 ? 1.0 : valor;
     return parte * parte * (3.0 - 2.0 * parte);
+}
+static double apr_flutuante_suavizar_entrada(double valor) {
+    if (isnan(valor)) return NAN;
+    double parte = valor < 0.0 ? 0.0 : valor > 1.0 ? 1.0 : valor;
+    return parte * parte * parte;
+}
+static double apr_flutuante_suavizar_saida(double valor) {
+    if (isnan(valor)) return NAN;
+    double parte = valor < 0.0 ? 0.0 : valor > 1.0 ? 1.0 : valor;
+    double resto = 1.0 - parte;
+    return 1.0 - resto * resto * resto;
+}
+static double apr_flutuante_suavizar_entrada_saida(double valor) {
+    if (isnan(valor)) return NAN;
+    double parte = valor < 0.0 ? 0.0 : valor > 1.0 ? 1.0 : valor;
+    if (parte < 0.5) return 4.0 * parte * parte * parte;
+    double resto = -2.0 * parte + 2.0;
+    return 1.0 - resto * resto * resto / 2.0;
 }
 /* Ordem total de ordenar: -infinito < finito < infinito <
    não-número; -0 e 0 empatam (ordenação estável mantém a
@@ -3435,6 +3453,10 @@ static void apr_soltar_video(AprVideo v) {
 
 typedef struct { uint8_t *dados; int64_t quantidade;
                  int64_t *referencias; } AprOctetos;
+/* fatia 22 (7.15): fonte TTF verdadeira como dado */
+typedef struct { AprOctetos octetos; } AprFonte;
+typedef struct { int estado; AprFonte fonte; AprTexto detalhe; }
+    AprResultadoFonte;
 typedef struct { int estado; AprCor cor; } AprResultadoCor;
 typedef struct { int estado; AprOctetos octetos; int64_t numero; }
     AprResultadoOctetos;
@@ -5287,6 +5309,1684 @@ static AprImagem apr_imagem_texto(AprImagem imagem, AprTexto texto,
     }
     return nova;
 }
+/* fatia 21: tipografia vetorial e movimento — mesma fonte de
+   tracos como dado, mesma cobertura suave, mesmo pixel do
+   interpretador. Tabela identica byte a byte a do Python. */
+static const char *APR_FONTE_VETORIAL_TABELA =
+    " :24:;!:29:3w2s3w6k/3w7y3w8c;\":2r:3n2s3h40/4s2s4l40;#:48:4j2s418"
+    "c/5w2s5e8c/3a4s6n4s/356g6i6g;$:3v:5s3k5n3e5h375a30512w4s2t4j2s49"
+    "2u402y3s343m3b3h3j3e3s3e413g4b3j4k3n4r3t4y41544a5a4m5f4w5k565p5f"
+    "5u5n605t675y6f606o616y5z7a5w7k5q7t5i805a86508a4p8c4e8c448a3u863l"
+    "803f7s3b7j387c/4p2c4p8s;%:58:452w4b2x4h2z4m334r384v3e4y3m503u514"
+    "2504a4z4i4w4q4t4x4p534k574e5a485c425c3w5a3r573m533i4x3e4q3c4i3a4"
+    "a3a423b3u3d3m3g3e3k383o333u2z3z2x452w/6n2s458c/6n5s6t5t6z5v745z7"
+    "9647c6a7f6i7h6q7i6y7i767h7e7e7m7b7t767z71836w866q886k886e8669836"
+    "37z5z7t5w7m5t7e5s765s6y5s6q5u6i5x6a6164665z6b5v6h5t6n5s;&:4h:607"
+    "k5t7d5j73586r4x6f4n644d5s445i3w573s4w3r4h3v41413o4a3d4l344w30573"
+    "25h385n3g5p3p5o405j4c5b4n504z4o5c4e5o465z3x6a3r6l3n6w3o7b3t7p418"
+    "04c874r8c558c5i855v7u657o6d7t6j846n8c;':1v:3u2s3l40;(:2i:55324z2"
+    "u4s2p4l2o4f2r482x42373x3k3t403q4h3o503n5k3o643q6n3t743x7k427x488"
+    "74f8d4l8g4s8f4z8a5582;):2i:2w32332u392p3g2o3n2r3t2x3z37443k49404"
+    "c4h4e504e5k4e644c6n4974447k3z7x3t873n8d3g8g398f338a2w82;*:30:4a4"
+    "c4a6s/3a4w5a68/5a4w3a68;+:3h:4j4g4j7k/3a605s60;,:24:437o427w4186"
+    "3z8g3u8o3n8v3j90;-:2r:3a605160;.:24:3u7y3u8c;/:30:552s3e8c;0:3v:"
+    "4p2s4z2u592z5h385p3k5v3y604e644w655f645y626h5y6y5s7d5l7r5d815488"
+    "4u8c4l8c4b8842813u7r3n7d3h6y3d6h3a5y3a5f3b4w3f4e3j3y3q3k3y38462z"
+    "4g2u4p2s;1:3v:3w3s4s304s8c/3w8c5n8c;2:3v:3n403r3r3x3e45344g2z4t2"
+    "w552w5g305p375w3g5z3q5y415w4c5t4k5o4t5e58585h515s4t654k6j4c6w447"
+    "93x7k3s7s3l853j893j8c/3j8c608c;3:3v:3n3k3v3d47334j2w4v2w582z5j34"
+    "5q3c5v3m5w3w5t475m4i5e4s554z4v544n58/4n584w5b585e5j5k5r5s5x61606"
+    "c606q5x765s7k5j7w58864w8c4i8d44893s843l7w3h7n3e7g;4:3v:5e8c5e2s3"
+    "e6s696s;5:3v:5w2s3s2s3n54/3n543x504a4u4n4s504v5d505n585u5i5z5u60"
+    "68606l5x6z5t7d5n7o5d7z50884n8c4a8b3x863n803h7s3e7j3c7c;6:3v:5s3o"
+    "5j3g58364w304l334a3a413k3t3w3n4b3j4s3g563f5m3e613e6g3g6u3j763n7i"
+    "3s7s41824c894n8c508b5d875n805u7q5z7d60705x6n5r6a5j60585u4v5s4j5s"
+    "475x3v663n6c;7:3v:3e2s652s4n8c;8:3v:4p2s4x2t542w5b305h365m3e5q3m"
+    "5t3w5u465t4f5s4p5o4y5k565e5d585i515m4t5o4m5o4e5m475i415d3v563r4y"
+    "3n4p3m4f3l463m3w3p3m3t3e3y3644304a2w4i2t4p2s/4p5g4y5h575k5f5o5m5"
+    "u5s625w6a5z6k606u60735y7d5u7m5p7u5j815b86538a4u8c4l8c4c8a44863w8"
+    "13q7u3l7m3h7d3f733e6u3g6k3j6a3n623t5u405o485k4h5h4p5g;9:3v:3n7g3"
+    "v7o477y4j844u81557u5e7k5m785s6t5w6c5y5y605i6153604o5z4a5w3y5s3m5"
+    "n3c5e32532v4s2s4f2t422x3s343l3e3g3r3e443h4h3o4u3w54475a4k5c4w5c5"
+    "8575k4y5s4s;::24:3u4w3u5a/3u7y3u8c;;:24:3u4w3u5a/437o427w41863z8"
+    "g3u8o3n8v3j90;<:38:5e443j5o5e78;=:3h:3a545s54/3a6k5s6k;>:38:3e44"
+    "5a5o3e78;?:3h:3j3w3n3n3t3a41304c2w4p2u512w5a325i3a5n3k5o3u5n465j"
+    "4g5b4o504w4s544n5e4k5p4j5w/4j7y4j8c;@:5q:5n3063326j376x3f7a3r7k4"
+    "47s4k7y51805j7z627v6j7p707f7f747r6q816b885v8c5f8c4z884k81467r3v7"
+    "f3l703f6j3b623a5j3c513i4k3q44403r4d3f4r3757325n30/5n4k5v4l624o69"
+    "4s6f4y6k556o5d6q5m6r5v6r656p6e6l6m6g6t6a6z63745w775o785g77597552"
+    "714w6v4q6o4m6g4k674j5y4j5p4l5g6r7g7n7o;A:44:358c4u2s6i8c/3u6k5u6"
+    "k;B:3v:3c2s3c8c/3c2s552s552s5d2t5k2w5q305w37613e643n663w6746664g"
+    "644p614y5w555q5c5k5g5d5j555k3c5k/3c5k5a5k5a5k5h5l5o5o5v5s615z656"
+    "6696f6b6o6c6y6b78697h657q617x5v845o885h8b5a8c3c8c;C:3z:5s3d5j335"
+    "92w4y2s4o2t4d2x43343u3f3m3t3g493c4r3a5a3a5u3c6d3g6v3m7b3u7p43804"
+    "d874o8b4y8c59885j815s7r;D:3z:3c2s3c8c/3c2s4w2s4w2s562u5f305o395v"
+    "3l6140664i6850695k6864666m61745v7j5o7v5f84568a4w8c3c8c;E:3m:602s"
+    "3c2s3c8c608c/3c5k5n5k;F:3h:5w2s3c2s3c8c/3c5k5j5k;G:48:5w3d5n335c"
+    "2w512s4q2s4g2w45333w3e3o3r3i463d4o3a563a5p3c683f6q3l763s7l417w4b"
+    "854m8a4x8c588a5i855s7w617k687567645a64;H:3z:3c2s3c8c/672s678c/3c"
+    "5k675k;I:29:352s4n2s/3w2s3w8c/358c4n8c;J:3d:412s5n2s/5e2s5e705e7"
+    "05d795b7i577r527y4w844p884i8b4a8c428b3u883n843h7y3c7r397i3679357"
+    "03568;K:3z:3c2s3c8c/652s3q5o/4854698c;L:3h:3c2s3c8c5w8c;M:5h:3a8"
+    "c3a2s5j687r2s7r8c;N:48:3c8c3c2s6g8c6g2s;O:48:4w2s572u5i2z5s38603"
+    "k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7"
+    "r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s;P:3v:3c2s3"
+    "c8c/3c2s512s512s592t5h2w5o315v37603f643o663y6748664i644s60515v59"
+    "5o5f5h5k595n515o3c5o;Q:48:4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i"
+    "5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a"
+    "5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/5e706i8g;R:3z:3c2s3c8c/3c2s51"
+    "2s512s592t5h2w5o315v37603f643o663y6748664i644s60515v595o5f5h5k59"
+    "5n515o3c5o/4w5o525z5a6f5j6w5r7a607p68826e8c;S:3q:5s3k5n3e5h375a3"
+    "0512w4s2t4j2s492u402y3s343m3b3h3j3e3s3e413g4b3j4k3n4r3t4y41544a5"
+    "a4m5f4w5k565p5f5u5n605t675y6f606o616y5z7a5w7k5q7t5i805a86508a4p8"
+    "c4e8c448a3u863l803f7s3b7j387c;T:3v:312s6e2s/4p2s4p8c;U:44:3c2s3c"
+    "6k3c6k3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b"
+    "6w6c6k6c2s;V:44:332s4u8c6l2s;W:5v:312s4a8c5p4c758c8e2s;X:3v:3a2s"
+    "658c/652s3a8c;Y:3z:352s4s586e2s/4s584s8c;Z:3q:3a2s602s3a8c608c;["
+    ":2i:4n2s3n2s3n8c4n8c;\\:30:3e2s558c;]:2i:3e2s4e2s4e8c3e8c;^:30:3a"
+    "584a405a58;_:3h:35905w90;`:1v:3l2s3w40;a:3m:5n545j4y5d4q554k4v4i"
+    "4k4i4a4k404o3q4t3j503e593b5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a"
+    "4n8c4x8b56885e845j7x5l7q5n7k/5n4o5n8c;b:3q:3e2s3e8c/4w4k554l5e4p"
+    "5n4v5u53605d655o6860696d696q6772637e5x7p5r7x5j845a89518c4r8c4i89"
+    "4a84427x3v7p3p7e3m723j6q3j6d3k603n5o3s5d3y53464v4e4p4n4l4w4k;c:3"
+    "8:574y504r4s4n4k4k4c4k444n3w4s3p503j593f5k3c5w3a693a6n3c703f7c3j"
+    "7n3p7w3w8444894c8c4k8c4s895085577y;d:3q:4e4k4o4l4x4p554v5c535i5d"
+    "5n5o5q605r6d5r6q5p725l7e5f7p597x51844s894j8c4a8c40893s843k7x3d7p"
+    "387e3472316q316d3260355o3a5d3g533o4v3w4p454l4e4k/5w2s5w8c;e:3h:5"
+    "p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3"
+    "g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c;f:29:4n"
+    "3c4i374c30452w3z2x3u313q383o3d3n3k3n443n4e3n4q3n553n5l3n623n6i3n"
+    "6z3n7e3n7s3n833n8c/33544n54;g:3m:4g4k4p4l4w4p534v5a535f5d5j5o5m6"
+    "05n6d5n6q5l725h7e5d7p577x50844s894l8c4c8c44893x843q7x3k7p3g7e3c7"
+    "23a6q3a6d3b603e5o3i5d3n533t4v414p484l4g4k/5n4s5n885n885n8i5m8w5j"
+    "985d9i559q4w9w4m9z4b9y419w3t9q3n9i3j9c;h:3q:3e2s3e8c/3e643f5t3i5"
+    "j3m593s503z4t474o4g4l4p4k4z4l574o5g4t5n505t595x5j605t6064608c;i:"
+    "1v:3q4s3q8c/3q3i3q3w;j:20:454s458g458g438q41943w9g3q9n3h9s3a9u34"
+    "9s309n2w9k/453i453w;k:3h:3e2s3e8c/5s4o3s6o/4a645w8c;l:1v:3q2s3q3"
+    "03q3b3q3o3p423p4i3p4y3p5f3p5w3p6c3p6q3p743p7f3q7o3q873s883u883y8"
+    "b448c488c;m:5m:3c4s3c8c/3c643d5t3f5j3j593o503u4t414o494l4g4k4o4l"
+    "4w4o534t59505e595i5j5k5t5l645l8c/5l645m5t5o5j5s595x50634t6a4o6h4"
+    "l6p4k6x4l754o7c4t7i507n597q5j7t5t7t647t8c;n:3q:3e4s3e8c/3e643f5t"
+    "3i5j3m593s503z4t474o4g4l4p4k4z4l574o5g4t5n505t595x5j605t6064608c"
+    ";o:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57"
+    "844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w"
+    "4v434p4c4l4l4k;p:3q:3e4s3e9w/4w4k554l5e4p5n4v5u53605d655o6860696"
+    "d696q6772637e5x7p5r7x5j845a89518c4r8c4i894a84427x3v7p3p7e3m723j6"
+    "q3j6d3k603n5o3s5d3y53464v4e4p4n4l4w4k;q:3q:4e4k4o4l4x4p554v5c535"
+    "i5d5n5o5q605r6d5r6q5p725l7e5f7p597x51844s894j8c4a8c40893s843k7x3"
+    "d7p387e3472316q316d3260355o3a5d3g533o4v3w4p454l4e4k/5w4s5w9w/5w9"
+    "w6c9e;r:2i:3e4s3e8c/3e683f5y3g5k3j583q4z404s4a4o4k4p4t4u51505459"
+    "555k555s;s:34:5a5855524z4u4s4o4j4l4a4j414k3t4o3m4t3h503e583d5g3e"
+    "5o3h5v3l623s68416e4d6j4n6o4w6t546y5a745d7c5f7k5e7s5a7z54854w8a4m"
+    "8d4b8d418c3r873i813c7w;t:2i:413k413t4145414j404z405g405x406e406t"
+    "4076417g437y46834a864g8a4o8b4u8c/38504w50;u:3q:3e4s3e703e703f793"
+    "i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s;"
+    "v:3d:354s4g8c5s4s;w:54:314s418c5c5g6n8c7n4s;x:38:3a4s5j8c/5j4s3a"
+    "8c;y:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k9t3b9v359"
+    "w;z:34:3c4s5e4s3c8c5e8c;{:2r:4s2s4l2t4c2v4530423b413q4144414g424"
+    "r41503t583j5e3e5k3j5q3t5w4164426d416o4170417e427t45844c894l8b4s8"
+    "c;|:1v:3q2s3q8c;}:2r:3j2s3p2t3y2v4530483b493q4a44494g484r4a504h5"
+    "84r5e4w5k4r5q4h5w4a64486d496o4a70497e487t45843y893p8b3j8c;~:3h:3"
+    "5643c5v3m5i3w5c465j4h5x4s64535x5e5k5n5c5t5f5y5m605s;¡:29:3w2s3w3"
+    "6/3w4k3w8c;§:3h:5j3o5e3h583751304r2w4f2v452w3x313p383l3g3k3p3n3z"
+    "3s48414e4c4j4n4o4x4u57505e585i5i5k5t5j645f6d586m516s4r6w4f6x456w"
+    "3x6q3q6i3l6c/5j5o5e5h585751504r4w4f4v454w3x513p583l5g3k5p3n5z3s6"
+    "8416e4c6j4n6o4x6u57715e785i7g5k7o5j7w5e8356884w8c4k8d478b3w883p8"
+    "23k7u3h7o;«:3z:4w4c3n5o4w70/654c4w5o6570;°:2i:412w462x4c2y4h314l"
+    "354p394r3f4t3k4u3q4u3x4s424q484n4d4j4h4e4k494n444o3y4o3t4n3n4k3j"
+    "4h3f4d3c483942383x383q393k3a3f3d393h353l313q2y3v2x412w;·:1v:3q5u"
+    "3q66;»:3z:4n4c5w5o4n70/3e4c4n5o3e70;¿:3h:3j783n7h3t7u41844c884p8"
+    "a51885a825i7u5n7k5o7a5n6y5j6o5b6g50684s604n5q4k5f4j58/4j2s4j36;À"
+    ":44:358c4u2s6i8c/3u6k5u6k/5c2c4c1c;Á:44:358c4u2s6i8c/3u6k5u6k/4c"
+    "2c5c1c;Â:44:358c4u2s6i8c/3u6k5u6k/412c4u1e5n2c;Ã:44:358c4u2s6i8c"
+    "/3u6k5u6k/3w22411v471l4e1g4l1n4s1z4y2655215b1q5g1k5m1n5q1t5u1y;Ä"
+    ":44:358c4u2s6i8c/3u6k5u6k/481u4826/5g1u5g26;Ç:3z:5s3d5j33592w4y2"
+    "s4o2t4d2x43343u3f3m3t3g493c4r3a5a3a5u3c6d3g6v3m7b3u7p43804d874o8"
+    "b4y8c59885j815s7r/538g508n4w8w4s944n994h9d4c9e48994592438w;È:3m:"
+    "602s3c2s3c8c608c/3c5k5n5k/532c431c;É:3m:602s3c2s3c8c608c/3c5k5n5"
+    "k/432c531c;Ê:3m:602s3c2s3c8c608c/3c5k5n5k/3s2c4l1e5e2c;Ë:3m:602s"
+    "3c2s3c8c608c/3c5k5n5k/3z1u3z26/571u5726;Ì:29:352s4n2s/3w2s3w8c/3"
+    "58c4n8c/4e2c3e1c;Í:29:352s4n2s/3w2s3w8c/358c4n8c/3e2c4e1c;Î:29:3"
+    "52s4n2s/3w2s3w8c/358c4n8c/332c3w1e4p2c;Ï:29:352s4n2s/3w2s3w8c/35"
+    "8c4n8c/3a1u3a26/4j1u4j26;Ñ:48:3c8c3c2s6g8c6g2s/3z22431v4a1l4g1g4"
+    "n1n4u1z512657215d1q5j1k5o1n5t1t5w1y;Ò:48:4w2s572u5i2z5s38603k683"
+    "y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7"
+    "d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/5e2c4e1c;Ó:48:"
+    "4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88"
+    "528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z"
+    "4l2u4w2s/4e2c5e1c;Ô:48:4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i5y6"
+    "f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a5f3"
+    "c4w3f4e3l3y3s3k41384b2z4l2u4w2s/432c4w1e5p2c;Õ:48:4w2s572u5i2z5s"
+    "38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845"
+    "813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/3z224"
+    "31v4a1l4g1g4n1n4u1z512657215d1q5j1k5o1n5t1t5w1y;Ö:48:4w2s572u5i2"
+    "z5s38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8"
+    "845813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/4a"
+    "1u4a26/5j1u5j26;Ù:44:3c2s3c6k3c6k3d6w3g783l7k3s7t408149874j8b4u8"
+    "c548b5e875o815w7t637k68786b6w6c6k6c2s/5c2c4c1c;Ú:44:3c2s3c6k3c6k"
+    "3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b6w6c6k"
+    "6c2s/4c2c5c1c;Û:44:3c2s3c6k3c6k3d6w3g783l7k3s7t408149874j8b4u8c5"
+    "48b5e875o815w7t637k68786b6w6c6k6c2s/412c4u1e5n2c;Ü:44:3c2s3c6k3c"
+    "6k3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b6w6c"
+    "6k6c2s/481u4826/5g1u5g26;Ý:3z:352s4s586e2s/4s584s8c/4a2c5a1c;à:3"
+    "m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b5k3a5w3a6a3b6q3e"
+    "743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n7k/5n4o5n8c/533u"
+    "432u;á:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b5k3a5w3a"
+    "6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n7k/5n4o5"
+    "n8c/433u532u;â:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b"
+    "5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n"
+    "7k/5n4o5n8c/3s3u4l2w5e3u;ã:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q"
+    "4t3j503e593b5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e"
+    "845j7x5l7q5n7k/5n4o5n8c/3n3k3s3d3y33452y4c354j3h4p3o4w3j52385732"
+    "5d355h3b5l3g;ä:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b"
+    "5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n"
+    "7k/5n4o5n8c/3z3c3z3o/573c573o;ç:38:574y504r4s4n4k4k4c4k444n3w4s3"
+    "p503j593f5k3c5w3a693a6n3c703f7c3j7n3p7w3w8444894c8c4k8c4s8950855"
+    "77y/4p8g4n8n4j8w4e944999439d3z9e3v993s923q8w;è:3h:5p605n5q5j5c5e"
+    "50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3g753l7h3s7s40"
+    "8149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/513u412u;é:3h:5p605n"
+    "5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3g753l"
+    "7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/413u512u;ê:3"
+    "h:5p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c"
+    "6s3g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/3q3u"
+    "4j2w5c3u;ë:3h:5p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c"
+    "5s3a643a6g3c6s3g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3"
+    "c6c5p6c/3w3c3w3o/553c553o;ì:1v:3q4s3q8c/483u382u;í:1v:3q4s3q8c/3"
+    "83u482u;î:1v:3q4s3q8c/2w3u3q2w4j3u;ï:1v:3q4s3q8c/333c333o/4c3c4c"
+    "3o;ñ:3q:3e4s3e8c/3e643f5t3i5j3m593s503z4t474o4g4l4p4k4z4l574o5g4"
+    "t5n505t595x5j605t6064608c/3q3k3u3d4133482y4e354l3h4s3o4y3j54385a"
+    "325f355k3b5n3g;ò:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t72"
+    "5q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b60"
+    "3e5o3j5d3o533w4v434p4c4l4l4k/533u432u;ó:3m:4l4k4u4l524p5a4v5h535"
+    "n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3"
+    "l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/433u532u;ô:3"
+    "m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57844y"
+    "894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w4v43"
+    "4p4c4l4l4k/3s3u4l2w5e3u;õ:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6"
+    "d5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6"
+    "q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/3n3k3s3d3y33452y4c354j3h4p"
+    "3o4w3j523857325d355h3b5l3g;ö:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v60"
+    "5w6d5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d72"
+    "3a6q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/3z3c3z3o/573c573o;ù:3q:"
+    "3e4s3e703e703f793i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r"
+    "5x7i60796070604s/553u452u;ú:3q:3e4s3e703e703f793i7i3m7r3s7y3z844"
+    "7884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s/453u552u;û:3q:3e"
+    "4s3e703e703f793i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r5x"
+    "7i60796070604s/3u3u4n2w5g3u;ü:3q:3e4s3e703e703f793i7i3m7r3s7y3z8"
+    "447884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s/413c413o/5a3c5"
+    "a3o;ý:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k9t3b9v35"
+    "9w/3z3u4y2u;ÿ:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k"
+    "9t3b9v359w/3u3c3u3o/533c533o;–:3h:3a605s60;—:58:35607n60;•:2i:41"
+    "5m4162;…:4h:3n7y3n8c/517y518c/6e7y6e8c;€:3z:603g5r365g30552w4u2x"
+    "4j3149383z3i3r3w3l4b3h4s3f5b3f5t3h6c3l6t3r783z7m497w4j834u875588"
+    "5g845r7y607o/3a505a50/3a645a64";
+typedef struct { int codigo; double avanco; int inicio;
+                 int quantidade; } AprGlifoVetorial;
+static AprGlifoVetorial *apr_fonte_glifos = NULL;
+static double *apr_fonte_segmentos = NULL;
+static int apr_fonte_quantidade = 0;
+static int apr_de_base36(const char *texto) {
+    int valores[2];
+    for (int i = 0; i < 2; i++)
+        valores[i] = texto[i] >= '0' && texto[i] <= '9'
+                         ? texto[i] - '0'
+                         : texto[i] - 'a' + 10;
+    return valores[0] * 36 + valores[1];
+}
+static int apr_decodifica_ponto(const char *dados, int64_t tamanho,
+                                int64_t *avanco) {
+    unsigned char b = (unsigned char)dados[0];
+    if (b < 0x80) { *avanco = 1; return b; }
+    if ((b & 0xE0) == 0xC0 && tamanho > 1) {
+        *avanco = 2;
+        return ((b & 0x1F) << 6) |
+               ((unsigned char)dados[1] & 0x3F);
+    }
+    if ((b & 0xF0) == 0xE0 && tamanho > 2) {
+        *avanco = 3;
+        return ((b & 0x0F) << 12) |
+               (((unsigned char)dados[1] & 0x3F) << 6) |
+               ((unsigned char)dados[2] & 0x3F);
+    }
+    if ((b & 0xF8) == 0xF0 && tamanho > 3) {
+        *avanco = 4;
+        return ((b & 0x07) << 18) |
+               (((unsigned char)dados[1] & 0x3F) << 12) |
+               (((unsigned char)dados[2] & 0x3F) << 6) |
+               ((unsigned char)dados[3] & 0x3F);
+    }
+    *avanco = 1;
+    return -1;
+}
+static void apr_fonte_vetorial_carrega(void) {
+    if (apr_fonte_glifos) return;
+    const char *tabela = APR_FONTE_VETORIAL_TABELA;
+    int64_t comprimento = (int64_t)strlen(tabela);
+    apr_fonte_glifos = apr_aloca_versao(
+        sizeof(AprGlifoVetorial) * 512);
+    apr_fonte_segmentos = apr_aloca_versao(
+        sizeof(double) * (size_t)(comprimento + 1024));
+    int64_t i = 0;
+    int segmentos = 0;
+    while (i < comprimento) {
+        int64_t avanco_bytes;
+        int codigo = apr_decodifica_ponto(
+            tabela + i, comprimento - i, &avanco_bytes);
+        i += avanco_bytes + 1; /* caractere e ':' */
+        double avanco = apr_de_base36(tabela + i) / 200.0;
+        i += 3; /* avanco e ':' */
+        int inicio = segmentos;
+        while (i < comprimento && tabela[i] != ';') {
+            double pontos[1024];
+            int quantidade_pontos = 0;
+            while (i < comprimento && tabela[i] != ';' &&
+                   tabela[i] != '/') {
+                pontos[quantidade_pontos * 2] =
+                    (apr_de_base36(tabela + i) - 100) / 200.0;
+                pontos[quantidade_pontos * 2 + 1] =
+                    (apr_de_base36(tabela + i + 2) - 100) / 200.0;
+                quantidade_pontos++;
+                i += 4;
+            }
+            if (quantidade_pontos == 1) {
+                apr_fonte_segmentos[segmentos * 4] = pontos[0];
+                apr_fonte_segmentos[segmentos * 4 + 1] =
+                    pontos[1];
+                apr_fonte_segmentos[segmentos * 4 + 2] = pontos[0];
+                apr_fonte_segmentos[segmentos * 4 + 3] =
+                    pontos[1];
+                segmentos++;
+            }
+            for (int p = 0; p + 1 < quantidade_pontos; p++) {
+                apr_fonte_segmentos[segmentos * 4] =
+                    pontos[p * 2];
+                apr_fonte_segmentos[segmentos * 4 + 1] =
+                    pontos[p * 2 + 1];
+                apr_fonte_segmentos[segmentos * 4 + 2] =
+                    pontos[p * 2 + 2];
+                apr_fonte_segmentos[segmentos * 4 + 3] =
+                    pontos[p * 2 + 3];
+                segmentos++;
+            }
+            if (i < comprimento && tabela[i] == '/') i++;
+        }
+        i++; /* ';' ou fim */
+        apr_fonte_glifos[apr_fonte_quantidade] =
+            (AprGlifoVetorial){codigo, avanco, inicio,
+                               segmentos - inicio};
+        apr_fonte_quantidade++;
+    }
+}
+static const AprGlifoVetorial *apr_glifo_vetorial(int codigo) {
+    apr_fonte_vetorial_carrega();
+    for (int i = 0; i < apr_fonte_quantidade; i++)
+        if (apr_fonte_glifos[i].codigo == codigo)
+            return &apr_fonte_glifos[i];
+    return NULL;
+}
+static double apr_largura_texto_vetorial(AprTexto texto,
+                                         double tamanho,
+                                         double espacamento) {
+    if (texto.tamanho == 0 || !isfinite(tamanho) ||
+        !isfinite(espacamento) || tamanho <= 0.0)
+        return 0.0;
+    AprTexto plano = apr_texto_plano(texto);
+    double soma = 0.0;
+    int64_t quantidade = 0;
+    int64_t i = 0;
+    while (i < plano.tamanho) {
+        int64_t avanco_bytes;
+        int codigo = apr_decodifica_ponto(
+            plano.dados + i, plano.tamanho - i, &avanco_bytes);
+        i += avanco_bytes;
+        const AprGlifoVetorial *glifo =
+            apr_glifo_vetorial(codigo);
+        soma += glifo ? glifo->avanco : 0.70;
+        quantidade++;
+    }
+    return soma * tamanho + espacamento * (quantidade - 1);
+}
+static AprImagem apr_imagem_texto_vetorial(
+        AprImagem imagem, AprTexto texto, double x, double y,
+        double tamanho, double peso, double espacamento,
+        AprCor cor) {
+    if (imagem.largura == 0 || cor.alfa == 0 ||
+        texto.tamanho == 0 || !isfinite(x) || !isfinite(y) ||
+        !isfinite(tamanho) || !isfinite(peso) ||
+        !isfinite(espacamento) || tamanho <= 0.0)
+        return apr_reter_imagem(imagem);
+    peso = peso < 0.02 ? 0.02 : peso > 0.40 ? 0.40 : peso;
+    double raio = peso * tamanho / 2.0;
+    AprImagem nova = apr_imagem_copia(imagem);
+    int64_t total = imagem.largura * imagem.altura;
+    double *cobertura = apr_aloca_versao(
+        sizeof(double) * (size_t)total);
+    memset(cobertura, 0, sizeof(double) * (size_t)total);
+    static const double desconhecido[16] = {
+        0.08, 0.0, 0.62, 0.0, 0.62, 0.0, 0.62, 1.0,
+        0.62, 1.0, 0.08, 1.0, 0.08, 1.0, 0.08, 0.0};
+    AprTexto plano = apr_texto_plano(texto);
+    double cursor = x;
+    int64_t i = 0;
+    while (i < plano.tamanho) {
+        int64_t avanco_bytes;
+        int codigo = apr_decodifica_ponto(
+            plano.dados + i, plano.tamanho - i, &avanco_bytes);
+        i += avanco_bytes;
+        const AprGlifoVetorial *glifo =
+            apr_glifo_vetorial(codigo);
+        double avanco = glifo ? glifo->avanco : 0.70;
+        const double *segmentos = glifo
+            ? apr_fonte_segmentos + glifo->inicio * 4
+            : desconhecido;
+        int quantidade = glifo ? glifo->quantidade : 4;
+        if (cursor + avanco * tamanho + raio >= 0.0 &&
+            cursor - raio < imagem.largura) {
+            for (int s = 0; s < quantidade; s++) {
+                double x1 = cursor + segmentos[s * 4] * tamanho;
+                double y1 = y + segmentos[s * 4 + 1] * tamanho;
+                double x2 = cursor +
+                            segmentos[s * 4 + 2] * tamanho;
+                double y2 = y + segmentos[s * 4 + 3] * tamanho;
+                int64_t px0 = (int64_t)floor(
+                    (x1 < x2 ? x1 : x2) - raio - 1.0);
+                int64_t py0 = (int64_t)floor(
+                    (y1 < y2 ? y1 : y2) - raio - 1.0);
+                int64_t px1 = (int64_t)ceil(
+                    (x1 > x2 ? x1 : x2) + raio + 1.0);
+                int64_t py1 = (int64_t)ceil(
+                    (y1 > y2 ? y1 : y2) + raio + 1.0);
+                if (px0 < 0) px0 = 0;
+                if (py0 < 0) py0 = 0;
+                if (px1 > imagem.largura)
+                    px1 = imagem.largura;
+                if (py1 > imagem.altura) py1 = imagem.altura;
+                double dx = x2 - x1, dy = y2 - y1;
+                double comprimento2 = dx * dx + dy * dy;
+                for (int64_t py = py0; py < py1; py++) {
+                    double centro_y = py + 0.5;
+                    for (int64_t px = px0; px < px1; px++) {
+                        double centro_x = px + 0.5;
+                        double parte = 0.0;
+                        if (comprimento2 != 0.0) {
+                            parte = ((centro_x - x1) * dx +
+                                     (centro_y - y1) * dy) /
+                                    comprimento2;
+                            parte = parte < 0.0 ? 0.0
+                                    : parte > 1.0 ? 1.0 : parte;
+                        }
+                        double ex = centro_x - (x1 + parte * dx);
+                        double ey = centro_y - (y1 + parte * dy);
+                        double distancia =
+                            sqrt(ex * ex + ey * ey);
+                        double valor = raio + 0.5 - distancia;
+                        if (valor <= 0.0) continue;
+                        if (valor > 1.0) valor = 1.0;
+                        double *alvo = &cobertura[
+                            py * imagem.largura + px];
+                        if (valor > *alvo) *alvo = valor;
+                    }
+                }
+            }
+        }
+        cursor += avanco * tamanho + espacamento;
+    }
+    for (int64_t py = 0; py < imagem.altura; py++)
+        for (int64_t px = 0; px < imagem.largura; px++) {
+            double valor = cobertura[py * imagem.largura + px];
+            if (valor > 0.0)
+                apr_pinta_pixel(nova.dados, nova.largura, px, py,
+                                cor, valor);
+        }
+    apr_libera_versao(cobertura);
+    return nova;
+}
+/* Fatia 22 (secao 7.15) — fonte tipografica verdadeira (TTF).
+   Espelho do interpretador: parser proprio (cmap formato 4,
+   glyf simples e composto, hmtx, head/hhea/maxp, loca curto ou
+   longo), validacao inteira na carga, ErroDeFonte nomeado com
+   detalhe fixo, preenchimento nonzero, curva quadratica em 16
+   segmentos fixos e superamostragem deterministica 4x4 com
+   mascara de subamostras unida na cadeia inteira. Soma de
+   verificacao nao conferida; hinting ignorado. */
+typedef struct { double x; double y; bool na_curva; }
+    AprFontePonto;
+typedef struct { AprFontePonto *pontos; int64_t quantidade; }
+    AprFonteContorno;
+typedef struct { AprFonteContorno *contornos; int64_t quantidade; }
+    AprFonteContornos;
+typedef struct { int64_t bandeiras; int64_t componente;
+                 int64_t arg1; int64_t arg2;
+                 double a; double b; double c; double d; }
+    AprFonteComponente;
+typedef struct {
+    const uint8_t *dados; int64_t quantidade;
+    int64_t unidades_por_em; int64_t ascendente;
+    int64_t descendente; int64_t linha;
+    int64_t quantidade_glifos; int64_t metricas;
+    int64_t hmtx; int64_t cmap_sub; int64_t cmap_seg;
+    int64_t glyf; int64_t loca; int64_t formato_loca;
+    int64_t *emprestadas;
+} AprFonteInfo;
+static AprTexto apr_fonte_texto(const char *s) {
+    return (AprTexto){s, (int64_t)strlen(s)};
+}
+static bool apr_fonte_falha(AprResultadoFonte *r, int estado,
+                            const char *detalhe) {
+    r->estado = estado;
+    r->fonte = (AprFonte){{NULL, 0, NULL}};
+    r->detalhe = apr_fonte_texto(detalhe);
+    return false;
+}
+static int64_t apr_fonte_u16(const uint8_t *d, int64_t pos) {
+    return ((int64_t)d[pos] << 8) | d[pos + 1];
+}
+static int64_t apr_fonte_i16(const uint8_t *d, int64_t pos) {
+    int64_t v = apr_fonte_u16(d, pos);
+    return v >= 32768 ? v - 65536 : v;
+}
+static uint32_t apr_fonte_u32(const uint8_t *d, int64_t pos) {
+    return ((uint32_t)d[pos] << 24) | ((uint32_t)d[pos + 1] << 16) |
+           ((uint32_t)d[pos + 2] << 8) | (uint32_t)d[pos + 3];
+}
+static int64_t apr_fonte_loca(const AprFonteInfo *info, int64_t g) {
+    if (info->formato_loca == 0)
+        return apr_fonte_u16(info->dados, info->loca + 2 * g) * 2;
+    return (int64_t)apr_fonte_u32(info->dados, info->loca + 4 * g);
+}
+static void apr_fonte_contornos_libera(AprFonteContornos c) {
+    for (int64_t i = 0; i < c.quantidade; i++)
+        apr_libera_versao(c.contornos[i].pontos);
+    apr_libera_versao(c.contornos);
+}
+/* tipo: 0 vazio, 1 simples (contornos), 2 composto (componentes) */
+static bool apr_fonte_glifo_bruto(const AprFonteInfo *info,
+                                  int64_t glifo, int *tipo,
+                                  AprFonteContornos *simples,
+                                  AprFonteComponente **componentes,
+                                  int64_t *quantidade_componentes,
+                                  AprResultadoFonte *erro) {
+    const uint8_t *d = info->dados;
+    int64_t inicio = apr_fonte_loca(info, glifo);
+    int64_t fim = apr_fonte_loca(info, glifo + 1);
+    *simples = (AprFonteContornos){NULL, 0};
+    *componentes = NULL;
+    *quantidade_componentes = 0;
+    if (inicio == fim) { *tipo = 0; return true; }
+    int64_t pos = info->glyf + inicio;
+    int64_t limite = info->glyf + fim;
+    if (fim - inicio < 10)
+        return apr_fonte_falha(erro, 4, "glyf");
+    int64_t contornos_qtd = apr_fonte_i16(d, pos);
+    if (contornos_qtd < -1)
+        return apr_fonte_falha(erro, 4, "glyf");
+    if (contornos_qtd >= 0) {
+        *tipo = 1;
+        if (contornos_qtd == 0) return true;
+        if (pos + 10 + 2 * contornos_qtd + 2 > limite)
+            return apr_fonte_falha(erro, 4, "glyf");
+        int64_t *fins = apr_aloca_versao_qtd(
+            sizeof(int64_t), contornos_qtd);
+        for (int64_t i = 0; i < contornos_qtd; i++)
+            fins[i] = apr_fonte_u16(d, pos + 10 + 2 * i);
+        for (int64_t i = 1; i < contornos_qtd; i++)
+            if (fins[i] <= fins[i - 1]) {
+                apr_libera_versao(fins);
+                return apr_fonte_falha(erro, 4, "glyf");
+            }
+        int64_t pontos_qtd = fins[contornos_qtd - 1] + 1;
+        int64_t cursor = pos + 10 + 2 * contornos_qtd;
+        int64_t instrucoes = apr_fonte_u16(d, cursor);
+        cursor += 2 + instrucoes;
+        if (cursor > limite) {
+            apr_libera_versao(fins);
+            return apr_fonte_falha(erro, 4, "glyf");
+        }
+        uint8_t *bandeiras = apr_aloca_versao_qtd(
+            sizeof(uint8_t), pontos_qtd);
+        int64_t lidas = 0;
+        while (lidas < pontos_qtd) {
+            if (cursor >= limite) {
+                apr_libera_versao(fins);
+                apr_libera_versao(bandeiras);
+                return apr_fonte_falha(erro, 4, "glyf");
+            }
+            uint8_t bandeira = d[cursor++];
+            bandeiras[lidas++] = bandeira;
+            if (bandeira & 0x08) {
+                if (cursor >= limite) {
+                    apr_libera_versao(fins);
+                    apr_libera_versao(bandeiras);
+                    return apr_fonte_falha(erro, 4, "glyf");
+                }
+                int64_t repete = d[cursor++];
+                for (int64_t i = 0; i < repete; i++) {
+                    if (lidas >= pontos_qtd) {
+                        apr_libera_versao(fins);
+                        apr_libera_versao(bandeiras);
+                        return apr_fonte_falha(erro, 4, "glyf");
+                    }
+                    bandeiras[lidas++] = bandeira;
+                }
+            }
+        }
+        double *xs = apr_aloca_versao_qtd(sizeof(double), pontos_qtd);
+        double *ys = apr_aloca_versao_qtd(sizeof(double), pontos_qtd);
+        int64_t x = 0, y = 0;
+        for (int64_t i = 0; i < pontos_qtd; i++) {
+            uint8_t bandeira = bandeiras[i];
+            if (bandeira & 0x02) {
+                if (cursor >= limite) goto simples_invalido;
+                int64_t delta = d[cursor++];
+                x += (bandeira & 0x10) ? delta : -delta;
+            } else if (!(bandeira & 0x10)) {
+                if (cursor + 2 > limite) goto simples_invalido;
+                x += apr_fonte_i16(d, cursor);
+                cursor += 2;
+            }
+            xs[i] = (double)x;
+        }
+        for (int64_t i = 0; i < pontos_qtd; i++) {
+            uint8_t bandeira = bandeiras[i];
+            if (bandeira & 0x04) {
+                if (cursor >= limite) goto simples_invalido;
+                int64_t delta = d[cursor++];
+                y += (bandeira & 0x20) ? delta : -delta;
+            } else if (!(bandeira & 0x20)) {
+                if (cursor + 2 > limite) goto simples_invalido;
+                y += apr_fonte_i16(d, cursor);
+                cursor += 2;
+            }
+            ys[i] = (double)y;
+        }
+        simples->contornos = apr_aloca_versao_qtd(
+            sizeof(AprFonteContorno), contornos_qtd);
+        simples->quantidade = contornos_qtd;
+        int64_t comeco = 0;
+        for (int64_t c = 0; c < contornos_qtd; c++) {
+            int64_t qtd = fins[c] - comeco + 1;
+            simples->contornos[c].pontos = apr_aloca_versao_qtd(
+                sizeof(AprFontePonto), qtd);
+            simples->contornos[c].quantidade = qtd;
+            for (int64_t i = 0; i < qtd; i++)
+                simples->contornos[c].pontos[i] =
+                    (AprFontePonto){xs[comeco + i], ys[comeco + i],
+                                    (bandeiras[comeco + i] & 0x01) != 0};
+            comeco = fins[c] + 1;
+        }
+        apr_libera_versao(fins);
+        apr_libera_versao(bandeiras);
+        apr_libera_versao(xs);
+        apr_libera_versao(ys);
+        return true;
+    simples_invalido:
+        apr_libera_versao(fins);
+        apr_libera_versao(bandeiras);
+        apr_libera_versao(xs);
+        apr_libera_versao(ys);
+        return apr_fonte_falha(erro, 4, "glyf");
+    }
+    *tipo = 2;
+    int64_t cursor = pos + 10;
+    int64_t capacidade = 0;
+    while (true) {
+        if (cursor + 4 > limite) goto composto_invalido;
+        int64_t bandeiras = apr_fonte_u16(d, cursor);
+        int64_t componente = apr_fonte_u16(d, cursor + 2);
+        cursor += 4;
+        if (componente >= info->quantidade_glifos)
+            goto composto_invalido;
+        int64_t arg1, arg2;
+        if (bandeiras & 0x0001) {
+            if (cursor + 4 > limite) goto composto_invalido;
+            arg1 = apr_fonte_i16(d, cursor);
+            arg2 = apr_fonte_i16(d, cursor + 2);
+            cursor += 4;
+        } else {
+            if (cursor + 2 > limite) goto composto_invalido;
+            if (bandeiras & 0x0002) {
+                arg1 = d[cursor] >= 128 ? (int64_t)d[cursor] - 256
+                                        : d[cursor];
+                arg2 = d[cursor + 1] >= 128
+                           ? (int64_t)d[cursor + 1] - 256
+                           : d[cursor + 1];
+            } else {
+                arg1 = d[cursor];
+                arg2 = d[cursor + 1];
+            }
+            cursor += 2;
+        }
+        double a = 1.0, b = 0.0, c = 0.0, dd = 1.0;
+        if (bandeiras & 0x0008) {
+            if (cursor + 2 > limite) goto composto_invalido;
+            a = dd = apr_fonte_i16(d, cursor) / 16384.0;
+            cursor += 2;
+        } else if (bandeiras & 0x0040) {
+            if (cursor + 4 > limite) goto composto_invalido;
+            a = apr_fonte_i16(d, cursor) / 16384.0;
+            dd = apr_fonte_i16(d, cursor + 2) / 16384.0;
+            cursor += 4;
+        } else if (bandeiras & 0x0080) {
+            if (cursor + 8 > limite) goto composto_invalido;
+            a = apr_fonte_i16(d, cursor) / 16384.0;
+            b = apr_fonte_i16(d, cursor + 2) / 16384.0;
+            c = apr_fonte_i16(d, cursor + 4) / 16384.0;
+            dd = apr_fonte_i16(d, cursor + 6) / 16384.0;
+            cursor += 8;
+        }
+        if (*quantidade_componentes == capacidade) {
+            capacidade = capacidade ? capacidade * 2 : 4;
+            AprFonteComponente *novo = realloc(
+                *componentes,
+                sizeof(AprFonteComponente) * (size_t)capacidade);
+            if (!novo) { fprintf(stderr, "sem memória\n"); exit(1); }
+            *componentes = novo;
+        }
+        (*componentes)[(*quantidade_componentes)++] =
+            (AprFonteComponente){bandeiras, componente, arg1, arg2,
+                                 a, b, c, dd};
+        if (!(bandeiras & 0x0020)) break;
+    }
+    for (int64_t i = 0; i < *quantidade_componentes; i++) {
+        if ((*componentes)[i].bandeiras & 0x0100) {
+            if (cursor + 2 > limite) goto composto_invalido;
+            int64_t instrucoes = apr_fonte_u16(d, cursor);
+            if (cursor + 2 + instrucoes > limite)
+                goto composto_invalido;
+            break;
+        }
+    }
+    return true;
+composto_invalido:
+    apr_libera_versao(*componentes);
+    *componentes = NULL;
+    *quantidade_componentes = 0;
+    return apr_fonte_falha(erro, 4, "glyf");
+}
+static bool apr_fonte_contagem(AprFonteInfo *info, int64_t glifo,
+                               int64_t *contagens, int64_t *pilha,
+                               int64_t profundidade,
+                               AprResultadoFonte *erro) {
+    if (contagens[glifo] >= 0) return true;
+    if (profundidade > 16)
+        return apr_fonte_falha(
+            erro, 4, "glyf: composto cíclico ou fundo demais");
+    for (int64_t i = 0; i < profundidade; i++)
+        if (pilha[i] == glifo)
+            return apr_fonte_falha(
+                erro, 4, "glyf: composto cíclico ou fundo demais");
+    int tipo;
+    AprFonteContornos simples;
+    AprFonteComponente *componentes;
+    int64_t quantidade_componentes;
+    if (!apr_fonte_glifo_bruto(info, glifo, &tipo, &simples,
+                               &componentes,
+                               &quantidade_componentes, erro))
+        return false;
+    int64_t total = 0;
+    if (tipo == 1) {
+        for (int64_t i = 0; i < simples.quantidade; i++)
+            total += simples.contornos[i].quantidade;
+        apr_fonte_contornos_libera(simples);
+    } else if (tipo == 2) {
+        pilha[profundidade] = glifo;
+        for (int64_t i = 0; i < quantidade_componentes; i++) {
+            AprFonteComponente comp = componentes[i];
+            if (!apr_fonte_contagem(info, comp.componente, contagens,
+                                    pilha, profundidade + 1, erro)) {
+                apr_libera_versao(componentes);
+                return false;
+            }
+            int64_t pontos = contagens[comp.componente];
+            if (!(comp.bandeiras & 0x0002)) {
+                if (comp.arg1 < 0 || comp.arg1 >= total ||
+                    comp.arg2 < 0 || comp.arg2 >= pontos) {
+                    apr_libera_versao(componentes);
+                    return apr_fonte_falha(
+                        erro, 4,
+                        "glyf: ponto de encaixe fora do glifo");
+                }
+            }
+            if ((comp.bandeiras & 0x0200) &&
+                info->emprestadas[glifo] < 0)
+                info->emprestadas[glifo] = comp.componente;
+            total += pontos;
+        }
+        apr_libera_versao(componentes);
+    }
+    contagens[glifo] = total;
+    return true;
+}
+static bool apr_fonte_analisa(AprOctetos octetos,
+                              AprFonteInfo *info,
+                              AprResultadoFonte *erro) {
+    const uint8_t *d = octetos.dados;
+    int64_t quantidade = octetos.quantidade;
+    memset(info, 0, sizeof(*info));
+    info->dados = d;
+    info->quantidade = quantidade;
+    if (quantidade < 12)
+        return apr_fonte_falha(erro, 1, "cabeçalho curto");
+    uint32_t assinatura = apr_fonte_u32(d, 0);
+    if (assinatura == 0x4F54544Fu)
+        return apr_fonte_falha(
+            erro, 2, "contorno CFF (OTTO) fora desta fatia");
+    if (assinatura == 0x74746366u)
+        return apr_fonte_falha(
+            erro, 2, "coleção de fontes (ttcf) fora desta fatia");
+    if (assinatura != 0x00010000u && assinatura != 0x74727565u)
+        return apr_fonte_falha(erro, 1, "assinatura desconhecida");
+    int64_t quantidade_tabelas = apr_fonte_u16(d, 4);
+    if (quantidade_tabelas == 0 ||
+        12 + 16 * quantidade_tabelas > quantidade)
+        return apr_fonte_falha(erro, 1,
+                               "diretório de tabelas cortado");
+    char (*etiquetas)[5] = apr_aloca_versao_qtd(
+        sizeof(char[5]), quantidade_tabelas);
+    int64_t *deslocamentos = apr_aloca_versao_qtd(
+        sizeof(int64_t), quantidade_tabelas);
+    int64_t *comprimentos = apr_aloca_versao_qtd(
+        sizeof(int64_t), quantidade_tabelas);
+    for (int64_t i = 0; i < quantidade_tabelas; i++) {
+        int64_t pos = 12 + 16 * i;
+        for (int j = 0; j < 4; j++) {
+            if (d[pos + j] < 0x20 || d[pos + j] > 0x7E) {
+                apr_libera_versao(etiquetas);
+                apr_libera_versao(deslocamentos);
+                apr_libera_versao(comprimentos);
+                return apr_fonte_falha(
+                    erro, 1, "etiqueta de tabela inválida");
+            }
+            etiquetas[i][j] = (char)d[pos + j];
+        }
+        etiquetas[i][4] = '\0';
+        for (int64_t j = 0; j < i; j++)
+            if (strcmp(etiquetas[j], etiquetas[i]) == 0) {
+                apr_libera_versao(etiquetas);
+                apr_libera_versao(deslocamentos);
+                apr_libera_versao(comprimentos);
+                return apr_fonte_falha(
+                    erro, 1, "tabela repetida no diretório");
+            }
+        deslocamentos[i] = (int64_t)apr_fonte_u32(d, pos + 8);
+        comprimentos[i] = (int64_t)apr_fonte_u32(d, pos + 12);
+        if (deslocamentos[i] > quantidade ||
+            comprimentos[i] > quantidade - deslocamentos[i]) {
+            apr_libera_versao(etiquetas);
+            apr_libera_versao(deslocamentos);
+            apr_libera_versao(comprimentos);
+            return apr_fonte_falha(erro, 1,
+                                   "tabela fora dos octetos");
+        }
+    }
+    static const char *necessarias[7] = {
+        "head", "hhea", "maxp", "hmtx", "cmap", "glyf", "loca"};
+    int64_t tabela_pos[7], tabela_len[7];
+    for (int n = 0; n < 7; n++) {
+        tabela_pos[n] = -1;
+        tabela_len[n] = 0;
+        for (int64_t i = 0; i < quantidade_tabelas; i++)
+            if (strcmp(etiquetas[i], necessarias[n]) == 0) {
+                tabela_pos[n] = deslocamentos[i];
+                tabela_len[n] = comprimentos[i];
+            }
+        if (tabela_pos[n] < 0) {
+            apr_libera_versao(etiquetas);
+            apr_libera_versao(deslocamentos);
+            apr_libera_versao(comprimentos);
+            return apr_fonte_falha(erro, 3, necessarias[n]);
+        }
+    }
+    apr_libera_versao(etiquetas);
+    apr_libera_versao(deslocamentos);
+    apr_libera_versao(comprimentos);
+    int64_t head = tabela_pos[0], hhea = tabela_pos[1];
+    int64_t maxp = tabela_pos[2];
+    info->hmtx = tabela_pos[3];
+    info->glyf = tabela_pos[5];
+    info->loca = tabela_pos[6];
+    if (tabela_len[0] < 54 ||
+        apr_fonte_u32(d, head + 12) != 0x5F0F3CF5u)
+        return apr_fonte_falha(erro, 4, "head");
+    info->unidades_por_em = apr_fonte_u16(d, head + 18);
+    if (info->unidades_por_em < 16 ||
+        info->unidades_por_em > 16384)
+        return apr_fonte_falha(erro, 4, "head");
+    info->formato_loca = apr_fonte_i16(d, head + 50);
+    if ((info->formato_loca != 0 && info->formato_loca != 1) ||
+        apr_fonte_i16(d, head + 52) != 0)
+        return apr_fonte_falha(erro, 4, "head");
+    if (tabela_len[2] < 6)
+        return apr_fonte_falha(erro, 4, "maxp");
+    info->quantidade_glifos = apr_fonte_u16(d, maxp + 4);
+    if (info->quantidade_glifos == 0)
+        return apr_fonte_falha(erro, 4, "maxp");
+    if (tabela_len[1] < 36)
+        return apr_fonte_falha(erro, 4, "hhea");
+    info->ascendente = apr_fonte_i16(d, hhea + 4);
+    info->descendente = apr_fonte_i16(d, hhea + 6);
+    info->linha = apr_fonte_i16(d, hhea + 8);
+    info->metricas = apr_fonte_u16(d, hhea + 34);
+    if (info->metricas < 1 ||
+        info->metricas > info->quantidade_glifos)
+        return apr_fonte_falha(erro, 4, "hhea");
+    if (tabela_len[3] < 4 * info->metricas +
+            2 * (info->quantidade_glifos - info->metricas))
+        return apr_fonte_falha(erro, 4, "hmtx");
+    int64_t passo = info->formato_loca == 0 ? 2 : 4;
+    if (tabela_len[6] < passo * (info->quantidade_glifos + 1))
+        return apr_fonte_falha(erro, 4, "loca");
+    int64_t anterior = -1;
+    for (int64_t g = 0; g <= info->quantidade_glifos; g++) {
+        int64_t valor = apr_fonte_loca(info, g);
+        if (valor > tabela_len[5] || valor < anterior)
+            return apr_fonte_falha(erro, 4, "loca");
+        anterior = valor;
+    }
+    /* cmap: escolhe formato 4, preferindo (3,1), depois (0,*) */
+    int64_t cmap = tabela_pos[4], cmap_len = tabela_len[4];
+    if (cmap_len < 4 || apr_fonte_u16(d, cmap) != 0)
+        return apr_fonte_falha(erro, 4, "cmap");
+    int64_t registros = apr_fonte_u16(d, cmap + 2);
+    if (cmap_len < 4 + 8 * registros)
+        return apr_fonte_falha(erro, 4, "cmap");
+    int64_t melhor_prioridade = 99, melhor_sub = -1;
+    for (int64_t i = 0; i < registros; i++) {
+        int64_t pos = cmap + 4 + 8 * i;
+        int64_t plataforma = apr_fonte_u16(d, pos);
+        int64_t codificacao = apr_fonte_u16(d, pos + 2);
+        int64_t deslocamento = (int64_t)apr_fonte_u32(d, pos + 4);
+        if (deslocamento + 2 > cmap_len)
+            return apr_fonte_falha(erro, 4, "cmap");
+        if (apr_fonte_u16(d, cmap + deslocamento) != 4) continue;
+        int64_t prioridade = plataforma == 3 && codificacao == 1
+                                 ? 0
+                                 : plataforma == 0 ? 1
+                                 : plataforma == 3 ? 2 : 3;
+        if (prioridade < melhor_prioridade) {
+            melhor_prioridade = prioridade;
+            melhor_sub = cmap + deslocamento;
+        }
+    }
+    if (melhor_sub < 0)
+        return apr_fonte_falha(erro, 2,
+                               "cmap sem formato 4 (BMP)");
+    int64_t sub = melhor_sub;
+    if (sub + 16 > cmap + cmap_len)
+        return apr_fonte_falha(erro, 4, "cmap");
+    int64_t comprimento = apr_fonte_u16(d, sub + 2);
+    if (comprimento < 16 || sub + comprimento > cmap + cmap_len)
+        return apr_fonte_falha(erro, 4, "cmap");
+    int64_t seg_x2 = apr_fonte_u16(d, sub + 6);
+    if (seg_x2 == 0 || seg_x2 % 2 != 0)
+        return apr_fonte_falha(erro, 4, "cmap");
+    int64_t seg = seg_x2 / 2;
+    if (16 + 8 * seg > comprimento)
+        return apr_fonte_falha(erro, 4, "cmap");
+    info->cmap_sub = sub;
+    info->cmap_seg = seg;
+    if (apr_fonte_u16(d, sub + 14 + 2 * (seg - 1)) != 0xFFFF)
+        return apr_fonte_falha(erro, 4, "cmap");
+    for (int64_t i = 0; i < seg; i++) {
+        int64_t fim_seg = apr_fonte_u16(d, sub + 14 + 2 * i);
+        int64_t inicio_seg =
+            apr_fonte_u16(d, sub + 16 + 2 * seg + 2 * i);
+        int64_t desvio =
+            apr_fonte_u16(d, sub + 16 + 6 * seg + 2 * i);
+        if (inicio_seg > fim_seg)
+            return apr_fonte_falha(erro, 4, "cmap");
+        if (i > 0) {
+            int64_t fim_anterior =
+                apr_fonte_u16(d, sub + 14 + 2 * (i - 1));
+            if (inicio_seg <= fim_anterior)
+                return apr_fonte_falha(erro, 4, "cmap");
+        }
+        if (desvio) {
+            int64_t endereco = 16 + 6 * seg + 2 * i + desvio +
+                               2 * (fim_seg - inicio_seg);
+            if (endereco + 2 > comprimento)
+                return apr_fonte_falha(erro, 4, "cmap");
+        }
+    }
+    info->emprestadas = apr_aloca_versao_qtd(
+        sizeof(int64_t), info->quantidade_glifos);
+    int64_t *contagens = apr_aloca_versao_qtd(
+        sizeof(int64_t), info->quantidade_glifos);
+    for (int64_t g = 0; g < info->quantidade_glifos; g++) {
+        info->emprestadas[g] = -1;
+        contagens[g] = -1;
+    }
+    int64_t pilha[32];
+    for (int64_t g = 0; g < info->quantidade_glifos; g++) {
+        if (!apr_fonte_contagem(info, g, contagens, pilha, 0,
+                                erro)) {
+            apr_libera_versao(contagens);
+            apr_libera_versao(info->emprestadas);
+            info->emprestadas = NULL;
+            return false;
+        }
+    }
+    apr_libera_versao(contagens);
+    return true;
+}
+static void apr_fonte_info_libera(AprFonteInfo *info) {
+    apr_libera_versao(info->emprestadas);
+    info->emprestadas = NULL;
+}
+static int64_t apr_fonte_glifo_de(const AprFonteInfo *info,
+                                  int64_t codigo) {
+    if (codigo > 0xFFFF || codigo < 0) return 0;
+    const uint8_t *d = info->dados;
+    int64_t sub = info->cmap_sub, seg = info->cmap_seg;
+    int64_t lo = 0, hi = seg - 1;
+    while (lo <= hi) {
+        int64_t meio = (lo + hi) / 2;
+        int64_t fim_seg = apr_fonte_u16(d, sub + 14 + 2 * meio);
+        int64_t inicio_seg =
+            apr_fonte_u16(d, sub + 16 + 2 * seg + 2 * meio);
+        if (codigo > fim_seg) {
+            lo = meio + 1;
+        } else if (codigo < inicio_seg) {
+            hi = meio - 1;
+        } else {
+            int64_t delta =
+                apr_fonte_i16(d, sub + 16 + 4 * seg + 2 * meio);
+            int64_t desvio =
+                apr_fonte_u16(d, sub + 16 + 6 * seg + 2 * meio);
+            int64_t glifo;
+            if (desvio == 0) {
+                glifo = (codigo + delta) % 65536;
+                if (glifo < 0) glifo += 65536;
+            } else {
+                int64_t pos = sub + 16 + 6 * seg + 2 * meio +
+                              desvio + 2 * (codigo - inicio_seg);
+                glifo = apr_fonte_u16(d, pos);
+                if (glifo) {
+                    glifo = (glifo + delta) % 65536;
+                    if (glifo < 0) glifo += 65536;
+                }
+            }
+            return glifo < info->quantidade_glifos ? glifo : 0;
+        }
+    }
+    return 0;
+}
+static int64_t apr_fonte_avanco(const AprFonteInfo *info,
+                                int64_t glifo) {
+    int64_t emprestado = info->emprestadas[glifo];
+    if (emprestado >= 0) return apr_fonte_avanco(info, emprestado);
+    int64_t indice = glifo < info->metricas - 1
+                         ? glifo
+                         : info->metricas - 1;
+    return apr_fonte_u16(info->dados, info->hmtx + 4 * indice);
+}
+static AprFonteContornos apr_fonte_contornos(
+        const AprFonteInfo *info, int64_t glifo) {
+    int tipo;
+    AprFonteContornos simples;
+    AprFonteComponente *componentes;
+    int64_t quantidade_componentes;
+    AprResultadoFonte erro;
+    /* fonte ja validada na carga: bruto nao falha aqui */
+    apr_fonte_glifo_bruto(info, glifo, &tipo, &simples,
+                          &componentes, &quantidade_componentes,
+                          &erro);
+    if (tipo != 2) return simples;
+    AprFonteContornos montados = {NULL, 0};
+    int64_t capacidade = 0;
+    AprFontePonto *acumulado = NULL;
+    int64_t acumulado_qtd = 0, acumulado_cap = 0;
+    for (int64_t i = 0; i < quantidade_componentes; i++) {
+        AprFonteComponente comp = componentes[i];
+        AprFonteContornos do_componente =
+            apr_fonte_contornos(info, comp.componente);
+        int64_t planos_qtd = 0;
+        for (int64_t c = 0; c < do_componente.quantidade; c++)
+            planos_qtd += do_componente.contornos[c].quantidade;
+        AprFontePonto *planos = apr_aloca_versao_qtd(
+            sizeof(AprFontePonto), planos_qtd ? planos_qtd : 1);
+        int64_t p = 0;
+        for (int64_t c = 0; c < do_componente.quantidade; c++)
+            for (int64_t j = 0;
+                 j < do_componente.contornos[c].quantidade; j++) {
+                AprFontePonto ponto =
+                    do_componente.contornos[c].pontos[j];
+                planos[p++] = (AprFontePonto){
+                    comp.a * ponto.x + comp.b * ponto.y,
+                    comp.c * ponto.x + comp.d * ponto.y,
+                    ponto.na_curva};
+            }
+        double dx, dy;
+        if (comp.bandeiras & 0x0002) {
+            dx = (double)comp.arg1;
+            dy = (double)comp.arg2;
+        } else {
+            dx = acumulado[comp.arg1].x - planos[comp.arg2].x;
+            dy = acumulado[comp.arg1].y - planos[comp.arg2].y;
+        }
+        p = 0;
+        for (int64_t c = 0; c < do_componente.quantidade; c++) {
+            int64_t qtd = do_componente.contornos[c].quantidade;
+            if (montados.quantidade == capacidade) {
+                capacidade = capacidade ? capacidade * 2 : 4;
+                AprFonteContorno *novo = realloc(
+                    montados.contornos,
+                    sizeof(AprFonteContorno) * (size_t)capacidade);
+                if (!novo) {
+                    fprintf(stderr, "sem memória\n");
+                    exit(1);
+                }
+                montados.contornos = novo;
+            }
+            AprFonteContorno contorno;
+            contorno.pontos = apr_aloca_versao_qtd(
+                sizeof(AprFontePonto), qtd ? qtd : 1);
+            contorno.quantidade = qtd;
+            for (int64_t j = 0; j < qtd; j++) {
+                contorno.pontos[j] = (AprFontePonto){
+                    planos[p].x + dx, planos[p].y + dy,
+                    planos[p].na_curva};
+                p++;
+                if (acumulado_qtd == acumulado_cap) {
+                    acumulado_cap = acumulado_cap
+                                        ? acumulado_cap * 2 : 16;
+                    AprFontePonto *novo = realloc(
+                        acumulado, sizeof(AprFontePonto) *
+                                       (size_t)acumulado_cap);
+                    if (!novo) {
+                        fprintf(stderr, "sem memória\n");
+                        exit(1);
+                    }
+                    acumulado = novo;
+                }
+                acumulado[acumulado_qtd++] = contorno.pontos[j];
+            }
+            montados.contornos[montados.quantidade++] = contorno;
+        }
+        apr_libera_versao(planos);
+        apr_fonte_contornos_libera(do_componente);
+    }
+    apr_libera_versao(acumulado);
+    apr_libera_versao(componentes);
+    return montados;
+}
+static AprResultadoFonte apr_fonte_de(AprOctetos octetos) {
+    AprFonteInfo info;
+    AprResultadoFonte resultado;
+    if (!apr_fonte_analisa(octetos, &info, &resultado))
+        return resultado;
+    apr_fonte_info_libera(&info);
+    resultado.estado = 0;
+    resultado.fonte.octetos = apr_reter_octetos(octetos);
+    resultado.detalhe = apr_fonte_texto("");
+    return resultado;
+}
+static AprFonte apr_reter_fonte(AprFonte v) {
+    v.octetos = apr_reter_octetos(v.octetos);
+    return v;
+}
+static void apr_soltar_fonte(AprFonte v) {
+    apr_soltar_octetos(v.octetos);
+}
+static bool apr_fonte_igual(AprFonte a, AprFonte b) {
+    return apr_octetos_igual(a.octetos, b.octetos);
+}
+static uint64_t apr_selo_fonte(AprFonte v) {
+    return apr_selo_octetos(v.octetos);
+}
+static AprTexto apr_fonte_mostra(AprFonte v) {
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    int64_t glifos = 0, unidades = 0;
+    if (apr_fonte_analisa(v.octetos, &info, &erro)) {
+        glifos = info.quantidade_glifos;
+        unidades = info.unidades_por_em;
+        apr_fonte_info_libera(&info);
+    }
+    AprTexto r = apr_concatena_soltando(
+        apr_fonte_texto("Fonte { quantidade_glifos: "),
+        apr_inteiro_para_texto(glifos));
+    r = apr_concatena_soltando(
+        r, apr_fonte_texto(", unidades_por_em: "));
+    r = apr_concatena_soltando(r, apr_inteiro_para_texto(unidades));
+    return apr_concatena_soltando(r, apr_fonte_texto(" }"));
+}
+static double apr_fonte_largura(AprFonte fonte, AprTexto texto,
+                                double tamanho) {
+    if (texto.tamanho == 0 || !isfinite(tamanho) ||
+        tamanho <= 0.0)
+        return 0.0;
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    if (!apr_fonte_analisa(fonte.octetos, &info, &erro)) return 0.0;
+    AprTexto plano = apr_texto_plano(texto);
+    int64_t soma = 0;
+    int64_t i = 0;
+    while (i < plano.tamanho) {
+        int64_t avanco_bytes;
+        int codigo = apr_decodifica_ponto(
+            plano.dados + i, plano.tamanho - i, &avanco_bytes);
+        i += avanco_bytes;
+        soma += apr_fonte_avanco(
+            &info, apr_fonte_glifo_de(&info, codigo));
+    }
+    double resultado = (double)soma *
+                       (tamanho / (double)info.unidades_por_em);
+    apr_fonte_info_libera(&info);
+    return resultado;
+}
+static double apr_fonte_medida(AprFonte fonte, double tamanho,
+                               int qual) {
+    if (!isfinite(tamanho) || tamanho <= 0.0) return 0.0;
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    if (!apr_fonte_analisa(fonte.octetos, &info, &erro)) return 0.0;
+    double escala = tamanho / (double)info.unidades_por_em;
+    double resultado;
+    if (qual == 0)
+        resultado = (double)info.ascendente * escala;
+    else if (qual == 1)
+        resultado = (double)(-info.descendente) * escala;
+    else
+        resultado = (double)(info.ascendente - info.descendente +
+                             info.linha) * escala;
+    apr_fonte_info_libera(&info);
+    return resultado;
+}
+static int64_t apr_fonte_quantidade_glifos(AprFonte fonte) {
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    if (!apr_fonte_analisa(fonte.octetos, &info, &erro)) return 0;
+    int64_t resultado = info.quantidade_glifos;
+    apr_fonte_info_libera(&info);
+    return resultado;
+}
+static int64_t apr_fonte_unidades_por_em(AprFonte fonte) {
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    if (!apr_fonte_analisa(fonte.octetos, &info, &erro)) return 0;
+    int64_t resultado = info.unidades_por_em;
+    apr_fonte_info_libera(&info);
+    return resultado;
+}
+typedef struct { double x; double y; } AprFonteXY;
+typedef struct { AprFonteXY *pontos; int64_t quantidade; }
+    AprFontePoligono;
+static AprFontePoligono apr_fonte_achata(
+        const AprFonteContorno *contorno, double cursor, double y,
+        double escala) {
+    AprFontePoligono poligono = {NULL, 0};
+    int64_t n = contorno->quantidade;
+    if (n == 0) return poligono;
+    AprFontePonto *pontos = apr_aloca_versao_qtd(
+        sizeof(AprFontePonto), n);
+    for (int64_t i = 0; i < n; i++)
+        pontos[i] = (AprFontePonto){
+            cursor + contorno->pontos[i].x * escala,
+            y - contorno->pontos[i].y * escala,
+            contorno->pontos[i].na_curva};
+    AprFontePonto comeco;
+    int64_t resto_inicio, resto_qtd;
+    if (pontos[0].na_curva) {
+        comeco = pontos[0];
+        resto_inicio = 1;
+        resto_qtd = n - 1;
+    } else if (pontos[n - 1].na_curva) {
+        comeco = pontos[n - 1];
+        resto_inicio = 0;
+        resto_qtd = n - 1;
+    } else {
+        comeco = (AprFontePonto){
+            (pontos[0].x + pontos[n - 1].x) / 2.0,
+            (pontos[0].y + pontos[n - 1].y) / 2.0, true};
+        resto_inicio = 0;
+        resto_qtd = n;
+    }
+    int64_t capacidade = resto_qtd * 16 + 1;
+    poligono.pontos = apr_aloca_versao_qtd(
+        sizeof(AprFonteXY), capacidade);
+    poligono.pontos[poligono.quantidade++] =
+        (AprFonteXY){comeco.x, comeco.y};
+    AprFontePonto atual = comeco;
+    int64_t i = 0;
+    while (i < resto_qtd) {
+        AprFontePonto ponto = pontos[resto_inicio + i];
+        if (ponto.na_curva) {
+            poligono.pontos[poligono.quantidade++] =
+                (AprFonteXY){ponto.x, ponto.y};
+            atual = ponto;
+            i += 1;
+        } else {
+            AprFontePonto seguinte = i + 1 < resto_qtd
+                ? pontos[resto_inicio + i + 1] : comeco;
+            AprFontePonto destino;
+            if (seguinte.na_curva) {
+                destino = seguinte;
+                i += 2;
+            } else {
+                destino = (AprFontePonto){
+                    (ponto.x + seguinte.x) / 2.0,
+                    (ponto.y + seguinte.y) / 2.0, true};
+                i += 1;
+            }
+            for (int64_t passo = 1; passo <= 16; passo++) {
+                double t = (double)passo / 16.0;
+                double u = 1.0 - t;
+                poligono.pontos[poligono.quantidade++] =
+                    (AprFonteXY){
+                        u * u * atual.x + 2.0 * u * t * ponto.x +
+                            t * t * destino.x,
+                        u * u * atual.y + 2.0 * u * t * ponto.y +
+                            t * t * destino.y};
+            }
+            atual = destino;
+        }
+    }
+    apr_libera_versao(pontos);
+    return poligono;
+}
+typedef struct { double x; int64_t direcao; } AprFonteCruzamento;
+static int apr_fonte_cruzamento_compara(const void *a,
+                                        const void *b) {
+    const AprFonteCruzamento *ca = a, *cb = b;
+    if (ca->x < cb->x) return -1;
+    if (ca->x > cb->x) return 1;
+    if (ca->direcao < cb->direcao) return -1;
+    if (ca->direcao > cb->direcao) return 1;
+    return 0;
+}
+static AprImagem apr_imagem_texto_fonte(
+        AprImagem imagem, AprFonte fonte, AprTexto texto,
+        double x, double y, double tamanho, AprCor cor) {
+    if (imagem.largura == 0 || cor.alfa == 0 ||
+        texto.tamanho == 0 || !isfinite(x) || !isfinite(y) ||
+        !isfinite(tamanho) || tamanho <= 0.0)
+        return apr_reter_imagem(imagem);
+    AprFonteInfo info;
+    AprResultadoFonte erro;
+    if (!apr_fonte_analisa(fonte.octetos, &info, &erro))
+        return apr_reter_imagem(imagem);
+    double escala = tamanho / (double)info.unidades_por_em;
+    AprFontePoligono *poligonos = NULL;
+    int64_t poligonos_qtd = 0, poligonos_cap = 0;
+    AprTexto plano = apr_texto_plano(texto);
+    double cursor = x;
+    int64_t i = 0;
+    while (i < plano.tamanho) {
+        int64_t avanco_bytes;
+        int codigo = apr_decodifica_ponto(
+            plano.dados + i, plano.tamanho - i, &avanco_bytes);
+        i += avanco_bytes;
+        int64_t glifo = apr_fonte_glifo_de(&info, codigo);
+        AprFonteContornos contornos =
+            apr_fonte_contornos(&info, glifo);
+        for (int64_t c = 0; c < contornos.quantidade; c++) {
+            AprFontePoligono poligono = apr_fonte_achata(
+                &contornos.contornos[c], cursor, y, escala);
+            if (poligono.quantidade >= 2) {
+                if (poligonos_qtd == poligonos_cap) {
+                    poligonos_cap = poligonos_cap
+                                        ? poligonos_cap * 2 : 16;
+                    AprFontePoligono *novo = realloc(
+                        poligonos, sizeof(AprFontePoligono) *
+                                       (size_t)poligonos_cap);
+                    if (!novo) {
+                        fprintf(stderr, "sem memória\n");
+                        exit(1);
+                    }
+                    poligonos = novo;
+                }
+                poligonos[poligonos_qtd++] = poligono;
+            } else {
+                apr_libera_versao(poligono.pontos);
+            }
+        }
+        apr_fonte_contornos_libera(contornos);
+        cursor += (double)apr_fonte_avanco(&info, glifo) * escala;
+    }
+    apr_fonte_info_libera(&info);
+    if (poligonos_qtd == 0) {
+        apr_libera_versao(poligonos);
+        return apr_reter_imagem(imagem);
+    }
+    double x0 = poligonos[0].pontos[0].x;
+    double x1 = x0, y0 = poligonos[0].pontos[0].y, y1 = y0;
+    for (int64_t p = 0; p < poligonos_qtd; p++)
+        for (int64_t j = 0; j < poligonos[p].quantidade; j++) {
+            double px = poligonos[p].pontos[j].x;
+            double py = poligonos[p].pontos[j].y;
+            if (px < x0) x0 = px;
+            if (px > x1) x1 = px;
+            if (py < y0) y0 = py;
+            if (py > y1) y1 = py;
+        }
+    if (!isfinite(x0) || !isfinite(x1) || !isfinite(y0) ||
+        !isfinite(y1)) {
+        for (int64_t p = 0; p < poligonos_qtd; p++)
+            apr_libera_versao(poligonos[p].pontos);
+        apr_libera_versao(poligonos);
+        return apr_reter_imagem(imagem);
+    }
+    int64_t px0 = (int64_t)floor(x0);
+    int64_t py0 = (int64_t)floor(y0);
+    int64_t px1 = (int64_t)ceil(x1);
+    int64_t py1 = (int64_t)ceil(y1);
+    if (px0 < 0) px0 = 0;
+    if (py0 < 0) py0 = 0;
+    if (px1 > imagem.largura) px1 = imagem.largura;
+    if (py1 > imagem.altura) py1 = imagem.altura;
+    if (px0 >= px1 || py0 >= py1) {
+        for (int64_t p = 0; p < poligonos_qtd; p++)
+            apr_libera_versao(poligonos[p].pontos);
+        apr_libera_versao(poligonos);
+        return apr_reter_imagem(imagem);
+    }
+    int64_t largura_caixa = px1 - px0;
+    int64_t altura_caixa = py1 - py0;
+    uint16_t *mascara = apr_aloca_versao_qtd(
+        sizeof(uint16_t), largura_caixa * altura_caixa);
+    memset(mascara, 0,
+           sizeof(uint16_t) * (size_t)(largura_caixa * altura_caixa));
+    int64_t sub_linhas = altura_caixa * 4;
+    AprFonteCruzamento **cruzamentos = apr_aloca_versao_qtd(
+        sizeof(AprFonteCruzamento *), sub_linhas);
+    int64_t *cruz_qtd = apr_aloca_versao_qtd(
+        sizeof(int64_t), sub_linhas);
+    int64_t *cruz_cap = apr_aloca_versao_qtd(
+        sizeof(int64_t), sub_linhas);
+    memset(cruzamentos, 0,
+           sizeof(AprFonteCruzamento *) * (size_t)sub_linhas);
+    memset(cruz_qtd, 0, sizeof(int64_t) * (size_t)sub_linhas);
+    memset(cruz_cap, 0, sizeof(int64_t) * (size_t)sub_linhas);
+    for (int64_t p = 0; p < poligonos_qtd; p++) {
+        AprFontePoligono poligono = poligonos[p];
+        for (int64_t j = 0; j < poligono.quantidade; j++) {
+            AprFonteXY a = poligono.pontos[j];
+            AprFonteXY b =
+                poligono.pontos[(j + 1) % poligono.quantidade];
+            if (a.y == b.y) continue;
+            int64_t direcao = b.y > a.y ? 1 : -1;
+            double menor = a.y < b.y ? a.y : b.y;
+            double maior = a.y < b.y ? b.y : a.y;
+            int64_t k0 = (int64_t)ceil(4.0 * menor - 0.5);
+            int64_t k1 = (int64_t)ceil(4.0 * maior - 0.5) - 1;
+            if (k0 < py0 * 4) k0 = py0 * 4;
+            if (k1 > py1 * 4 - 1) k1 = py1 * 4 - 1;
+            for (int64_t k = k0; k <= k1; k++) {
+                double ys = ((double)k + 0.5) / 4.0;
+                double xc = a.x + (ys - a.y) * (b.x - a.x) /
+                                      (b.y - a.y);
+                int64_t indice = k - py0 * 4;
+                if (cruz_qtd[indice] == cruz_cap[indice]) {
+                    cruz_cap[indice] = cruz_cap[indice]
+                                           ? cruz_cap[indice] * 2
+                                           : 8;
+                    AprFonteCruzamento *novo = realloc(
+                        cruzamentos[indice],
+                        sizeof(AprFonteCruzamento) *
+                            (size_t)cruz_cap[indice]);
+                    if (!novo) {
+                        fprintf(stderr, "sem memória\n");
+                        exit(1);
+                    }
+                    cruzamentos[indice] = novo;
+                }
+                cruzamentos[indice][cruz_qtd[indice]++] =
+                    (AprFonteCruzamento){xc, direcao};
+            }
+        }
+    }
+    for (int64_t indice = 0; indice < sub_linhas; indice++) {
+        if (cruz_qtd[indice] == 0) continue;
+        qsort(cruzamentos[indice], (size_t)cruz_qtd[indice],
+              sizeof(AprFonteCruzamento),
+              apr_fonte_cruzamento_compara);
+        int64_t k = py0 * 4 + indice;
+        int64_t py = k / 4;
+        int64_t sy = k % 4;
+        int64_t enrolamento = 0;
+        double anterior = 0.0;
+        bool tem_anterior = false;
+        for (int64_t j = 0; j < cruz_qtd[indice]; j++) {
+            double xc = cruzamentos[indice][j].x;
+            int64_t direcao = cruzamentos[indice][j].direcao;
+            if (tem_anterior && enrolamento != 0 && xc > anterior) {
+                int64_t inicio = (int64_t)floor(anterior);
+                int64_t fim = (int64_t)ceil(xc);
+                if (inicio < px0) inicio = px0;
+                if (fim > px1) fim = px1;
+                for (int64_t px = inicio; px < fim; px++) {
+                    int64_t bits = 0;
+                    for (int64_t sx = 0; sx < 4; sx++) {
+                        double xs = (double)px +
+                                    ((double)sx + 0.5) / 4.0;
+                        if (anterior <= xs && xs < xc)
+                            bits |= 1 << sx;
+                    }
+                    if (bits)
+                        mascara[(py - py0) * largura_caixa +
+                                (px - px0)] |=
+                            (uint16_t)(bits << (sy * 4));
+                }
+            }
+            enrolamento += direcao;
+            anterior = xc;
+            tem_anterior = true;
+        }
+    }
+    AprImagem nova = apr_imagem_copia(imagem);
+    for (int64_t py = py0; py < py1; py++)
+        for (int64_t px = px0; px < px1; px++) {
+            uint16_t bits =
+                mascara[(py - py0) * largura_caixa + (px - px0)];
+            if (bits)
+                apr_pinta_pixel(
+                    nova.dados, nova.largura, px, py, cor,
+                    (double)__builtin_popcount(bits) / 16.0);
+        }
+    for (int64_t indice = 0; indice < sub_linhas; indice++)
+        apr_libera_versao(cruzamentos[indice]);
+    apr_libera_versao(cruzamentos);
+    apr_libera_versao(cruz_qtd);
+    apr_libera_versao(cruz_cap);
+    apr_libera_versao(mascara);
+    for (int64_t p = 0; p < poligonos_qtd; p++)
+        apr_libera_versao(poligonos[p].pontos);
+    apr_libera_versao(poligonos);
+    return nova;
+}
+static double apr_distancia_arredondado(
+        double centro_x, double centro_y, double x, double y,
+        double largura, double altura, double raio) {
+    double qx = fabs(centro_x - (x + largura / 2.0)) -
+                (largura / 2.0 - raio);
+    double qy = fabs(centro_y - (y + altura / 2.0)) -
+                (altura / 2.0 - raio);
+    double ax = qx > 0.0 ? qx : 0.0;
+    double ay = qy > 0.0 ? qy : 0.0;
+    double maior = qx > qy ? qx : qy;
+    return sqrt(ax * ax + ay * ay) +
+           (maior < 0.0 ? maior : 0.0) - raio;
+}
+static double apr_raio_preso(double raio, double largura,
+                             double altura) {
+    if (!isfinite(raio) || raio < 0.0) return 0.0;
+    double teto = largura / 2.0 < altura / 2.0
+                      ? largura / 2.0 : altura / 2.0;
+    return raio < teto ? raio : teto;
+}
+static void apr_pinta_arredondado(AprImagem imagem, double x,
+                                  double y, double largura,
+                                  double altura, double raio,
+                                  AprCor cor) {
+    int64_t px0 = (int64_t)floor(x - 1.0);
+    int64_t py0 = (int64_t)floor(y - 1.0);
+    int64_t px1 = (int64_t)ceil(x + largura + 1.0);
+    int64_t py1 = (int64_t)ceil(y + altura + 1.0);
+    if (px0 < 0) px0 = 0;
+    if (py0 < 0) py0 = 0;
+    if (px1 > imagem.largura) px1 = imagem.largura;
+    if (py1 > imagem.altura) py1 = imagem.altura;
+    for (int64_t py = py0; py < py1; py++)
+        for (int64_t px = px0; px < px1; px++) {
+            double distancia = apr_distancia_arredondado(
+                px + 0.5, py + 0.5, x, y, largura, altura, raio);
+            double valor = 0.5 - distancia;
+            if (valor > 0.0)
+                apr_pinta_pixel(imagem.dados, imagem.largura, px,
+                                py, cor,
+                                valor > 1.0 ? 1.0 : valor);
+        }
+}
+static AprImagem apr_imagem_retangulo_arredondado(
+        AprImagem imagem, double x, double y, double largura,
+        double altura, double raio, AprCor cor) {
+    if (imagem.largura == 0 || cor.alfa == 0 || !isfinite(x) ||
+        !isfinite(y) || !isfinite(largura) ||
+        !isfinite(altura) || largura <= 0.0 || altura <= 0.0)
+        return apr_reter_imagem(imagem);
+    raio = apr_raio_preso(raio, largura, altura);
+    AprImagem nova = apr_imagem_copia(imagem);
+    apr_pinta_arredondado(nova, x, y, largura, altura, raio, cor);
+    return nova;
+}
+static AprImagem apr_imagem_cartao(AprImagem imagem, double x,
+                                   double y, double largura,
+                                   double altura, double raio,
+                                   AprCor cor, AprCor sombra) {
+    if (imagem.largura == 0 || !isfinite(x) || !isfinite(y) ||
+        !isfinite(largura) || !isfinite(altura) ||
+        largura <= 0.0 || altura <= 0.0)
+        return apr_reter_imagem(imagem);
+    raio = apr_raio_preso(raio, largura, altura);
+    AprImagem nova = apr_imagem_copia(imagem);
+    if (sombra.alfa > 0) {
+        double suavidade = raio * 0.6 > 3.0 ? raio * 0.6 : 3.0;
+        double deslocamento =
+            raio * 0.4 > 2.0 ? raio * 0.4 : 2.0;
+        double sy = y + deslocamento;
+        int64_t px0 = (int64_t)floor(x - suavidade - 1.0);
+        int64_t py0 = (int64_t)floor(sy - suavidade - 1.0);
+        int64_t px1 = (int64_t)ceil(
+            x + largura + suavidade + 1.0);
+        int64_t py1 = (int64_t)ceil(
+            sy + altura + suavidade + 1.0);
+        if (px0 < 0) px0 = 0;
+        if (py0 < 0) py0 = 0;
+        if (px1 > imagem.largura) px1 = imagem.largura;
+        if (py1 > imagem.altura) py1 = imagem.altura;
+        for (int64_t py = py0; py < py1; py++)
+            for (int64_t px = px0; px < px1; px++) {
+                double distancia = apr_distancia_arredondado(
+                    px + 0.5, py + 0.5, x, sy, largura, altura,
+                    raio);
+                double parte =
+                    0.5 - distancia / (2.0 * suavidade);
+                if (parte <= 0.0) continue;
+                if (parte > 1.0) parte = 1.0;
+                double valor =
+                    parte * parte * (3.0 - 2.0 * parte);
+                apr_pinta_pixel(nova.dados, nova.largura, px, py,
+                                sombra, valor);
+            }
+    }
+    if (cor.alfa > 0)
+        apr_pinta_arredondado(nova, x, y, largura, altura, raio,
+                              cor);
+    return nova;
+}
+static AprImagem apr_imagem_gradiente_vertical(
+        AprImagem imagem, AprCor cor_cima, AprCor cor_baixo) {
+    if (imagem.largura == 0) return apr_reter_imagem(imagem);
+    AprImagem nova = apr_imagem_copia(imagem);
+    for (int64_t py = 0; py < imagem.altura; py++) {
+        double parte = imagem.altura > 1
+                           ? (double)py / (imagem.altura - 1)
+                           : 0.0;
+        AprCor cor = apr_cor_interpolar(cor_cima, cor_baixo,
+                                        parte);
+        if (cor.alfa == 255) {
+            for (int64_t px = 0; px < imagem.largura; px++) {
+                int64_t j = (py * imagem.largura + px) * 4;
+                nova.dados[j] = (uint8_t)cor.vermelho;
+                nova.dados[j + 1] = (uint8_t)cor.verde;
+                nova.dados[j + 2] = (uint8_t)cor.azul;
+                nova.dados[j + 3] = (uint8_t)cor.alfa;
+            }
+        } else if (cor.alfa > 0) {
+            for (int64_t px = 0; px < imagem.largura; px++)
+                apr_pinta_pixel(nova.dados, nova.largura, px, py,
+                                cor, 1.0);
+        }
+    }
+    return nova;
+}
+static AprImagem apr_imagem_gradiente_retangulo(
+        AprImagem imagem, double x, double y, double largura,
+        double altura, AprCor cor_cima, AprCor cor_baixo) {
+    if (imagem.largura == 0 || !isfinite(x) || !isfinite(y) ||
+        !isfinite(largura) || !isfinite(altura) ||
+        largura <= 0.0 || altura <= 0.0)
+        return apr_reter_imagem(imagem);
+    AprImagem nova = apr_imagem_copia(imagem);
+    int64_t px0 = (int64_t)floor(x - 1.0);
+    int64_t py0 = (int64_t)floor(y - 1.0);
+    int64_t px1 = (int64_t)ceil(x + largura + 1.0);
+    int64_t py1 = (int64_t)ceil(y + altura + 1.0);
+    if (px0 < 0) px0 = 0;
+    if (py0 < 0) py0 = 0;
+    if (px1 > imagem.largura) px1 = imagem.largura;
+    if (py1 > imagem.altura) py1 = imagem.altura;
+    for (int64_t py = py0; py < py1; py++) {
+        double centro_y = py + 0.5;
+        double parte = (centro_y - y) / altura;
+        parte = parte < 0.0 ? 0.0 : parte > 1.0 ? 1.0 : parte;
+        AprCor cor = apr_cor_interpolar(cor_cima, cor_baixo,
+                                        parte);
+        if (cor.alfa == 0) continue;
+        for (int64_t px = px0; px < px1; px++) {
+            double centro_x = px + 0.5;
+            double borda = centro_x - x;
+            if (x + largura - centro_x < borda)
+                borda = x + largura - centro_x;
+            if (centro_y - y < borda) borda = centro_y - y;
+            if (y + altura - centro_y < borda)
+                borda = y + altura - centro_y;
+            double valor = borda + 0.5;
+            if (valor > 0.0)
+                apr_pinta_pixel(nova.dados, nova.largura, px, py,
+                                cor, valor > 1.0 ? 1.0 : valor);
+        }
+    }
+    return nova;
+}
+static AprImagem apr_imagem_transicionar(AprImagem imagem,
+                                         AprImagem outra,
+                                         double parte) {
+    parte = apr_parte_presa(parte);
+    if (imagem.largura == 0 || parte == 0.0)
+        return apr_reter_imagem(imagem);
+    if (parte == 1.0 && outra.largura == imagem.largura &&
+        outra.altura == imagem.altura)
+        return apr_reter_imagem(outra);
+    AprImagem nova = apr_imagem_copia(imagem);
+    for (int64_t py = 0; py < imagem.altura; py++)
+        for (int64_t px = 0; px < imagem.largura; px++) {
+            AprCor base = apr_pixel_em(imagem, px, py);
+            AprCor frente = (px < outra.largura &&
+                             py < outra.altura)
+                                ? apr_pixel_em(outra, px, py)
+                                : (AprCor){0, 0, 0, 0};
+            AprCor resultado =
+                apr_cor_interpolar(base, frente, parte);
+            int64_t j = (py * imagem.largura + px) * 4;
+            nova.dados[j] = (uint8_t)resultado.vermelho;
+            nova.dados[j + 1] = (uint8_t)resultado.verde;
+            nova.dados[j + 2] = (uint8_t)resultado.azul;
+            nova.dados[j + 3] = (uint8_t)resultado.alfa;
+        }
+    return nova;
+}
 /* Montador público: pinta no lugar sobre a imagem guardada,
    congelar copia uma vez. Alias compartilhado é o contrato. */
 static AprMontador apr_imagem_montador(AprImagem imagem) {
@@ -6413,9 +8113,9 @@ static AprImagem apr_cena_renderizar(AprCena cena, AprCamera camera,
     return imagem;
 }
 
-/* fatia 20: GIF89a nosso — paleta fixa 3-3-2, pontilhamento
-   Floyd-Steinberg determinístico e LZW próprio, espelho do
-   interpretador byte a byte */
+/* fatia 20: GIF89a nosso — pontilhamento Floyd-Steinberg
+   determinístico e LZW próprio, espelho do interpretador
+   byte a byte; paleta adaptativa na fatia 21 */
 typedef struct { uint8_t *dados; int64_t qtd; int64_t capacidade; }
     AprBuf;
 static void apr_buf_poe(AprBuf *b, uint8_t byte) {
@@ -6481,12 +8181,198 @@ static void apr_gif_lzw(AprBuf *saida, const uint8_t *pixels,
     if (bits > 0) apr_buf_poe(saida, (uint8_t)(acumulador & 0xff));
     #undef APR_EMITE
 }
+/* fatia 21: paleta adaptativa de 255 cores por corte mediano
+   deterministico sobre amostra dos quadros, mesma conta
+   inteira do interpretador, indice 255 reservado ao
+   transparente da diferenca entre quadros; pontilhamento
+   Floyd-Steinberg sobre a cor mais proxima da paleta */
+typedef struct { uint8_t vermelho; uint8_t verde; uint8_t azul;
+                 int64_t contagem; } AprCorAmostra;
+typedef struct { int inicio; int quantidade;
+                 int64_t populacao; int amplitude; }
+    AprCaixaCor;
+static int apr_gif_canal;
+static int apr_gif_compara_cor(const void *a, const void *b) {
+    const AprCorAmostra *ca = a, *cb = b;
+    int va[3] = {ca->vermelho, ca->verde, ca->azul};
+    int vb[3] = {cb->vermelho, cb->verde, cb->azul};
+    if (va[apr_gif_canal] != vb[apr_gif_canal])
+        return va[apr_gif_canal] - vb[apr_gif_canal];
+    for (int c = 0; c < 3; c++)
+        if (va[c] != vb[c]) return va[c] - vb[c];
+    return 0;
+}
+static int apr_gif_compara_amostra(const void *a, const void *b) {
+    uint32_t va = *(const uint32_t *)a;
+    uint32_t vb = *(const uint32_t *)b;
+    return va < vb ? -1 : va > vb ? 1 : 0;
+}
+static void apr_gif_resumo(AprCorAmostra *cores, AprCaixaCor *caixa) {
+    caixa->populacao = 0;
+    caixa->amplitude = 0;
+    int minimo[3] = {255, 255, 255};
+    int maximo[3] = {0, 0, 0};
+    for (int i = 0; i < caixa->quantidade; i++) {
+        AprCorAmostra cor = cores[caixa->inicio + i];
+        int valores[3] = {cor.vermelho, cor.verde, cor.azul};
+        caixa->populacao += cor.contagem;
+        for (int c = 0; c < 3; c++) {
+            if (valores[c] < minimo[c]) minimo[c] = valores[c];
+            if (valores[c] > maximo[c]) maximo[c] = valores[c];
+        }
+    }
+    for (int c = 0; c < 3; c++)
+        if (maximo[c] - minimo[c] > caixa->amplitude)
+            caixa->amplitude = maximo[c] - minimo[c];
+}
+static void apr_gif_paleta(AprVideo video, int64_t largura,
+                           int64_t altura, int64_t quadros,
+                           uint8_t paleta[256][3]) {
+    int64_t total = quadros * largura * altura;
+    int64_t passo = total <= 65536
+                        ? 1 : (total + 65535) / 65536;
+    uint32_t *amostra = apr_aloca_versao(
+        sizeof(uint32_t) * 65537);
+    int64_t quantidade_amostra = 0;
+    int64_t indice = 0;
+    for (int64_t q = 0; q < quadros; q++) {
+        AprImagem quadro = video.qtd_quadros
+            ? video.quadros[q]
+            : (AprImagem){1, 1, NULL, NULL};
+        for (int64_t y = 0; y < altura; y++)
+            for (int64_t x = 0; x < largura; x++) {
+                if (indice % passo == 0) {
+                    uint32_t cor = 0;
+                    if (x < quadro.largura &&
+                        y < quadro.altura && quadro.dados) {
+                        int64_t j =
+                            (y * quadro.largura + x) * 4;
+                        cor = ((uint32_t)quadro.dados[j] << 16) |
+                              ((uint32_t)quadro.dados[j + 1]
+                               << 8) |
+                              quadro.dados[j + 2];
+                    }
+                    amostra[quantidade_amostra++] = cor;
+                }
+                indice++;
+            }
+    }
+    qsort(amostra, (size_t)quantidade_amostra, sizeof(uint32_t),
+          apr_gif_compara_amostra);
+    AprCorAmostra *cores = apr_aloca_versao(
+        sizeof(AprCorAmostra) *
+        (size_t)(quantidade_amostra ? quantidade_amostra : 1));
+    int quantidade_cores = 0;
+    for (int64_t i = 0; i < quantidade_amostra; i++) {
+        if (quantidade_cores > 0) {
+            AprCorAmostra *ultima =
+                &cores[quantidade_cores - 1];
+            uint32_t empacotada =
+                ((uint32_t)ultima->vermelho << 16) |
+                ((uint32_t)ultima->verde << 8) | ultima->azul;
+            if (empacotada == amostra[i]) {
+                ultima->contagem++;
+                continue;
+            }
+        }
+        cores[quantidade_cores] = (AprCorAmostra){
+            (uint8_t)(amostra[i] >> 16),
+            (uint8_t)(amostra[i] >> 8), (uint8_t)amostra[i], 1};
+        quantidade_cores++;
+    }
+    apr_libera_versao(amostra);
+    AprCaixaCor caixas[256];
+    int quantidade_caixas = 0;
+    if (quantidade_cores > 0) {
+        caixas[0] = (AprCaixaCor){0, quantidade_cores, 0, 0};
+        apr_gif_resumo(cores, &caixas[0]);
+        quantidade_caixas = 1;
+    }
+    while (quantidade_caixas < 255) {
+        int melhor = -1;
+        for (int i = 0; i < quantidade_caixas; i++) {
+            if (caixas[i].quantidade < 2 ||
+                caixas[i].amplitude == 0)
+                continue;
+            if (melhor < 0 ||
+                caixas[i].populacao >
+                    caixas[melhor].populacao ||
+                (caixas[i].populacao ==
+                     caixas[melhor].populacao &&
+                 caixas[i].amplitude >
+                     caixas[melhor].amplitude))
+                melhor = i;
+        }
+        if (melhor < 0) break;
+        AprCaixaCor caixa = caixas[melhor];
+        int minimo[3] = {255, 255, 255};
+        int maximo[3] = {0, 0, 0};
+        for (int i = 0; i < caixa.quantidade; i++) {
+            AprCorAmostra cor = cores[caixa.inicio + i];
+            int valores[3] = {cor.vermelho, cor.verde, cor.azul};
+            for (int c = 0; c < 3; c++) {
+                if (valores[c] < minimo[c]) minimo[c] = valores[c];
+                if (valores[c] > maximo[c]) maximo[c] = valores[c];
+            }
+        }
+        apr_gif_canal = 0;
+        int maior = -1;
+        for (int c = 0; c < 3; c++)
+            if (maximo[c] - minimo[c] > maior) {
+                maior = maximo[c] - minimo[c];
+                apr_gif_canal = c;
+            }
+        qsort(cores + caixa.inicio, (size_t)caixa.quantidade,
+              sizeof(AprCorAmostra), apr_gif_compara_cor);
+        int64_t acumulado = 0;
+        int corte = caixa.quantidade - 1;
+        for (int i = 0; i < caixa.quantidade; i++) {
+            acumulado += cores[caixa.inicio + i].contagem;
+            if (acumulado * 2 >= caixa.populacao) {
+                corte = i + 1;
+                break;
+            }
+        }
+        if (corte < 1) corte = 1;
+        if (corte > caixa.quantidade - 1)
+            corte = caixa.quantidade - 1;
+        caixas[melhor] = (AprCaixaCor){caixa.inicio, corte, 0, 0};
+        apr_gif_resumo(cores, &caixas[melhor]);
+        caixas[quantidade_caixas] = (AprCaixaCor){
+            caixa.inicio + corte, caixa.quantidade - corte, 0, 0};
+        apr_gif_resumo(cores, &caixas[quantidade_caixas]);
+        quantidade_caixas++;
+    }
+    for (int i = 0; i < 256; i++) {
+        if (i >= quantidade_caixas) {
+            paleta[i][0] = paleta[i][1] = paleta[i][2] = 0;
+            continue;
+        }
+        int64_t somas[3] = {0, 0, 0};
+        for (int j = 0; j < caixas[i].quantidade; j++) {
+            AprCorAmostra cor = cores[caixas[i].inicio + j];
+            somas[0] += (int64_t)cor.vermelho * cor.contagem;
+            somas[1] += (int64_t)cor.verde * cor.contagem;
+            somas[2] += (int64_t)cor.azul * cor.contagem;
+        }
+        for (int c = 0; c < 3; c++)
+            paleta[i][c] = (uint8_t)(
+                (2 * somas[c] + caixas[i].populacao) /
+                (2 * caixas[i].populacao));
+    }
+    apr_libera_versao(cores);
+}
+typedef struct { uint32_t chave; int indice; bool ocupado; }
+    AprGifCache;
 static AprOctetos apr_video_para_gif(AprVideo video) {
     int64_t largura = video.qtd_quadros
                           ? video.quadros[0].largura : 0;
     int64_t altura = video.qtd_quadros
                          ? video.quadros[0].altura : 0;
     if (largura <= 0 || altura <= 0) { largura = 1; altura = 1; }
+    int64_t quadros = video.qtd_quadros ? video.qtd_quadros : 1;
+    uint8_t paleta[256][3];
+    apr_gif_paleta(video, largura, altura, quadros, paleta);
     AprBuf dados = {NULL, 0, 0};
     apr_buf_bytes(&dados, "GIF89a", 6);
     apr_buf_poe(&dados, (uint8_t)(largura & 0xff));
@@ -6497,21 +8383,27 @@ static AprOctetos apr_video_para_gif(AprVideo video) {
     apr_buf_poe(&dados, 0);
     apr_buf_poe(&dados, 0);
     for (int i = 0; i < 256; i++) {
-        apr_buf_poe(&dados, (uint8_t)(((i >> 5) & 7) * 255 / 7));
-        apr_buf_poe(&dados, (uint8_t)(((i >> 2) & 7) * 255 / 7));
-        apr_buf_poe(&dados, (uint8_t)((i & 3) * 255 / 3));
+        apr_buf_poe(&dados, paleta[i][0]);
+        apr_buf_poe(&dados, paleta[i][1]);
+        apr_buf_poe(&dados, paleta[i][2]);
     }
     apr_buf_bytes(&dados,
                   "\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00", 19);
     int64_t atraso = (int64_t)(100.0 / video.quadros_por_segundo
                                + 0.5);
     if (atraso < 2) atraso = 2;
-    int64_t qtd = video.qtd_quadros ? video.qtd_quadros : 1;
     double *erros = apr_aloca_versao(
         sizeof(double) * (size_t)(largura * altura * 3));
     uint8_t *indices = apr_aloca_versao(
         (size_t)(largura * altura));
-    for (int64_t q = 0; q < qtd; q++) {
+    uint8_t *anterior = apr_aloca_versao(
+        (size_t)(largura * altura));
+    uint8_t *recorte = apr_aloca_versao(
+        (size_t)(largura * altura));
+    AprGifCache *cache = apr_aloca_versao(
+        sizeof(AprGifCache) * 262144);
+    memset(cache, 0, sizeof(AprGifCache) * 262144);
+    for (int64_t q = 0; q < quadros; q++) {
         AprImagem quadro = video.qtd_quadros
             ? video.quadros[q]
             : (AprImagem){1, 1, NULL, NULL};
@@ -6528,18 +8420,60 @@ static AprOctetos apr_video_para_gif(AprVideo video) {
                     valores[2] = quadro.dados[j + 2];
                 }
                 double *erro = &erros[(y * largura + x) * 3];
-                for (int c = 0; c < 3; c++) valores[c] += erro[c];
-                int ir = (int)(valores[0] / 255.0 * 7.0 + 0.5);
-                int ig = (int)(valores[1] / 255.0 * 7.0 + 0.5);
-                int ib = (int)(valores[2] / 255.0 * 3.0 + 0.5);
-                ir = ir < 0 ? 0 : ir > 7 ? 7 : ir;
-                ig = ig < 0 ? 0 : ig > 7 ? 7 : ig;
-                ib = ib < 0 ? 0 : ib > 3 ? 3 : ib;
+                int ajustados[3];
+                for (int c = 0; c < 3; c++) {
+                    valores[c] += erro[c];
+                    int ajustado =
+                        (int)floor(valores[c] + 0.5);
+                    ajustados[c] = ajustado < 0 ? 0
+                                   : ajustado > 255 ? 255
+                                                     : ajustado;
+                }
+                uint32_t chave =
+                    ((uint32_t)ajustados[0] << 16) |
+                    ((uint32_t)ajustados[1] << 8) |
+                    (uint32_t)ajustados[2];
+                int posicao = (int)(
+                    (chave * 2654435761u >> 14) & 262143);
+                int escolhido = -1;
+                int tentativas;
+                for (tentativas = 0; tentativas < 128;
+                     tentativas++) {
+                    int pos = (posicao + tentativas) & 262143;
+                    if (!cache[pos].ocupado) break;
+                    if (cache[pos].chave == chave) {
+                        escolhido = cache[pos].indice;
+                        break;
+                    }
+                }
+                if (escolhido < 0) {
+                    int melhor = -1;
+                    escolhido = 0;
+                    /* so as 255 cores: 255 e o transparente */
+                    for (int i = 0; i < 255; i++) {
+                        int dr = ajustados[0] - paleta[i][0];
+                        int dg = ajustados[1] - paleta[i][1];
+                        int db = ajustados[2] - paleta[i][2];
+                        int distancia = dr * dr + dg * dg +
+                                        db * db;
+                        if (melhor < 0 || distancia < melhor) {
+                            melhor = distancia;
+                            escolhido = i;
+                        }
+                    }
+                    int pos = tentativas < 128
+                        ? (posicao + tentativas) & 262143
+                        : posicao;
+                    cache[pos].chave = chave;
+                    cache[pos].indice = escolhido;
+                    cache[pos].ocupado = true;
+                }
                 indices[y * largura + x] =
-                    (uint8_t)((ir << 5) | (ig << 2) | ib);
-                double resto[3] = {valores[0] - ir * 255 / 7,
-                                   valores[1] - ig * 255 / 7,
-                                   valores[2] - ib * 255 / 3};
+                    (uint8_t)escolhido;
+                double resto[3] = {
+                    valores[0] - paleta[escolhido][0],
+                    valores[1] - paleta[escolhido][1],
+                    valores[2] - paleta[escolhido][2]};
                 static const int dxs[4] = {1, -1, 0, 1};
                 static const int dys[4] = {0, 1, 1, 1};
                 static const double pesos[4] = {
@@ -6554,20 +8488,75 @@ static AprOctetos apr_video_para_gif(AprVideo video) {
                 }
             }
         }
-        apr_buf_bytes(&dados, "\x21\xf9\x04\x00", 4);
+        /* diferenca contra o quadro anterior ja quantizado:
+           primeiro inteiro sem transparente; seguintes
+           recortados na caixa envolvente do que mudou, igual
+           dentro dela vira transparente 255, sem mudanca um
+           ponto transparente de 1x1 guardando o atraso;
+           disposal 1 mantem o anterior para compor sobre */
+        int64_t x0 = 0, y0 = 0;
+        int64_t largura_recorte = largura;
+        int64_t altura_recorte = altura;
+        uint8_t *pixels = indices;
+        int64_t qtd_pixels = largura * altura;
+        uint8_t pacote = 0x04, transparente = 0;
+        if (q > 0) {
+            int64_t x1 = -1, y1 = -1;
+            x0 = largura; y0 = altura;
+            for (int64_t y = 0; y < altura; y++)
+                for (int64_t x = 0; x < largura; x++)
+                    if (indices[y * largura + x] !=
+                        anterior[y * largura + x]) {
+                        if (x < x0) x0 = x;
+                        if (x > x1) x1 = x;
+                        if (y < y0) y0 = y;
+                        if (y > y1) y1 = y;
+                    }
+            pacote = 0x05; transparente = 255;
+            if (x1 < 0) {
+                x0 = 0; y0 = 0;
+                largura_recorte = 1; altura_recorte = 1;
+                recorte[0] = 255;
+                pixels = recorte; qtd_pixels = 1;
+            } else {
+                largura_recorte = x1 - x0 + 1;
+                altura_recorte = y1 - y0 + 1;
+                int64_t pos = 0;
+                for (int64_t y = y0; y <= y1; y++)
+                    for (int64_t x = x0; x <= x1; x++)
+                        recorte[pos++] =
+                            indices[y * largura + x] ==
+                                    anterior[y * largura + x]
+                                ? 255
+                                : indices[y * largura + x];
+                pixels = recorte;
+                qtd_pixels = largura_recorte * altura_recorte;
+            }
+        }
+        memcpy(anterior, indices, (size_t)(largura * altura));
+        apr_buf_bytes(&dados, "\x21\xf9\x04", 3);
+        apr_buf_poe(&dados, pacote);
         apr_buf_poe(&dados, (uint8_t)(atraso & 0xff));
         apr_buf_poe(&dados, (uint8_t)((atraso >> 8) & 0xff));
-        apr_buf_bytes(&dados, "\x00\x00", 2);
+        apr_buf_poe(&dados, transparente);
+        apr_buf_poe(&dados, 0);
         apr_buf_poe(&dados, 0x2c);
-        apr_buf_bytes(&dados, "\x00\x00\x00\x00", 4);
-        apr_buf_poe(&dados, (uint8_t)(largura & 0xff));
-        apr_buf_poe(&dados, (uint8_t)((largura >> 8) & 0xff));
-        apr_buf_poe(&dados, (uint8_t)(altura & 0xff));
-        apr_buf_poe(&dados, (uint8_t)((altura >> 8) & 0xff));
+        apr_buf_poe(&dados, (uint8_t)(x0 & 0xff));
+        apr_buf_poe(&dados, (uint8_t)((x0 >> 8) & 0xff));
+        apr_buf_poe(&dados, (uint8_t)(y0 & 0xff));
+        apr_buf_poe(&dados, (uint8_t)((y0 >> 8) & 0xff));
+        apr_buf_poe(&dados,
+                    (uint8_t)(largura_recorte & 0xff));
+        apr_buf_poe(&dados,
+                    (uint8_t)((largura_recorte >> 8) & 0xff));
+        apr_buf_poe(&dados,
+                    (uint8_t)(altura_recorte & 0xff));
+        apr_buf_poe(&dados,
+                    (uint8_t)((altura_recorte >> 8) & 0xff));
         apr_buf_poe(&dados, 0);
         apr_buf_poe(&dados, 8);
         AprBuf comprimido = {NULL, 0, 0};
-        apr_gif_lzw(&comprimido, indices, largura * altura);
+        apr_gif_lzw(&comprimido, pixels, qtd_pixels);
         for (int64_t i = 0; i < comprimido.qtd; i += 255) {
             int64_t bloco = comprimido.qtd - i > 255
                                 ? 255 : comprimido.qtd - i;
@@ -6580,6 +8569,9 @@ static AprOctetos apr_video_para_gif(AprVideo video) {
     apr_buf_poe(&dados, 0x3b);
     apr_libera_versao(erros);
     apr_libera_versao(indices);
+    apr_libera_versao(anterior);
+    apr_libera_versao(recorte);
+    apr_libera_versao(cache);
     AprOctetos resultado = apr_octetos_de_bytes(dados.dados,
                                                 dados.qtd);
     apr_libera_versao(dados.dados);
@@ -6976,6 +8968,60 @@ static AprMontador apr_montador_poligono(AprMontador m,
                       0, 0};
     apr_imagem_desenha_em(m.imagem, x0, y0, x1, y1, &forma, cor);
     return m;
+}
+
+static AprMontador apr_montador_aplica(AprMontador m,
+                                       AprImagem resultado) {
+    int64_t quantidade = m.imagem.largura * m.imagem.altura * 4;
+    if (quantidade)
+        memcpy(m.imagem.dados, resultado.dados,
+               (size_t)quantidade);
+    apr_soltar_imagem(resultado);
+    return m;
+}
+static AprMontador apr_montador_texto_vetorial(
+        AprMontador m, AprTexto texto, double x, double y,
+        double tamanho, double peso, double espacamento,
+        AprCor cor) {
+    return apr_montador_aplica(m, apr_imagem_texto_vetorial(
+        m.imagem, texto, x, y, tamanho, peso, espacamento, cor));
+}
+static AprMontador apr_montador_texto_fonte(
+        AprMontador m, AprFonte fonte, AprTexto texto, double x,
+        double y, double tamanho, AprCor cor) {
+    return apr_montador_aplica(m, apr_imagem_texto_fonte(
+        m.imagem, fonte, texto, x, y, tamanho, cor));
+}
+static AprMontador apr_montador_gradiente_vertical(
+        AprMontador m, AprCor cor_cima, AprCor cor_baixo) {
+    return apr_montador_aplica(m, apr_imagem_gradiente_vertical(
+        m.imagem, cor_cima, cor_baixo));
+}
+static AprMontador apr_montador_gradiente_retangulo(
+        AprMontador m, double x, double y, double largura,
+        double altura, AprCor cor_cima, AprCor cor_baixo) {
+    return apr_montador_aplica(
+        m, apr_imagem_gradiente_retangulo(
+               m.imagem, x, y, largura, altura, cor_cima,
+               cor_baixo));
+}
+static AprMontador apr_montador_retangulo_arredondado(
+        AprMontador m, double x, double y, double largura,
+        double altura, double raio, AprCor cor) {
+    return apr_montador_aplica(
+        m, apr_imagem_retangulo_arredondado(
+               m.imagem, x, y, largura, altura, raio, cor));
+}
+static AprMontador apr_montador_cartao(
+        AprMontador m, double x, double y, double largura,
+        double altura, double raio, AprCor cor, AprCor sombra) {
+    return apr_montador_aplica(m, apr_imagem_cartao(
+        m.imagem, x, y, largura, altura, raio, cor, sombra));
+}
+static AprMontador apr_montador_transicionar(
+        AprMontador m, AprImagem outra, double parte) {
+    return apr_montador_aplica(
+        m, apr_imagem_transicionar(m.imagem, outra, parte));
 }
 
 static AprOctetos apr_imagem_para_png(AprImagem imagem) {
@@ -9388,7 +11434,7 @@ class Gerador:
                     "Transformação", "Imagem", "Ruído", "Mistura",
                     "Luz", "Material", "MontadorDeImagem", "Ponto3",
                     "Vetor3", "Textura", "Superfície", "Forma",
-                    "Luz3", "Câmera", "Cena", "Vídeo",
+                    "Luz3", "Câmera", "Cena", "Vídeo", "Fonte",
                     "BibliotecaEstrangeira", "FunçãoEstrangeira",
                     "ValorEstrangeiro"):
             return tipo
@@ -9451,7 +11497,7 @@ class Gerador:
                 "Vetor3": "AprVetor3", "Textura": "AprTextura",
                 "Superfície": "AprSuperficie", "Forma": "AprForma3",
                 "Luz3": "AprLuz3", "Câmera": "AprCamera",
-                "Cena": "AprCena", "Vídeo": "AprVideo",
+                "Cena": "AprCena", "Vídeo": "AprVideo", "Fonte": "AprFonte",
                 "MontadorDeImagem": "AprMontador",
                 "BibliotecaEstrangeira": "AprBibliotecaEstrangeira",
                 "FunçãoEstrangeira": "AprFuncaoEstrangeira",
@@ -9663,6 +11709,7 @@ class Gerador:
                 "Luz3": "apr_selo_luz3",
                 "Câmera": "apr_selo_camera",
                 "Cena": "apr_selo_cena", "Vídeo": "apr_selo_video",
+                "Fonte": "apr_selo_fonte",
                 "MontadorDeImagem": "apr_selo_montador",
                 "BibliotecaEstrangeira":
                     "apr_selo_biblioteca_estrangeira",
@@ -9779,7 +11826,7 @@ class Gerador:
         tipo = self._canon(tipo)
         if tipo[0] in ("Texto", "Lista", "Mapa", "Conjunto",
                        "Grade", "Octetos", "Imagem", "Gradiente",
-                       "MontadorDeImagem", "Cena", "Vídeo",
+                       "MontadorDeImagem", "Cena", "Vídeo", "Fonte",
                        "BibliotecaEstrangeira",
                        "FunçãoEstrangeira", "ValorEstrangeiro"):
             return True
@@ -9836,6 +11883,7 @@ class Gerador:
                 "Luz3": "apr_reter_luz3",
                 "Câmera": "apr_reter_camera",
                 "Cena": "apr_reter_cena", "Vídeo": "apr_reter_video",
+                "Fonte": "apr_reter_fonte",
                 "MontadorDeImagem": "apr_reter_montador",
                 "BibliotecaEstrangeira":
                     "apr_reter_biblioteca_estrangeira",
@@ -9895,6 +11943,7 @@ class Gerador:
                 "Luz3": "apr_soltar_luz3",
                 "Câmera": "apr_soltar_camera",
                 "Cena": "apr_soltar_cena", "Vídeo": "apr_soltar_video",
+                "Fonte": "apr_soltar_fonte",
                 "MontadorDeImagem": "apr_soltar_montador",
                 "BibliotecaEstrangeira":
                     "apr_soltar_biblioteca_estrangeira",
@@ -10206,7 +12255,7 @@ class Gerador:
                          "Imagem", "Ruído", "Mistura", "Luz",
                          "Material", "MontadorDeImagem", "Ponto3",
                          "Vetor3", "Textura", "Superfície", "Forma",
-                         "Luz3", "Câmera", "Cena", "Vídeo",
+                         "Luz3", "Câmera", "Cena", "Vídeo", "Fonte",
                          "BibliotecaEstrangeira", "FunçãoEstrangeira",
                          "ValorEstrangeiro"):
             ajudante = {"Octetos": "apr_octetos_igual",
@@ -10229,6 +12278,7 @@ class Gerador:
                         "Luz3": "apr_luz3_igual",
                         "Câmera": "apr_camera_igual",
                         "Cena": "apr_cena_igual", "Vídeo": "apr_video_igual",
+                        "Fonte": "apr_fonte_igual",
                         "BibliotecaEstrangeira": "apr_biblioteca_igual",
                         "FunçãoEstrangeira":
                             "apr_funcao_estrangeira_igual",
@@ -10385,7 +12435,7 @@ class Gerador:
                          "Imagem", "Ruído", "Mistura", "Luz",
                          "Material", "MontadorDeImagem", "Ponto3",
                          "Vetor3", "Textura", "Superfície", "Forma",
-                         "Luz3", "Câmera", "Cena", "Vídeo",
+                         "Luz3", "Câmera", "Cena", "Vídeo", "Fonte",
                          "BibliotecaEstrangeira", "FunçãoEstrangeira",
                          "ValorEstrangeiro"):
             ajudante = {"Octetos": "apr_octetos_mostra",
@@ -10408,6 +12458,7 @@ class Gerador:
                         "Luz3": "apr_luz3_mostra",
                         "Câmera": "apr_camera_mostra",
                         "Cena": "apr_cena_mostra", "Vídeo": "apr_video_mostra",
+                        "Fonte": "apr_fonte_mostra",
                         "BibliotecaEstrangeira": "apr_biblioteca_mostra",
                         "FunçãoEstrangeira":
                             "apr_funcao_estrangeira_mostra",
@@ -11408,6 +13459,9 @@ class Gerador:
             ("Ruído", "com_semente"): ([inteiro],
                                        "apr_ruido_com_semente",
                                        A.T("Ruído")),
+            ("Imagem", "largura_texto_vetorial"):
+                ([texto, flut, flut],
+                 "apr_largura_texto_vetorial", flut),
             ("Mistura", "normal"): ([], None, A.T("Mistura")),
             ("Mistura", "multiplicar"): ([], None, A.T("Mistura")),
             ("Mistura", "tela"): ([], None, A.T("Mistura")),
@@ -11609,6 +13663,37 @@ class Gerador:
             r = self.temp()
             return (f"({{ {pendentes}AprResultadoCor {tr} = "
                     f"apr_cor_de_hexadecimal({temps[0]}); "
+                    f"{self.nome_c_tipo(tipo_res)} {r} = {corpo}; "
+                    f"{solturas}{r}; }})", tipo_res)
+        if chave == ("Fonte", "de"):
+            decls, temps, extras = self._args_temps(
+                args, [A.T("Octetos")], env, retorno_fn)
+            pendentes = "".join(
+                self._decls_pendentes[marca_pendentes:])
+            del self._decls_pendentes[marca_pendentes:]
+            tr = self.temp()
+            tipo_erro = self._canon(("usuario", "ErroDeFonte"))
+            tipo_res = A.T("Resultado", A.T("Fonte"), tipo_erro)
+            variantes = ["DadosInválidos", "FormatoNãoAceito",
+                         "TabelaAusente", "TabelaInválida"]
+            erro = f"{tr}.estado == 1 ? " + \
+                self.construtor_c(tipo_erro, variantes[0],
+                                  [f"{tr}.detalhe"])
+            for estado in (2, 3):
+                erro += f" : {tr}.estado == {estado} ? " + \
+                    self.construtor_c(tipo_erro,
+                                      variantes[estado - 1],
+                                      [f"{tr}.detalhe"])
+            erro += " : " + self.construtor_c(
+                tipo_erro, variantes[3], [f"{tr}.detalhe"])
+            corpo = (f"{tr}.estado == 0 ? "
+                     f"{self.construtor_c(tipo_res, 'Certo', [f'{tr}.fonte'])} : "
+                     f"{self.construtor_c(tipo_res, 'Erro', [erro])}")
+            solturas = "".join(self.soltar_codigo(tipo_e, temp_e)
+                               for tipo_e, temp_e in extras)
+            r = self.temp()
+            return (f"({{ {pendentes}AprResultadoFonte {tr} = "
+                    f"apr_fonte_de({temps[0]}); "
                     f"{self.nome_c_tipo(tipo_res)} {r} = {corpo}; "
                     f"{solturas}{r}; }})", tipo_res)
         if chave == ("Forma", "malha"):
@@ -12057,6 +14142,32 @@ class Gerador:
                     f"{self.construtor_c(tipo_op, 'Nenhum', [])}")
                 return (envolver(corpo, tipo_op, extras=extras),
                         tipo_op)
+        if tipo_base == A.T("Fonte"):
+            if nome == "largura":
+                return simples(
+                    [texto, flut],
+                    lambda a: f"apr_fonte_largura({t}, {a[0]}, "
+                              f"{a[1]})", flut)
+            if nome in ("ascendente", "descendente",
+                        "altura_linha"):
+                qual = {"ascendente": 0, "descendente": 1,
+                        "altura_linha": 2}[nome]
+                return simples(
+                    [flut],
+                    lambda a: f"apr_fonte_medida({t}, {a[0]}, "
+                              f"{qual})", flut)
+            if nome == "quantidade_glifos":
+                return (envolver(
+                    f"apr_fonte_quantidade_glifos({t})", inteiro),
+                    inteiro)
+            if nome == "unidades_por_em":
+                return (envolver(
+                    f"apr_fonte_unidades_por_em({t})", inteiro),
+                    inteiro)
+            if nome == "selo":
+                return (envolver(
+                    f"apr_octetos_selo_bytes({t}.octetos.dados, "
+                    f"{t}.octetos.quantidade)", inteiro), inteiro)
         if tipo_base == vetor:
             if nome == "somar":
                 return simples([vetor],
@@ -12461,6 +14572,46 @@ class Gerador:
                 [A.T("Texto"), inteiro, inteiro, inteiro, cor],
                 lambda a: f"apr_imagem_texto({t}, {a[0]}, {a[1]}, "
                           f"{a[2]}, {a[3]}, {a[4]})")
+        if nome == "texto_vetorial":
+            return simples(
+                [A.T("Texto"), flut, flut, flut, flut, flut, cor],
+                lambda a: f"apr_imagem_texto_vetorial({t}, {a[0]}, "
+                          f"{a[1]}, {a[2]}, {a[3]}, {a[4]}, "
+                          f"{a[5]}, {a[6]})")
+        if nome == "texto_fonte":
+            return simples(
+                [A.T("Fonte"), A.T("Texto"), flut, flut, flut, cor],
+                lambda a: f"apr_imagem_texto_fonte({t}, {a[0]}, "
+                          f"{a[1]}, {a[2]}, {a[3]}, {a[4]}, "
+                          f"{a[5]})")
+        if nome == "gradiente_vertical":
+            return simples(
+                [cor, cor],
+                lambda a: f"apr_imagem_gradiente_vertical({t}, "
+                          f"{a[0]}, {a[1]})")
+        if nome == "gradiente_retângulo":
+            return simples(
+                [flut, flut, flut, flut, cor, cor],
+                lambda a: f"apr_imagem_gradiente_retangulo({t}, "
+                          f"{a[0]}, {a[1]}, {a[2]}, {a[3]}, "
+                          f"{a[4]}, {a[5]})")
+        if nome == "retângulo_arredondado":
+            return simples(
+                [flut, flut, flut, flut, flut, cor],
+                lambda a: f"apr_imagem_retangulo_arredondado({t}, "
+                          f"{a[0]}, {a[1]}, {a[2]}, {a[3]}, "
+                          f"{a[4]}, {a[5]})")
+        if nome == "cartão":
+            return simples(
+                [flut, flut, flut, flut, flut, cor, cor],
+                lambda a: f"apr_imagem_cartao({t}, {a[0]}, {a[1]}, "
+                          f"{a[2]}, {a[3]}, {a[4]}, {a[5]}, "
+                          f"{a[6]})")
+        if nome == "transicionar":
+            return simples(
+                [imagem, flut],
+                lambda a: f"apr_imagem_transicionar({t}, {a[0]}, "
+                          f"{a[1]})")
         if nome == "para_grade":
             tipo_grade = A.T("Grade", cor)
             tipo_dados = A.T("Lista", cor)
@@ -12584,6 +14735,46 @@ class Gerador:
             return (envolver(corpo + "; 0", A.T("Unidade"),
                              extras=extras,
                              transferir_base=True), A.T("Unidade"))
+        if nome == "texto_vetorial":
+            return simples(
+                [A.T("Texto"), flut, flut, flut, flut, flut, cor],
+                lambda a: f"apr_montador_texto_vetorial({t}, "
+                          f"{a[0]}, {a[1]}, {a[2]}, {a[3]}, "
+                          f"{a[4]}, {a[5]}, {a[6]})")
+        if nome == "texto_fonte":
+            return simples(
+                [A.T("Fonte"), A.T("Texto"), flut, flut, flut, cor],
+                lambda a: f"apr_montador_texto_fonte({t}, {a[0]}, "
+                          f"{a[1]}, {a[2]}, {a[3]}, {a[4]}, "
+                          f"{a[5]})")
+        if nome == "gradiente_vertical":
+            return simples(
+                [cor, cor],
+                lambda a: f"apr_montador_gradiente_vertical({t}, "
+                          f"{a[0]}, {a[1]})")
+        if nome == "gradiente_retângulo":
+            return simples(
+                [flut, flut, flut, flut, cor, cor],
+                lambda a: f"apr_montador_gradiente_retangulo({t}, "
+                          f"{a[0]}, {a[1]}, {a[2]}, {a[3]}, "
+                          f"{a[4]}, {a[5]})")
+        if nome == "retângulo_arredondado":
+            return simples(
+                [flut, flut, flut, flut, flut, cor],
+                lambda a: f"apr_montador_retangulo_arredondado"
+                          f"({t}, {a[0]}, {a[1]}, {a[2]}, "
+                          f"{a[3]}, {a[4]}, {a[5]})")
+        if nome == "cartão":
+            return simples(
+                [flut, flut, flut, flut, flut, cor, cor],
+                lambda a: f"apr_montador_cartao({t}, {a[0]}, "
+                          f"{a[1]}, {a[2]}, {a[3]}, {a[4]}, "
+                          f"{a[5]}, {a[6]})")
+        if nome == "transicionar":
+            return simples(
+                [imagem, flut],
+                lambda a: f"apr_montador_transicionar({t}, {a[0]}, "
+                          f"{a[1]})")
         self.fora(f"MontadorDeImagem.{nome} no gerador nativo", no)
 
     def metodo_aleatorio(self, no, t, envolver, env, esperado,
@@ -13199,7 +15390,7 @@ class Gerador:
                             "Transformação", "Imagem", "Ruído", "Mistura",
                     "Luz", "Material", "MontadorDeImagem",
                     "Ponto3", "Vetor3", "Textura", "Superfície",
-                    "Forma", "Luz3", "Câmera", "Cena", "Vídeo") or \
+                    "Forma", "Luz3", "Câmera", "Cena", "Vídeo", "Fonte") or \
                 (tipo_base == A.T("Texto") and
                  nome in ("selo", "para_octetos")) or \
                 (tipo_base == A.T("Inteiro") and nome in (
@@ -13288,7 +15479,13 @@ class Gerador:
                        "sinal": "apr_flutuante_sinal",
                        "piso": "floor", "teto": "ceil",
                        "arredondar": "rint", "truncar": "trunc",
-                       "suavizar": "apr_flutuante_suavizar"}
+                       "suavizar": "apr_flutuante_suavizar",
+                       "suavizar_entrada":
+                           "apr_flutuante_suavizar_entrada",
+                       "suavizar_saída":
+                           "apr_flutuante_suavizar_saida",
+                       "suavizar_entrada_saída":
+                           "apr_flutuante_suavizar_entrada_saida"}
             if nome in simples:
                 return (envolver(f"{simples[nome]}({t})", flut), flut)
             if nome == "fração":
@@ -14631,8 +16828,10 @@ int main(int argc, char **argv) {
     memset(&acao, 0, sizeof(acao));
     acao.sa_handler = apr_sinal_pilha;
     acao.sa_flags = SA_ONSTACK;
+#ifndef _WIN32
     sigaction(SIGSEGV, &acao, NULL);
-#if APR_PERFIL_RAPIDO
+#endif
+#if APR_PERFIL_RAPIDO || defined(_WIN32)
     return apr_programa();
 #else
     int resultado = 1;

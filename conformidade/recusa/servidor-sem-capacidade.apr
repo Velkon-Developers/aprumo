@@ -1,0 +1,6 @@
+// espera: APR402
+// fatia serviço (7.18): abrir porta é efeito; sem Servidor na
+// assinatura, não serve
+função subir(servico: ServiçoDeRede) -> Resultado<Unidade, ErroDeServidor> {
+  retorne servidor.servir(8765, servico)
+}

@@ -24,7 +24,7 @@ função principal(diário: Diário) -> Unidade {
       32,
       1
     ).texto(
-      "APRUMO",
+      "VELKON",
       4,
       4,
       1,
