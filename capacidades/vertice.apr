@@ -1,0 +1,1104 @@
+// Vértice Private — conceito Velkon, demonstração fictícia,
+// refeita nascida em Aprumo (fatia web, seção 7.16): página,
+// estilo e interação são dado em português; a imagem do herói
+// e o gráfico são desenhados pela própria língua, sem foto
+// externa. HTML/CSS/JS são saída gerada.
+//
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar casa/vertice.apr
+// gera casa/vertice.html, casa/vertice-heroi.png e
+// casa/vertice-grafico.png. Para julgamento de Caio antes de
+// qualquer post novo: nada publicado.
+//
+// Fila web itens 3 a 7 aplicados: seletor descendente,
+// estado e pseudo em português, ícone vetorial de traço,
+// botão/ligação com filhos, classe deduplicada com aviso
+// de conflito, números nascidos de constantes somadas em
+// teste e céu em bandas de gradiente medido (grade por
+// pixel era o custo; ver medicao/medir_vertice.py). O que
+// falta, nomeado: consulta de tela nomeada pelo programa
+// é fatia futura — a folha gerada já traz a responsiva.
+módulo vértice
+
+tipo RegraDaClasse = registro { classe: Texto, estilo: Estilo }
+
+função herói() -> Imagem {
+  seja largura = 860
+  seja altura = 640
+  seja céu = Gradiente.de_paradas(
+    [
+      Parada.de(0.0f, Cor.rgb(10, 32, 44)),
+      Parada.de(0.45f, Cor.rgb(18, 62, 78)),
+      Parada.de(0.72f, Cor.rgb(94, 88, 66)),
+      Parada.de(0.82f, Cor.rgb(140, 96, 58)),
+      Parada.de(1.0f, Cor.rgb(8, 18, 22))
+    ]
+  )
+  // céu em bandas de gradiente (fila web item 7, medido):
+  // grade por pixel chamava cor_em 550.400 vezes e dominava
+  // o tempo; banda por parada do gradiente pinta por linha.
+  // O termo de x era inclinação mínima (2e-05) e sai sem
+  // mudar a leitura da cena.
+  seja fundo = Imagem.criar(largura, altura, céu.cor_em(0.0f))
+    .gradiente_retângulo(0.0f, 0.0f, 860.0f, 288.0f, céu.cor_em(0.0f), céu.cor_em(0.45f))
+    .gradiente_retângulo(0.0f, 288.0f, 860.0f, 173.0f, céu.cor_em(0.45f), céu.cor_em(0.72f))
+    .gradiente_retângulo(0.0f, 461.0f, 860.0f, 64.0f, céu.cor_em(0.72f), céu.cor_em(0.82f))
+    .gradiente_retângulo(0.0f, 525.0f, 860.0f, 115.0f, céu.cor_em(0.82f), céu.cor_em(1.0f))
+  variável montador = fundo.montador()
+  // Sol baixo e halo sobre a baía.
+  montador.círculo(
+    Ponto.de(640.0f, 470.0f),
+    120.0f,
+    Cor.rgba(
+      232,
+      180,
+      96,
+      46
+    )
+  )
+  montador.círculo(
+    Ponto.de(640.0f, 470.0f),
+    54.0f,
+    Cor.rgba(
+      246,
+      205,
+      130,
+      120
+    )
+  )
+  // Torres da baía: alturas como dado, janela acesa por conta.
+  seja torres = [
+    210,
+    330,
+    260,
+    430,
+    300,
+    520,
+    360,
+    240,
+    460,
+    310,
+    390,
+    230,
+    340,
+    280
+  ]
+  para cada torre, índice em torres {
+    seja x = 18.0f + índice.para_flutuante() * 60.0f
+    seja topo = 520.0f - torre.para_flutuante()
+    montador.retângulo(
+      x,
+      topo,
+      44.0f,
+      torre.para_flutuante(),
+      Cor.rgb(9 + índice % 3 * 7, 20 + índice % 4 * 5, 28 + índice % 3 * 8)
+    )
+    montador.círculo(
+      Ponto.de(x + 22.0f, topo - 4.0f),
+      3.0f,
+      Cor.rgba(
+        246,
+        214,
+        140,
+        220
+      )
+    )
+    montador.retângulo(
+      x,
+      topo,
+      3.0f,
+      torre.para_flutuante(),
+      Cor.rgba(
+        232,
+        207,
+        150,
+        90
+      )
+    )
+    para cada linha em Intervalo.de(0, 26) {
+      para cada coluna em Intervalo.de(0, 4) {
+        seja acesa = (índice * 31 + linha * 17 + coluna * 13) % 5
+        se acesa < 2 {
+          montador.retângulo(
+            x + 7.0f + coluna.para_flutuante() * 10.0f,
+            topo + 12.0f + linha.para_flutuante() * 18.0f,
+            4.0f,
+            6.0f,
+            Cor.rgba(
+              246,
+              214,
+              140,
+              200
+            )
+          )
+        } senão {
+          montador.retângulo(
+            x + 7.0f + coluna.para_flutuante() * 10.0f,
+            topo + 12.0f + linha.para_flutuante() * 18.0f,
+            4.0f,
+            6.0f,
+            Cor.rgba(
+              70,
+              110,
+              125,
+              90
+            )
+          )
+        }
+      }
+    }
+  }
+  // Água: reflexo dourado em traços curtos.
+  para cada traço em Intervalo.de(0, 90) {
+    seja y = 532.0f + (traço % 18).para_flutuante() * 6.0f
+    seja x = (traço * 97 % 800).para_flutuante()
+    seja comprimento = 18.0f + (traço % 5).para_flutuante() * 14.0f
+    montador.linha(
+      Ponto.de(x, y),
+      Ponto.de(x + comprimento, y),
+      2.0f,
+      Cor.rgba(
+        232,
+        190,
+        110,
+        110
+      )
+    )
+  }
+  retorne montador.congelar().vinheta(0.35f, 0.7f)
+}
+
+função gráfico() -> Imagem {
+  seja fundo = Imagem.criar(
+    760,
+    120,
+    Cor.rgba(
+      0,
+      0,
+      0,
+      0
+    )
+  )
+  variável montador = fundo.montador()
+  seja pontos = [
+    86,
+    82,
+    88,
+    78,
+    84,
+    70,
+    76,
+    62,
+    68,
+    54,
+    60,
+    44,
+    50,
+    36,
+    30
+  ]
+  para cada ponto, índice em pontos {
+    se índice > 0 {
+      seja anterior = pontos.obter(índice - 1)
+      caso anterior {
+        Algum(valor) => montador.linha(
+          Ponto.de((índice - 1).para_flutuante() * 54.0f + 6.0f, valor.para_flutuante()),
+          Ponto.de(índice.para_flutuante() * 54.0f + 6.0f, ponto.para_flutuante()),
+          4.0f,
+          Cor.rgb(201, 164, 92)
+        )
+        Nenhum => unidade
+      }
+    } senão {
+      unidade
+    }
+  }
+  retorne montador.congelar()
+}
+
+função peça(texto: Texto, classe: Texto) -> Elemento {
+  retorne Elemento.parágrafo(texto).com_classe(classe)
+}
+
+// Números da peça nascem de constantes (fila web item 6):
+// patrimônio = investido + conta global, e a conta global
+// é a soma dos equivalentes em reais das contas pelo mundo.
+// São Paulo não repete o total; o teste soma e confere.
+tipo ContaGlobal = registro {
+  nome: Texto,
+  exibição: Texto,
+  equivalente: Decimal
+}
+
+função contas_globais() -> Lista<ContaGlobal> {
+  retorne [
+    ContaGlobal { nome: "Dubai · AED", exibição: "د.إ 70,2 mi", equivalente: 96.400.000_00 },
+    ContaGlobal { nome: "Nova York · USD", exibição: "US$ 20,5 mi", equivalente: 112.700.000_00 },
+    ContaGlobal { nome: "São Paulo · BRL", exibição: "R$ 148,6 mi", equivalente: 148.600.000_00 },
+    ContaGlobal { nome: "Zurique · CHF", exibição: "CHF 8,7 mi", equivalente: 55.100.000_00 }
+  ]
+}
+
+função conta_global() -> Decimal {
+  variável total = 0_00
+  para cada conta em contas_globais() {
+    total = total + conta.equivalente
+  }
+  retorne total
+}
+
+função investido() -> Decimal {
+  retorne 2.434.592.615_08
+}
+
+função patrimônio() -> Decimal {
+  retorne investido() + conta_global()
+}
+
+função milhões_texto(valor: Decimal) -> Texto {
+  seja décimos = caso ((valor - valor % 100.000_00) / 100.000_00).para_inteiro() {
+    Certo(n) => n
+    Erro(falha) => 0
+  }
+  retorne "R$ " + (décimos / 10).para_texto() + "," + (décimos % 10).para_texto() + " mi"
+}
+
+função bilhões_texto(valor: Decimal) -> Texto {
+  seja centésimos = caso ((valor - valor % 10.000.000_00) / 10.000.000_00).para_inteiro() {
+    Certo(n) => n
+    Erro(falha) => 0
+  }
+  seja resto = centésimos % 100
+  seja resto_texto = se resto < 10 {
+    "0" + resto.para_texto()
+  } senão {
+    resto.para_texto()
+  }
+  retorne "R$ " + (centésimos / 100).para_texto() + "," + resto_texto + " bi"
+}
+
+função linha_global(identificador: Texto, índice: Inteiro) -> Elemento {
+  seja conta = caso contas_globais().obter(índice) {
+    Algum(c) => c
+    Nenhum => ContaGlobal { nome: "", exibição: "", equivalente: 0_00 }
+  }
+  retorne Elemento.seção(
+    identificador,
+    [peça(conta.nome, "nome"), peça(conta.exibição + " · " + milhões_texto(conta.equivalente), "valor")]
+  ).com_classe("aloc-linha")
+}
+
+função montar_pagina() -> Página {
+  seja topo = Elemento.seção(
+    "topo",
+    [
+      Elemento.parágrafo("Λ").com_classe("emblema"),
+      Elemento.seção("marca", [peça("VÉRTICE", "logo"), peça("PRIVATE", "logo-sub")]).com_classe("marca-caixa"),
+      Elemento.ícone_vetorial("", ["M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z", "M10 21a2.2 2.2 0 0 0 4 0"]).com_classe("sino"),
+      peça("CA", "avatar")
+    ]
+  ).com_classe("topo")
+  seja selo = peça("CONCEITO VELKON · DEMONSTRAÇÃO FICTÍCIA", "selo")
+  seja herói_seção = Elemento.seção(
+    "heroi",
+    [
+      Elemento.imagem("Torres douradas sobre a baía ao entardecer, desenhadas pela Aprumo", "vertice-heroi.png").com_classe("heroi-foto"),
+      Elemento.seção(
+        "heroi-texto",
+        [
+          peça("SOMENTE POR CONVITE", "convite"),
+          Elemento.título(1, "Boa noite. O mundo, em um só lugar.").com_classe("heroi-titulo"),
+          peça("Patrimônio, cartões e concierge acompanhando o seu fuso — de Dubai a Nova York.", "heroi-chamada")
+        ]
+      ).com_classe("heroi-texto")
+    ]
+  ).com_classe("heroi")
+  seja patrimônio = Elemento.seção(
+    "patrimonio",
+    [
+      peça("PATRIMÔNIO SOB CUSTÓDIA", "rotulo"),
+      Elemento.seção(
+        "saldo-linha",
+        [Elemento.parágrafo("R$ 2.847.392.615,08").com_identificador("saldo").com_classe("saldo"), Elemento.botão_com_filhos("botao-olho", [Elemento.ícone_vetorial("Mostrar ou ocultar saldo", ["M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"])]).com_classe("olho")]
+      ).com_classe("saldo-linha"),
+      Elemento.seção(
+        "delta-linha",
+        [
+          peça("+ R$ 31,4 mi", "delta-alta"),
+          peça("no mês", "delta-texto"),
+          peça("+1,12%", "delta-pct")
+        ]
+      ).com_classe("delta-linha"),
+      Elemento.imagem("Gráfico de linha dourada subindo no mês, desenhado pela Aprumo", "vertice-grafico.png").com_classe("grafico"),
+      Elemento.seção(
+        "resumo",
+        [
+          Elemento.seção("resumo-a", [peça("CONTA GLOBAL", "resumo-rotulo"), peça(milhões_texto(conta_global()), "resumo-valor")]).com_classe("resumo-item"),
+          Elemento.seção("resumo-b", [peça("INVESTIDO", "resumo-rotulo"), peça(bilhões_texto(investido()), "resumo-valor")]).com_classe("resumo-item").com_classe("resumo-meio"),
+          Elemento.seção("resumo-c", [peça("CARTÃO", "resumo-rotulo"), peça("R$ 1,96 mi", "resumo-valor")]).com_classe("resumo-item")
+        ]
+      ).com_classe("resumo")
+    ]
+  ).com_classe("painel")
+  seja ações = Elemento.seção(
+    "acoes",
+    [
+      Elemento.botão_com_filhos("acao-transferir", [Elemento.ícone_vetorial("", ["M4 7h13M13 3l4 4-4 4M20 17H7M11 21l-4-4 4-4"]).com_classe("moeda"), peça("Transferir", "nome")]).com_classe("acao"),
+      Elemento.botão_com_filhos("acao-pagar", [Elemento.ícone_vetorial("", ["M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M3 10h18"]).com_classe("moeda"), peça("Pagar", "nome")]).com_classe("acao"),
+      Elemento.botão_com_filhos("acao-investir", [Elemento.ícone_vetorial("", ["M4 19V5", "M4 19h16", "M7 15l4-4 3 3 5-6"]).com_classe("moeda"), peça("Investir", "nome")]).com_classe("acao"),
+      Elemento.botão_com_filhos("acao-concierge", [Elemento.ícone_vetorial("", ["M4 18h16", "M12 7a7 7 0 0 1 7 7H5a7 7 0 0 1 7-7Z", "M12 7V5", "M10 5h4"]).com_classe("moeda"), peça("Concierge", "nome")]).com_classe("acao")
+    ]
+  ).com_classe("acoes")
+  seja banker = Elemento.botão("Falar com meu banker", "botao-banker").com_classe("cta")
+  seja cartão = Elemento.seção(
+    "cartao",
+    [
+      Elemento.seção("cartao-cabeca", [peça("Cartão Vértice", "titulo"), peça("Titânio negro", "nota")]).com_classe("secao-cabeca"),
+      Elemento.seção(
+        "cartao-corpo",
+        [
+          peça("VÉRTICE", "cartao-logo"),
+          peça("PRIVATE · SOMENTE POR CONVITE", "cartao-sub"),
+          peça("••••  ••••  ••••  8042", "cartao-numero"),
+          Elemento.seção("cartao-pe", [peça("Cliente Private", "cartao-nome"), peça("Sem limite pré-fixado", "cartao-limite")]).com_classe("cartao-pe")
+        ]
+      ).com_classe("cartao-corpo"),
+      Elemento.seção(
+        "fatura",
+        [
+          Elemento.seção("fatura-a", [peça("Fatura de dezembro", "fatura-rotulo"), peça("R$ 1.964.208", "fatura-valor")]).com_classe("fatura-item"),
+          Elemento.seção("fatura-b", [peça("38% do limite de referência", "fatura-rotulo"), peça("Vence 08 jan", "fatura-valor")]).com_classe("fatura-item").com_classe("fatura-direita")
+        ]
+      ).com_classe("fatura")
+    ]
+  ).com_classe("bloco")
+  seja alocação = Elemento.seção(
+    "alocacao",
+    [
+      Elemento.seção("alocacao-cabeca", [peça("Alocação", "titulo"), peça("Carteira", "nota")]).com_classe("secao-cabeca"),
+      Elemento.seção(
+        "alocacao-lista",
+        [
+          Elemento.seção("aloc-a", [peça("Renda fixa global", "nome"), peça("42%", "valor")]).com_classe("aloc-linha"),
+          Elemento.seção("aloc-b", [peça("Ações e fundos", "nome"), peça("31%", "valor")]).com_classe("aloc-linha"),
+          Elemento.seção("aloc-c", [peça("Imóveis e participações", "nome"), peça("18%", "valor")]).com_classe("aloc-linha"),
+          Elemento.seção("aloc-d", [peça("Caixa em moedas", "nome"), peça("9%", "valor")]).com_classe("aloc-linha")
+        ]
+      ).com_classe("painel")
+    ]
+  ).com_classe("bloco")
+  seja global = Elemento.seção(
+    "global",
+    [
+      Elemento.seção("global-cabeca", [peça("Contas pelo mundo", "titulo"), peça("Global", "nota")]).com_classe("secao-cabeca"),
+      Elemento.seção(
+        "global-lista",
+        [
+          linha_global("glob-a", 0),
+          linha_global("glob-b", 1),
+          linha_global("glob-c", 2),
+          linha_global("glob-d", 3)
+        ]
+      ).com_classe("painel")
+    ]
+  ).com_classe("bloco")
+  seja concierge = Elemento.seção(
+    "concierge",
+    [
+      Elemento.seção("concierge-cabeca", [peça("Concierge", "titulo"), peça("24 horas", "nota")]).com_classe("secao-cabeca"),
+      Elemento.seção(
+        "banker-cartao",
+        [
+          peça("LM", "avatar-grande"),
+          Elemento.seção(
+            "banker-texto",
+            [
+              peça("Sua banker · desde 2018", "banker-nota"),
+              peça("Lívia Mansour", "banker-nome"),
+              peça("Private banker · Dubai / São Paulo", "banker-cargo"),
+              peça("Responde em minutos, em qualquer fuso.", "banker-frase")
+            ]
+          ).com_classe("banker-texto")
+        ]
+      ).com_classe("painel").com_classe("banker-cartao"),
+      Elemento.parágrafo("Olá, Lívia. Preciso de uma mesa em Dubai amanhã e do relatório da carteira.").com_identificador("mensagem-banker").com_classe("mensagem").com_classe("oculto")
+    ]
+  ).com_classe("bloco")
+  seja aviso = peça(
+    "Vértice Private é uma marca fictícia criada pela Velkon Developers para demonstrar capacidade de produto. Nenhuma conta real, nenhum dado solicitado, nenhum valor movimentado. Página refeita nascida em Aprumo — aguardando julgamento, nada publicado.",
+    "aviso"
+  )
+  seja principal = Elemento.conteúdo_principal(
+    [
+      topo,
+      selo,
+      herói_seção,
+      patrimônio,
+      ações,
+      banker,
+      cartão,
+      alocação,
+      global,
+      concierge,
+      aviso
+    ]
+  ).com_classe("conteudo")
+  seja barra = Elemento.navegação(
+    [
+      Elemento.ligação_com_filhos("#topo", [Elemento.ícone_vetorial("", ["M4 11l8-7 8 7", "M6 10v10h12V10"]), peça("Início", "nome")]).com_classe("barra-item").com_classe("barra-ativa"),
+      Elemento.ligação_com_filhos("#patrimonio", [Elemento.ícone_vetorial("", ["M4 19V5", "M4 19h16", "M8 16v-5", "M12 16V8", "M16 16v-8"]), peça("Patrimônio", "nome")]).com_classe("barra-item"),
+      Elemento.ligação_com_filhos("#cartao", [Elemento.ícone_vetorial("", ["M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M3 10h18"]), peça("Cartão", "nome")]).com_classe("barra-item"),
+      Elemento.ligação_com_filhos("#concierge", [Elemento.ícone_vetorial("", ["M4 18h16", "M12 7a7 7 0 0 1 7 7H5a7 7 0 0 1 7-7Z", "M12 7V5", "M10 5h4"]), peça("Concierge", "nome")]).com_classe("barra-item")
+    ]
+  ).com_classe("barra")
+  seja pagina = Página.de(
+    "Vértice Private — conceito Velkon, nascido em Aprumo",
+    "Conceito fictício de banco private somente por convite, criado pela Velkon Developers e refeito nascido em Aprumo. Demonstração fictícia, nenhum dado real.",
+    [principal, barra]
+  )
+  seja com_tema = pagina.com_tema(Cor.rgb(7, 8, 9), Cor.rgb(242, 238, 227), Cor.rgb(201, 164, 92))
+  seja estilos = [
+    RegraDaClasse {
+      classe: "conteudo",
+      estilo: Estilo.vazio()
+        .largura_máxima("430px")
+        .margem("0 automático")
+        .preenchimento("22px 20px 118px")
+    },
+    RegraDaClasse {
+      classe: "topo",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .alinhar_itens("centro")
+        .espaçamento("12px")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "emblema",
+      estilo: Estilo.vazio()
+        .largura("42px")
+        .altura("42px")
+        .exibição("grade")
+        .posicionar_itens("centro")
+        .raio_da_borda("12px")
+        .fundo("gradiente_radial(130% 110% at 28% 14%,#2a2f33,#121416 58%,#070808)")
+        .borda("1px sólida #33383d")
+        .cor("#e8cf96")
+        .tamanho_da_fonte("20px")
+        .margem("0")
+        .sombra_da_caixa("interna 0 1px 0 rgba(255,240,205,.35),0 14px 26px rgba(0,0,0,.6)")
+    },
+    RegraDaClasse { classe: "marca-caixa", estilo: Estilo.vazio().flexível("1").margem("0") },
+    RegraDaClasse {
+      classe: "logo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("19px")
+        .espaçamento_das_letras(".34em")
+        .peso_da_fonte("650")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "logo-sub",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("9px")
+        .espaçamento_das_letras(".52em")
+        .cor("#c9a45c")
+        .margem("3px 0 0")
+        .peso_da_fonte("600")
+    },
+    RegraDaClasse {
+      classe: "sino",
+      estilo: Estilo.vazio()
+        .largura("42px")
+        .altura("42px")
+        .exibição("grade")
+        .posicionar_itens("centro")
+        .raio_da_borda("50%")
+        .fundo("gradiente_radial(120% 100% at 30% 18%,#23282c,#101214 62%,#08090a)")
+        .borda("1px sólida #262b2f")
+        .cor("#e8cf96")
+        .preenchimento("9px")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "avatar",
+      estilo: Estilo.vazio()
+        .largura("42px")
+        .altura("42px")
+        .exibição("grade")
+        .posicionar_itens("centro")
+        .raio_da_borda("50%")
+        .tamanho_da_fonte("13px")
+        .espaçamento_das_letras(".08em")
+        .cor("#111")
+        .fundo("gradiente_radial(120% 100% at 30% 20%,#fff0c4,#e8cf96 38%,#c9a45c 72%,#8a6a33)")
+        .peso_da_fonte("700")
+        .margem("0")
+        .sombra_da_caixa("interna 0 1px 1px rgba(255,251,232,.95),0 10px 20px rgba(0,0,0,.55)")
+    },
+    RegraDaClasse {
+      classe: "selo",
+      estilo: Estilo.vazio()
+        .exibição("bloco_em_linha")
+        .margem("18px 0 0")
+        .preenchimento("7px 12px")
+        .borda("1px sólida #3a3427")
+        .raio_da_borda("999px")
+        .cor("#e8cf96")
+        .tamanho_da_fonte("9px")
+        .espaçamento_das_letras(".16em")
+        .espaço_em_branco("sem_quebra")
+        .fundo("rgba(201,164,92,.08)")
+        .antes(Estilo.vazio().conteúdo("◆ ").cor("#c9a45c"))
+    },
+    RegraDaClasse {
+      classe: "heroi",
+      estilo: Estilo.vazio()
+        .margem("16px 0 0")
+        .raio_da_borda("26px")
+        .transbordo("oculto")
+        .posição("relativa")
+        .borda("1px sólida #2b3033")
+        .sombra_da_caixa("0 30px 60px rgba(0,0,0,.55)")
+        .fundo("#0a1418")
+    },
+    RegraDaClasse {
+      classe: "heroi-foto",
+      estilo: Estilo.vazio()
+        .exibição("bloco")
+        .largura("100%")
+        .altura("300px")
+        .ajuste_do_objeto("cobrir")
+        .posição_do_objeto("centro 72%")
+        .raio_da_borda("0")
+    },
+    RegraDaClasse {
+      classe: "heroi-texto",
+      estilo: Estilo.vazio()
+        .posição("absoluta")
+        .esquerda("0")
+        .direita("0")
+        .inferior("0")
+        .margem("0")
+        .preenchimento("24px")
+        .fundo("gradiente_linear(180graus,transparente,rgba(4,6,6,.88) 70%)")
+    },
+    RegraDaClasse {
+      classe: "convite",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("10px")
+        .espaçamento_das_letras(".34em")
+        .cor("#e8cf96")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "heroi-titulo",
+      estilo: Estilo.vazio()
+        .família_da_fonte("Georgia,serifada")
+        .peso_da_fonte("400")
+        .tamanho_da_fonte("34px")
+        .altura_da_linha("1.12")
+        .margem("10px 0 0")
+        .largura_máxima("300px")
+    },
+    RegraDaClasse {
+      classe: "heroi-chamada",
+      estilo: Estilo.vazio()
+        .cor("#d8d5c9")
+        .tamanho_da_fonte("13.5px")
+        .altura_da_linha("1.55")
+        .margem("10px 0 0")
+        .largura_máxima("300px")
+    },
+    RegraDaClasse {
+      classe: "painel",
+      estilo: Estilo.vazio()
+        .margem("18px 0 0")
+        .fundo("gradiente_linear(160deg,#16191c,#101214)")
+        .borda("1px sólida #262b2f")
+        .raio_da_borda("24px")
+        .preenchimento("24px")
+        .sombra_da_caixa("0 24px 48px rgba(0,0,0,.45),interna 0 1px 0 rgba(255,255,255,.05)")
+    },
+    RegraDaClasse {
+      classe: "rotulo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("10.5px")
+        .espaçamento_das_letras(".3em")
+        .cor("#9aa0a3")
+        .margem("0")
+        .borda_inferior("1px sólida #262b2f")
+        .preenchimento_inferior("12px")
+    },
+    RegraDaClasse {
+      classe: "saldo-linha",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .alinhar_itens("centro")
+        .espaçamento("8px")
+        .margem("14px 0 0")
+    },
+    RegraDaClasse {
+      classe: "saldo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("limitar(24px,7.4vw,32px)")
+        .peso_da_fonte("650")
+        .espaçamento_das_letras("-.5px")
+        .espaço_em_branco("sem_quebra")
+        .margem("0")
+        .números_da_fonte("números_tabulares")
+    },
+    RegraDaClasse {
+      classe: "olho",
+      estilo: Estilo.vazio()
+        .margem_esquerda("automático")
+        .largura("36px")
+        .altura("36px")
+        .flexível("nenhum")
+        .raio_da_borda("50%")
+        .borda("1px sólida #262b2f")
+        .fundo("#0c0e0f")
+        .cor("#e8cf96")
+        .preenchimento("0")
+        .pairando(Estilo.vazio().fundo("#171a1d"))
+        .com_foco(Estilo.vazio().contorno("2px sólida #c9a45c"))
+    },
+    RegraDaClasse {
+      classe: "delta-linha",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .espaçamento("10px")
+        .alinhar_itens("centro")
+        .margem("14px 0 0")
+        .tamanho_da_fonte("13px")
+        .cor("#9aa0a3")
+    },
+    RegraDaClasse {
+      classe: "delta-alta",
+      estilo: Estilo.vazio()
+        .cor("#7fc7a5")
+        .peso_da_fonte("650")
+        .margem("0")
+    },
+    RegraDaClasse { classe: "delta-texto", estilo: Estilo.vazio().margem("0") },
+    RegraDaClasse {
+      classe: "delta-pct",
+      estilo: Estilo.vazio()
+        .cor("#e8cf96")
+        .borda("1px sólida #4a3f28")
+        .preenchimento("2px 7px")
+        .raio_da_borda("999px")
+        .tamanho_da_fonte("11px")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "grafico",
+      estilo: Estilo.vazio()
+        .exibição("bloco")
+        .largura("100%")
+        .altura("56px")
+        .ajuste_do_objeto("cobrir")
+        .margem_superior("18px")
+        .raio_da_borda("8px")
+    },
+    RegraDaClasse {
+      classe: "resumo",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .margem("18px 0 0")
+        .borda_superior("1px sólida #262b2f")
+        .preenchimento_superior("16px")
+    },
+    RegraDaClasse {
+      classe: "resumo-item",
+      estilo: Estilo.vazio()
+        .flexível("1 1 0")
+        .largura_mínima("0")
+        .alinhamento_do_texto("centro")
+        .margem("0")
+    },
+    RegraDaClasse { classe: "resumo-meio", estilo: Estilo.vazio().borda_esquerda("1px sólida #262b2f").borda_direita("1px sólida #262b2f") },
+    RegraDaClasse {
+      classe: "resumo-rotulo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("9px")
+        .espaçamento_das_letras(".24em")
+        .cor("#9aa0a3")
+        .margem("0 0 5px")
+    },
+    RegraDaClasse {
+      classe: "resumo-valor",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("14px")
+        .margem("0")
+        .números_da_fonte("números_tabulares")
+    },
+    RegraDaClasse {
+      classe: "acoes",
+      estilo: Estilo.vazio()
+        .exibição("grade")
+        .colunas_da_grade("repetir(4,1fr)")
+        .espaçamento("12px")
+        .margem("18px 0 0")
+    },
+    RegraDaClasse {
+      classe: "acao",
+      estilo: Estilo.vazio()
+        .fundo("gradiente_linear(165deg,#171a1d,#0e1012)")
+        .borda("1px sólida #262b2f")
+        .raio_da_borda("20px")
+        .preenchimento("16px 4px 13px")
+        .exibição("flexível")
+        .direção_flexível("coluna")
+        .alinhar_itens("centro")
+        .espaçamento("10px")
+        .margem("0")
+        .sombra_da_caixa("interna 0 1px 0 rgba(255,255,255,.05),0 14px 28px rgba(0,0,0,.35)")
+        .família_da_fonte("inherit")
+        .cursor("ponteiro")
+        .pairando(Estilo.vazio()
+          .dentro("moeda", Estilo.vazio().transformação("translateY(-2px)")))
+        .com_foco(Estilo.vazio().contorno("2px sólida #e8cf96"))
+    },
+    RegraDaClasse {
+      classe: "moeda",
+      estilo: Estilo.vazio()
+        .largura("46px")
+        .altura("46px")
+        .raio_da_borda("50%")
+        .exibição("grade")
+        .posicionar_itens("centro")
+        .cor("#33250e")
+        .tamanho_da_fonte("19px")
+        .margem("0")
+        .fundo("gradiente_radial(120% 90% at 28% 18%,#fff6d8 0,#f2dc9e 24%,#d9b96e 44%,#b18c44 66%,#7d5f27 88%,#5d451a 100%)")
+        .sombra_da_caixa("interna 0 1px 1px rgba(255,251,232,.95),interna 0 -8px 12px rgba(56,38,6,.68),0 4px 0 #4c380f,0 12px 20px rgba(0,0,0,.62)")
+        .sombra_do_texto("0 1px 0 rgba(255,244,205,.85)")
+        .preenchimento("11px")
+    },
+    RegraDaClasse {
+      classe: "cta",
+      estilo: Estilo.vazio()
+        .largura("100%")
+        .margem_superior("18px")
+        .preenchimento("18px")
+        .raio_da_borda("16px")
+        .fundo("gradiente_linear(145deg,#e8cf96,#c9a45c)")
+        .cor("#171106")
+        .peso_da_fonte("700")
+        .espaçamento_das_letras(".14em")
+        .transformação_do_texto("maiúsculas")
+        .tamanho_da_fonte("13.5px")
+        .sombra_da_caixa("0 18px 36px rgba(201,164,92,.25),interna 0 1px 0 rgba(255,255,255,.6)")
+        .pairando(Estilo.vazio().transformação("translateY(-1px)"))
+        .com_foco(Estilo.vazio().contorno("2px sólida #e8cf96"))
+    },
+    RegraDaClasse { classe: "bloco", estilo: Estilo.vazio().margem("42px 0 0") },
+    RegraDaClasse {
+      classe: "secao-cabeca",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .alinhar_itens("linha_base")
+        .justificar_conteúdo("espaço_entre")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "cartao-corpo",
+      estilo: Estilo.vazio()
+        .margem("16px 0 0")
+        .raio_da_borda("24px")
+        .preenchimento("26px")
+        .fundo("gradiente_linear(140deg,#23262a,#0c0d0e 55%,#17181a)")
+        .borda("1px sólida #33383d")
+        .sombra_da_caixa("0 30px 60px rgba(0,0,0,.6),interna 0 1px 0 rgba(255,240,205,.22)")
+        .proporção("1.58")
+        .posição("relativa")
+        .depois(Estilo.vazio()
+          .conteúdo("")
+          .posição("absoluta")
+          .esquerda("12px")
+          .direita("12px")
+          .topo("12px")
+          .inferior("12px")
+          .borda("1px sólida rgba(201,164,92,.28)")
+          .raio_da_borda("16px")
+          .eventos_do_ponteiro("nenhum"))
+    },
+    RegraDaClasse {
+      classe: "cartao-logo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("17px")
+        .espaçamento_das_letras(".34em")
+        .peso_da_fonte("650")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "cartao-sub",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("8.5px")
+        .espaçamento_das_letras(".4em")
+        .cor("#c9a45c")
+        .margem("4px 0 0")
+    },
+    RegraDaClasse {
+      classe: "cartao-numero",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("19px")
+        .espaçamento_das_letras(".14em")
+        .margem("44px 0 0")
+        .números_da_fonte("números_tabulares")
+    },
+    RegraDaClasse {
+      classe: "cartao-pe",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .justificar_conteúdo("espaço_entre")
+        .margem("26px 0 0")
+    },
+    RegraDaClasse {
+      classe: "cartao-nome",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("13px")
+        .cor("#d8d5c9")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "cartao-limite",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("12px")
+        .cor("#e8cf96")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "fatura",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .justificar_conteúdo("espaço_entre")
+        .margem("16px 0 0")
+    },
+    RegraDaClasse { classe: "fatura-item", estilo: Estilo.vazio().margem("0") },
+    RegraDaClasse { classe: "fatura-direita", estilo: Estilo.vazio().alinhamento_do_texto("direita") },
+    RegraDaClasse {
+      classe: "fatura-rotulo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("11.5px")
+        .cor("#9aa0a3")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "fatura-valor",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("16px")
+        .peso_da_fonte("650")
+        .margem("4px 0 0")
+    },
+    RegraDaClasse {
+      classe: "aloc-linha",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .justificar_conteúdo("espaço_entre")
+        .preenchimento("13px 0")
+        .borda_inferior("1px sólida #262b2f")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "banker-cartao",
+      estilo: Estilo.vazio()
+        .exibição("flexível")
+        .espaçamento("16px")
+        .alinhar_itens("centro")
+    },
+    RegraDaClasse {
+      classe: "avatar-grande",
+      estilo: Estilo.vazio()
+        .largura("58px")
+        .altura("58px")
+        .flexível("nenhum")
+        .exibição("grade")
+        .posicionar_itens("centro")
+        .raio_da_borda("50%")
+        .tamanho_da_fonte("16px")
+        .cor("#111")
+        .fundo("gradiente_radial(120% 100% at 30% 20%,#fff0c4,#e8cf96 38%,#c9a45c 72%,#8a6a33)")
+        .peso_da_fonte("700")
+        .margem("0")
+    },
+    RegraDaClasse { classe: "banker-texto", estilo: Estilo.vazio().margem("0") },
+    RegraDaClasse {
+      classe: "banker-nota",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("10px")
+        .espaçamento_das_letras(".26em")
+        .cor("#c9a45c")
+        .transformação_do_texto("maiúsculas")
+        .margem("0")
+    },
+    RegraDaClasse {
+      classe: "banker-nome",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("19px")
+        .peso_da_fonte("650")
+        .margem("5px 0 0")
+    },
+    RegraDaClasse {
+      classe: "banker-cargo",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("12.5px")
+        .cor("#9aa0a3")
+        .margem("3px 0 0")
+    },
+    RegraDaClasse {
+      classe: "banker-frase",
+      estilo: Estilo.vazio()
+        .tamanho_da_fonte("13px")
+        .cor("#d8d5c9")
+        .margem("7px 0 0")
+    },
+    RegraDaClasse {
+      classe: "mensagem",
+      estilo: Estilo.vazio()
+        .margem("16px 0 0")
+        .preenchimento("16px 18px")
+        .raio_da_borda("18px")
+        .fundo("rgba(201,164,92,.1)")
+        .borda("1px sólida #4a3f28")
+        .cor("#f2eee3")
+        .tamanho_da_fonte("13.5px")
+    },
+    RegraDaClasse {
+      classe: "aviso",
+      estilo: Estilo.vazio()
+        .margem("42px 0 0")
+        .tamanho_da_fonte("11.5px")
+        .altura_da_linha("1.6")
+        .cor("#9aa0a3")
+        .alinhamento_do_texto("centro")
+    },
+    RegraDaClasse {
+      classe: "barra",
+      estilo: Estilo.vazio()
+        .posição("fixa")
+        .esquerda("0")
+        .direita("0")
+        .inferior("0")
+        .exibição("flexível")
+        .direção_flexível("linha")
+        .quebra_flexível("sem_quebra")
+        .justificar_conteúdo("espaço_ao_redor")
+        .preenchimento("12px 8px calcular(12px + ambiente(área_segura_inferior))")
+        .fundo("rgba(10,11,12,.92)")
+        .borda_superior("1px sólida #262b2f")
+        .filtro_de_fundo("borrão(14px)")
+    },
+    RegraDaClasse {
+      classe: "barra-item",
+      estilo: Estilo.vazio()
+        .cor("#9aa0a3")
+        .decoração_do_texto("nenhuma")
+        .tamanho_da_fonte("10px")
+        .espaçamento_das_letras(".18em")
+        .transformação_do_texto("maiúsculas")
+        .alinhamento_do_texto("centro")
+        .preenchimento("6px 4px")
+        .exibição("flexível")
+        .direção_flexível("coluna")
+        .alinhar_itens("centro")
+        .espaçamento("3px")
+        .pairando(Estilo.vazio().cor("#e8cf96"))
+        .com_foco(Estilo.vazio().cor("#e8cf96").contorno("2px sólida #e8cf96"))
+    },
+    RegraDaClasse { classe: "barra-ativa", estilo: Estilo.vazio().cor("#e8cf96") }
+  ]
+  variável pagina_estilizada = com_tema
+  para cada estilo em estilos {
+    pagina_estilizada = pagina_estilizada.com_estilo(estilo.classe, estilo.estilo)
+  }
+  // descendente: nome genérico dentro da peça, sem classe
+  // de compensação (acao-nome/secao-titulo/aloc-pct caíram)
+  pagina_estilizada = pagina_estilizada
+    .com_estilo_dentro_de("acao", "nome", Estilo.vazio()
+      .tamanho_da_fonte("11.5px")
+      .espaçamento_das_letras(".04em")
+      .cor("#e7e2d2")
+      .margem("0"))
+    .com_estilo_dentro_de("secao-cabeca", "titulo", Estilo.vazio()
+      .tamanho_da_fonte("20px")
+      .peso_da_fonte("650")
+      .margem("0"))
+    .com_estilo_dentro_de("secao-cabeca", "nota", Estilo.vazio()
+      .tamanho_da_fonte("11px")
+      .espaçamento_das_letras(".24em")
+      .cor("#c9a45c")
+      .transformação_do_texto("maiúsculas")
+      .margem("0"))
+    .com_estilo_dentro_de("aloc-linha", "nome", Estilo.vazio()
+      .tamanho_da_fonte("14px")
+      .cor("#e7e2d2")
+      .margem("0"))
+    .com_estilo_dentro_de("aloc-linha", "valor", Estilo.vazio()
+      .tamanho_da_fonte("14px")
+      .cor("#e8cf96")
+      .peso_da_fonte("650")
+      .margem("0")
+      .números_da_fonte("números_tabulares"))
+  seja passo1 = pagina_estilizada.com_interação(Interação.mostrar_e_ocultar("botao-olho", "saldo"))
+  retorne passo1.com_interação(Interação.mostrar_e_ocultar("botao-banker", "mensagem-banker"))
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja pagina = montar_pagina()
+  tente escrita.escrever_octetos("vertice-heroi.png", herói().para_png())
+  tente escrita.escrever_octetos("vertice-grafico.png", gráfico().para_png())
+  tente escrita.escrever_texto("vertice.html", pagina.para_html())
+  diário.registrar(
+    "Vértice Private refeita nascida em Aprumo: vertice.html + herói e gráfico desenhados pela língua (" + pagina.quantidade_elementos().para_texto() + " elementos) — nada publicado"
+  )
+  retorne Certo(unidade)
+}
+
+teste "vértice fictícia completa, sem publicação" {
+  seja html = montar_pagina().para_html()
+  verifique html.conter("VÉRTICE")
+  verifique html.conter("CONCEITO VELKON · DEMONSTRAÇÃO FICTÍCIA")
+  verifique html.conter("Boa noite. O mundo, em um só lugar.")
+  verifique html.conter("2.847.392.615,08")
+  verifique html.conter("CONTA GLOBAL")
+  verifique html.conter("Cartão Vértice")
+  verifique html.conter("Lívia Mansour")
+  verifique html.conter("vertice-heroi.png")
+  verifique html.conter("addEventListener")
+  verifique html.conter("aria-expanded=\"true\" aria-controls=\"saldo\"")
+  verifique html.conter("aria-expanded=\"false\" aria-controls=\"mensagem-banker\"")
+  verifique html.conter("nada publicado")
+  // fila web item 3: ícone vetorial e regra em português
+  verifique html.conter("<svg viewBox=\"0 0 24 24\"")
+  verifique html.conter("⇄") == falso
+  verifique html.conter("▦") == falso
+  verifique html.conter(".acao:hover .moeda{transform: translateY(-2px);}")
+  verifique html.conter(".acao .nome{")
+  verifique html.conter(".secao-cabeca .titulo{")
+  verifique html.conter(".aloc-linha .valor{")
+  verifique html.conter(".selo::before{")
+  verifique html.conter(".cartao-corpo::after{")
+  verifique html.conter(".barra-item:hover{color: #e8cf96;}")
+  // fila web item 4: ações são botão focável com ícone+nome
+  verifique html.conter("<button type=\"button\" id=\"acao-transferir\" class=\"acao\">")
+  verifique html.conter("<button type=\"button\" id=\"acao-concierge\" class=\"acao\">")
+  verifique html.conter("<span class=\"nome\">Transferir</span>")
+  verifique html.conter("◉") == falso
+  verifique html.conter("⌂") == falso
+  verifique html.conter(".acao:focus-visible{outline: 2px solid #e8cf96;}")
+  // fila web item 6: números somam de verdade
+  verifique conta_global() == 412.800.000_00
+  verifique patrimônio() == 2.847.392.615_08
+  verifique investido() + conta_global() == patrimônio()
+  verifique milhões_texto(conta_global()) == "R$ 412,8 mi"
+  verifique bilhões_texto(investido()) == "R$ 2,43 bi"
+  verifique html.conter("R$ 148,6 mi")
+  verifique html.conter("São Paulo · BRL") 
+  verifique html.conter("R$ 412,8 mi")
+  // fila web item 5: único conflito é o estado ativo da
+  // barra, intencional e nomeado pelo aviso
+  verifique montar_pagina().avisos_de_classes().quantidade() == 1
+  verifique html.conter("vence .barra-ativa")
+}

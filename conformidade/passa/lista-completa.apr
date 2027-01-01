@@ -33,5 +33,5 @@ teste "lista completa" {
     retorne soma + n
   }) == 8
   verifique numeros.ordenar() == [1, 2, 2, 3]
-  verifique ["Bruno", "Ana"].juntar(" e ") == "Bruno e Ana"
+  verifique ["Caio", "Ana"].juntar(" e ") == "Caio e Ana"
 }

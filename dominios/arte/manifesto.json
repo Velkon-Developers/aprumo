@@ -1,0 +1,11 @@
+{
+  "dominio": "arte",
+  "nome": "Arte, 3D e vídeo da Aprumo",
+  "versao": "0.1.0",
+  "nucleo": false,
+  "contexto": "aprumo contexto dominio:arte",
+  "tipos": ["Cor","Gradiente","Parada","Ponto","Vetor","Transformação","Imagem","Ruído","Mistura","Luz","Material","MontadorDeImagem","Ponto3","Vetor3","Textura","Superfície","Forma","Luz3","Câmera","Cena","Vídeo","Fonte","MontadorDeVídeo","ErroDeFonte"],
+  "fatias": ["15C","16","18","19","20","21","22"],
+  "estabilidade": "experimental; fora do núcleo, evolução não trava o ponto fixo do compilador",
+  "fora_nomeado": ["CSG","path tracing completo","cáustica","volume","BVH","MP4","som","GPU","CFF/OTTO","kerning","hinting","shaping"]
+}

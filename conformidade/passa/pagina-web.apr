@@ -45,10 +45,12 @@ função pagina_exemplo() -> Página {
   ]
   seja pagina = Página.de("Aprumo — página", "Página gerada pela Aprumo", corpo)
   seja com_tema = pagina.com_tema(Cor.rgb(16, 16, 20), Cor.rgb(245, 240, 230), Cor.rgb(212, 175, 55))
-  seja com_estilo = com_tema.com_estilo("destaque", Estilo.de(["font-size" => "1.25rem", "color" => "var(--destaque)"]))
+  seja com_estilo = com_tema.com_estilo("destaque", Estilo.vazio()
+    .tamanho_da_fonte("1.25rem")
+    .cor("var(--destaque)"))
   seja com_tema_interativo = com_estilo.com_interação(Interação.alternar_tema("botao-tema"))
   seja com_contador = com_tema_interativo.com_interação(Interação.contador("botao-contar", "numero", 0))
-  seja com_mostrar = com_contador.com_interação(Interação.alternar_classe("botao-mostrar", "segredo", "oculto"))
+  seja com_mostrar = com_contador.com_interação(Interação.mostrar_e_ocultar("botao-mostrar", "segredo"))
   seja com_filtro = com_mostrar.com_interação(Interação.filtrar_lista("busca", "frutas"))
   retorne com_filtro.com_interação(Interação.mostrar_mensagem("form-contato", "resposta", "Recebido. Obrigado!"))
 }
@@ -88,15 +90,21 @@ teste "estilo responsivo, tema e declaração segura" {
   verifique css.conter("@media (max-width:40rem)")
   verifique css.conter("prefers-reduced-motion")
   verifique css.conter(".destaque{color: var(--destaque); font-size: 1.25rem;}")
-  seja estilo = Estilo.vazio().com_declaracao("color", "red; } body{display:none")
+  seja estilo = Estilo.vazio().com_declaracao_legada("color", "red; } body{display:none")
   verifique estilo.para_css() == ""
-  verifique Estilo.de(["margin-top" => "1rem"]).para_css() == "margin-top: 1rem;"
+  // declaração tipada em português: emissor traduz propriedade
+  // e valor enumerado; nenhuma chave da folha no programa
+  verifique Estilo.vazio().margem_superior("1rem").para_css() == "margin-top: 1rem;"
+  verifique Estilo.vazio().exibição("bloco").margem("0 automático").para_css() == "display: block; margin: 0 auto;"
+  verifique Estilo.vazio().largura_máxima("44rem").raio_da_borda("1rem").para_css() == "border-radius: 1rem; max-width: 44rem;"
+  // mapa cru é só emergência nomeada
+  verifique Estilo.legado(["margin-top" => "1rem"]).para_css() == "margin-top: 1rem;"
 }
 
 teste "interação fechada gera ouvinte sem JS livre" {
   seja js = pagina_exemplo().para_javascript()
   verifique js.conter("addEventListener('click'")
-  verifique js.conter("classList.toggle")
+  verifique js.conter("alvo.hidden=!alvo.hidden")
   verifique js.conter("aria-expanded")
   verifique js.conter("preventDefault")
   verifique js.conter("dataset.tema")
@@ -104,6 +112,33 @@ teste "interação fechada gera ouvinte sem JS livre" {
   seja simples = Página.de("Só texto", "sem interação", [Elemento.parágrafo("oi")])
   verifique simples.para_javascript() == ""
   verifique simples.para_html().conter("<script>") == falso
+}
+
+teste "mostrar e ocultar: aria certo desde o HTML, nos dois sentidos" {
+  // alvo escondido (classe oculto): botão nasce expandido=false,
+  // alvo nasce hidden e sem a classe, para o clique mostrar
+  seja html = pagina_exemplo().para_html()
+  verifique html.conter("id=\"botao-mostrar\" aria-expanded=\"false\" aria-controls=\"segredo\"")
+  verifique html.conter("<p id=\"segredo\" hidden>segredo</p>")
+  verifique html.conter("class=\"oculto\"") == falso
+  seja js = pagina_exemplo().para_javascript()
+  verifique js.conter("alvo.hidden=!alvo.hidden")
+  verifique js.conter("String(!alvo.hidden)")
+  // alvo visível: botão nasce expandido=true, alvo sem hidden
+  seja visivel = Página.de("V", "v", [
+    Elemento.botão("Ocultar", "botao-ocultar"),
+    Elemento.parágrafo("saldo").com_identificador("saldo")
+  ]).com_interação(Interação.mostrar_e_ocultar("botao-ocultar", "saldo"))
+  verifique visivel.para_html().conter("id=\"botao-ocultar\" aria-expanded=\"true\" aria-controls=\"saldo\"")
+  verifique visivel.para_html().conter("<p id=\"saldo\">saldo</p>")
+  // alternar classe genérico não finge expansão
+  seja generica = Página.de("G", "g", [
+    Elemento.botão("Tema da peça", "botao-generico"),
+    Elemento.parágrafo("peça").com_identificador("peca")
+  ]).com_interação(Interação.alternar_classe("botao-generico", "peca", "destaque"))
+  verifique generica.para_javascript().conter("classList.toggle")
+  verifique generica.para_javascript().conter("aria-expanded") == falso
+  verifique generica.para_html().conter("aria-expanded") == falso
 }
 
 teste "imutável: com classe e com interação devolvem valor novo" {
@@ -115,6 +150,55 @@ teste "imutável: com classe e com interação devolvem valor novo" {
   verifique Elemento.título(9, "preso").para_html() == "<h6>preso</h6>"
 }
 
+teste "descendente, estado e pseudo em português, sem seletor cru" {
+  seja acao = Estilo.vazio().cor("#fff")
+    .pairando(Estilo.vazio().cor("#000")
+      .dentro("moeda", Estilo.vazio().transformação("translateY(-2px)")))
+    .com_foco(Estilo.vazio().contorno("2px sólida #c9a45c"))
+    .antes(Estilo.vazio().conteúdo("◆").cor("#c9a45c"))
+    .depois(Estilo.vazio().conteúdo(""))
+    .dentro("nome", Estilo.vazio().peso_da_fonte("650"))
+  seja pagina = Página.de("Ações", "descendente e estado", [
+    Elemento.seção("acoes", [
+      Elemento.parágrafo("Transferir").com_classe("nome")
+    ]).com_classe("acao")
+  ]).com_estilo("acao", acao)
+    .com_estilo_dentro_de("acao", "moeda", Estilo.vazio().largura("22px").altura("22px"))
+  seja css = pagina.para_css()
+  verifique css.conter(".acao{color: #fff;}")
+  verifique css.conter(".acao:hover{color: #000;}")
+  verifique css.conter(".acao:hover .moeda{transform: translateY(-2px);}")
+  verifique css.conter(".acao:focus-visible{outline: 2px solid #c9a45c;}")
+  verifique css.conter(".acao::before{color: #c9a45c; content: \"◆\";}")
+  verifique css.conter(".acao::after{content: \"\";}")
+  verifique css.conter(".acao .nome{font-weight: 650;}")
+  verifique css.conter(".acao .moeda{height: 22px; width: 22px;}")
+  // dentro_de como valor absoluto compõe em qualquer com_estilo
+  seja absoluta = Página.de("D", "d", [Elemento.parágrafo("x")])
+    .com_estilo("qualquer", Estilo.dentro_de("pai", "filha", Estilo.vazio().cor("#123456")))
+  verifique absoluta.para_css().conter(".pai .filha{color: #123456;}")
+  // regra aninhada não vaza para estilo no elemento nem para_css
+  verifique acao.para_css() == "color: #fff;"
+  verifique Estilo.vazio().conteúdo("nenhum").para_css() == "content: none;"
+}
+
+teste "ícone vetorial: caminho como dado, rótulo ou decorativo" {
+  seja transferir = Elemento.ícone_vetorial("", [
+    "M4 7h13M13 3l4 4-4 4M20 17H7M11 21l-4-4 4-4"
+  ]).com_classe("moeda")
+  verifique transferir.para_html().conter("<svg viewBox=\"0 0 24 24\"")
+  verifique transferir.para_html().conter("aria-hidden=\"true\"")
+  verifique transferir.para_html().conter("class=\"moeda\"")
+  verifique transferir.para_html().conter("<path d=\"M4 7h13")
+  seja nomeado = Elemento.ícone_vetorial("Olho", ["M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"])
+  verifique nomeado.para_html().conter("role=\"img\" aria-label=\"Olho\"")
+  // caminho fora da forma segura é descartado, nunca marcação
+  seja perigoso = Elemento.ícone_vetorial("x", ["M4 4h16", "<script>alert(1)</script>"])
+  verifique perigoso.para_html().conter("<path d=\"M4 4h16\"/>")
+  verifique perigoso.para_html().conter("<script>") == falso
+  verifique perigoso.para_html().conter("alert") == falso
+}
+
 teste "código escapado e vídeo como dado" {
   seja codigo = Elemento.código("seja x = 1 < 2")
   verifique codigo.para_html() == "<pre><code>seja x = 1 &lt; 2</code></pre>"
@@ -122,4 +206,69 @@ teste "código escapado e vídeo como dado" {
   verifique video.para_html().conter("<video controls")
   verifique video.para_html().conter("src=\"video-velkon-aprumo-v3.mp4\"")
   verifique Elemento.vídeo("x", "javascript:alert(1)").para_html().conter("src=\"#\"")
+}
+
+teste "botão e ligação com filhos: focáveis, sem interativo aninhado" {
+  seja acao = Elemento.botão_com_filhos("acao-transferir", [
+    Elemento.ícone_vetorial("", ["M4 7h13M13 3l4 4-4 4"]).com_classe("moeda"),
+    Elemento.parágrafo("Transferir").com_classe("nome")
+  ]).com_classe("acao")
+  verifique acao.para_html().conter("<button type=\"button\" id=\"acao-transferir\" class=\"acao\">")
+  verifique acao.para_html().conter("<svg viewBox=\"0 0 24 24\"")
+  verifique acao.para_html().conter("<span class=\"nome\">Transferir</span>")
+  verifique acao.para_html().conter("<p ") == falso
+  verifique acao.para_html().conter("<p>") == falso
+  verifique acao.para_html().conter("</button>")
+  seja item = Elemento.ligação_com_filhos("#topo", [
+    Elemento.ícone_vetorial("", ["M4 11l8-7 8 7", "M6 10v10h12V10"]),
+    Elemento.parágrafo("Início").com_classe("nome")
+  ]).com_classe("barra-item")
+  verifique item.para_html().conter("<a href=\"#topo\" class=\"barra-item\">")
+  verifique item.para_html().conter("<span class=\"nome\">Início</span></a>")
+  // interativo aninhado nunca gera marcação inválida
+  seja aninhado = Elemento.botão_com_filhos("externo", [
+    Elemento.botão("dentro", "interno"),
+    Elemento.ligação("outro", "#x")
+  ])
+  verifique aninhado.para_html().conter("<span>dentro</span>")
+  verifique aninhado.para_html().conter("<span>outro</span>")
+  verifique aninhado.para_html().conter("id=\"interno\"") == falso
+  // botão com filhos entra em mostrar_e_ocultar pelo identificador
+  seja pagina = Página.de("A", "a", [
+    Elemento.botão_com_filhos("botao-olho", [
+      Elemento.ícone_vetorial("Mostrar ou ocultar saldo", ["M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"])
+    ]),
+    Elemento.parágrafo("saldo").com_identificador("saldo")
+  ]).com_interação(Interação.mostrar_e_ocultar("botao-olho", "saldo"))
+  verifique pagina.para_html().conter("id=\"botao-olho\" aria-expanded=\"true\" aria-controls=\"saldo\"")
+}
+
+teste "classe repetida deduplica e conflito de propriedade avisa" {
+  // fila web item 5: repetir com_classe não muda valor nem
+  // atributo; ordem canônica é a primeira declaração
+  seja peca = Elemento.parágrafo("oi").com_classe("resumo-item").com_classe("resumo-meio").com_classe("resumo-item")
+  verifique peca.classes() == ["resumo-item", "resumo-meio"]
+  verifique peca.para_html() == "<p class=\"resumo-item resumo-meio\">oi</p>"
+  verifique peca == Elemento.parágrafo("oi").com_classe("resumo-item").com_classe("resumo-meio")
+  // duas classes da mesma peça declarando a mesma propriedade:
+  // aviso nomeado, vencedora pela ordem da folha
+  seja pagina = Página.de("C", "conflito", [
+    Elemento.seção("resumo", [Elemento.parágrafo("x")]).com_classe("resumo-item").com_classe("resumo-meio")
+  ]).com_estilo("resumo-item", Estilo.vazio().preenchimento("1rem").cor("#fff"))
+    .com_estilo("resumo-meio", Estilo.vazio().preenchimento("2rem"))
+  verifique pagina.avisos_de_classes().quantidade() == 1
+  seja aviso = caso pagina.avisos_de_classes().obter(0) {
+    Algum(texto) => texto
+    Nenhum => ""
+  }
+  verifique aviso.conter("conflito de classe em 'resumo'")
+  verifique aviso.conter("'padding'")
+  verifique aviso.conter("vence .resumo-meio")
+  verifique pagina.para_html().conter("<!-- aviso de estilo: conflito de classe")
+  // sem conflito, sem aviso
+  seja limpa = Página.de("L", "limpa", [
+    Elemento.parágrafo("x").com_classe("resumo-item")
+  ]).com_estilo("resumo-item", Estilo.vazio().preenchimento("1rem"))
+  verifique limpa.avisos_de_classes().quantidade() == 0
+  verifique limpa.para_html().conter("aviso de estilo") == falso
 }

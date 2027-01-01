@@ -10,7 +10,7 @@ avisos/: APR901/APR902 sem bloquear, humano e JSON.
 Fatia 3: formatar cada programa que passa (cópia temporária) e
 conferir idempotência + mesmo resultado; contexto conferido contra
 a especificação; api humana e JSON.
-Ajustes do mantenedor (30/12/2026): linha é unidade de sentido (quebra
+Ajustes de Caio (30/12/2026): linha é unidade de sentido (quebra
 por estrutura, teto de segurança 160); contexto é fluência
 embutida (funciona sem as fontes ao lado e falha se divergir
 delas); ensaio de erro com Octetos.de e recusa de código em inglês
@@ -21,7 +21,7 @@ bater com o interpretador; fora do subconjunto é APR603 nomeando o
 limite; programa que não verifica não compila (mesmo diagnóstico).
 Fatia 6: capacidade Argumentos (falsos em teste, lista real depois
 de -- no interpretador e argv no nativo, manifesto mostra) e o
-programa de exemplo, exemplos/orcamento.apr, interpretado e compilado
+programa real da casa, casa/orcamento.apr, interpretado e compilado
 com a mesma saída.
 Fatia 9: mapa da linha — arena contígua na ordem do roteiro,
 busca antecipada da próxima estação e vetor onde couber no C
@@ -67,7 +67,7 @@ Fatia 18: o construtor nosso — compila/construtor.apr monta
 cena como dado (sólidos, textura procedural, luz, sombra
 projetada, rebote) e renderiza o mesmo pixel nos dois
 motores e perfis, sem produto estrangeiro executando.
-Fatia 19: dados das imagens de referência, cobertura das camadas —
+Fatia 19: dados das imagens de Caio, cobertura das camadas —
 compila/malha-objeto.apr prova malha triangular com normal
 suave, grupo como objeto reutilizável e instância
 transformada; compila/camadas.apr prova material físico
@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory() as tmp:
             print(f1.stdout, f1.stderr, v.stdout, v.stderr,
                   tt.stdout, tt.stderr)
 
-# ---- ajuste do mantenedor: linha é unidade de sentido, quebra por estrutura ----
+# ---- ajuste Caio: linha é unidade de sentido, quebra por estrutura ----
 total += 1
 with tempfile.TemporaryDirectory() as tmp:
     alvo = os.path.join(tmp, "sentido.apr")
@@ -191,7 +191,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "desconto: Decimal) -> Decimal {\n"
             "  retorne preço + taxa - desconto\n}\n\n"
             "teste \"sentido inteiro numa linha\" {\n"
-            "  seja nomes = [\"Ana\", \"Bia\", \"Bruno\"]\n"
+            "  seja nomes = [\"Ana\", \"Bia\", \"Caio\"]\n"
             "  verifique nomes.quantidade() == 3 e "
             "total_com_taxas(100_00, 10_00, 5_00) == 105_00\n}\n")
     f1 = roda("formatar", alvo)
@@ -415,10 +415,10 @@ with tempfile.TemporaryDirectory() as tmp:
         falhas += 1
         print(nativo.stdout if nativo else "", nativo.stderr if nativo else "")
 
-# ---- fatia 6: programa de exemplo, interpretado == compilado ----
+# ---- fatia 6: programa real da casa, interpretado == compilado ----
 total += 1
 with tempfile.TemporaryDirectory() as tmp:
-    casa = os.path.join(RAIZ, "..", "exemplos", "orcamento.apr")
+    casa = os.path.join(RAIZ, "..", "casa", "orcamento.apr")
     entrada = ["site", "manut", "cliente=parceiro",
                "desconto=10%", "entrada=30%", "parcelas=3"]
     manifesto = roda("verificar", "--json", casa)
@@ -437,8 +437,8 @@ with tempfile.TemporaryDirectory() as tmp:
         testes.returncode == 0 and interpretado.returncode == 0 and \
         nativo is not None and nativo.returncode == 0 and \
         nativo.stdout == interpretado.stdout and \
-        "*Total: R$ 1.019,91*"  # total com os preços de demonstração do pacote in interpretado.stdout
-    print(f"{'ok  ' if ok else 'FALHA'} exemplos/orcamento.apr "
+        "*Total: R$ 2.379,91*" in interpretado.stdout
+    print(f"{'ok  ' if ok else 'FALHA'} casa/orcamento.apr "
           f"(manifesto, testes, nativo == interpretador)")
     if not ok:
         falhas += 1
@@ -451,7 +451,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # ---- fatia 7: byte inválido nos dois motores + seção embutida ----
 total += 1
 with tempfile.TemporaryDirectory() as tmp:
-    casa = os.path.join(RAIZ, "..", "exemplos", "orcamento.apr")
+    casa = os.path.join(RAIZ, "..", "casa", "orcamento.apr")
     executavel = os.path.join(tmp, "orcamento")
     compilado = roda("compilar", casa, "-o", executavel)
     codigo_c = ""
@@ -1178,161 +1178,152 @@ with tempfile.TemporaryDirectory() as tmp:
         print(detalhes, saidas)
 
 # ---- fatia 22 (7.15): fonte TTF verdadeira isolada ----
-# No pacote público os binários conformidade/fontes/Archivo-*.ttf
-# ficam fora (binário não entra); sem eles esta prova é pulada e
-# nomeada, e compila/fonte-ttf.apr segue como prova em texto.
-_fontes_ttf = [os.path.join(RAIZ, "fontes", f"Archivo-{p}.ttf")
-               for p in (400, 700, 900)]
-if not all(os.path.exists(f) for f in _fontes_ttf):
-    print("pula fatia22/fonte-ttf (fontes Archivo .ttf binárias "
-          "fora do pacote público)")
-else:
-    total += 1
-    with tempfile.TemporaryDirectory() as tmp:
-        import struct as _struct
-        def _u16(v): return _struct.pack(">H", v % 65536)
-        def _i16(v): return _struct.pack(">h", v)
-        def _u32(v): return _struct.pack(">I", v)
-        def _glifo_simples(contornos):
-            fins, total_pontos = [], 0
-            for contorno in contornos:
-                total_pontos += len(contorno)
-                fins.append(total_pontos - 1)
-            xs = [p[0] for c in contornos for p in c]
-            ys = [p[1] for c in contornos for p in c]
-            cabeca = (_i16(len(contornos)) + _i16(min(xs)) +
-                      _i16(min(ys)) + _i16(max(xs)) + _i16(max(ys)))
-            corpo = b"".join(_u16(f) for f in fins) + _u16(0)
-            bandeiras = bytes(1 if p[2] else 0
-                              for c in contornos for p in c)
-            deltas_x, anterior = [], 0
-            for x in xs:
-                deltas_x.append(_i16(x - anterior)); anterior = x
-            deltas_y, anterior = [], 0
-            for y in ys:
-                deltas_y.append(_i16(y - anterior)); anterior = y
-            return (cabeca + corpo + bandeiras + b"".join(deltas_x) +
-                    b"".join(deltas_y))
-        def _glifo_composto(componentes, caixa):
-            cabeca = (_i16(-1) + _i16(caixa[0]) + _i16(caixa[1]) +
-                      _i16(caixa[2]) + _i16(caixa[3]))
-            corpo = b""
-            for bandeiras, glifo, arg1, arg2, escala in componentes:
-                corpo += (_u16(bandeiras) + _u16(glifo) + _i16(arg1) +
-                          _i16(arg2))
-                if escala is not None:
-                    corpo += _i16(escala)
-            return cabeca + corpo
-        # glifos: 0 .notdef caixa, 1 A, 2 Á composto (escala 0,5 no
-        # acento e métrica emprestada do A), 3 acento, 4 B composto
-        # com encaixe por ponto no ápice do A; loca longo
-        _glifos = [
-            _glifo_simples([[(0, 0, True), (600, 0, True),
-                             (600, 700, True), (0, 700, True)]]),
-            _glifo_simples([[(0, 0, True), (250, 700, True),
-                             (500, 0, True), (380, 0, True),
-                             (250, 300, False), (120, 0, True)]]),
-            _glifo_composto([(0x0223, 1, 0, 0, None),
-                             (0x000B, 3, 190, 760, 8192)],
-                            (0, 0, 500, 850)),
-            _glifo_simples([[(0, 0, True), (120, 180, True),
-                             (240, 0, True)]]),
-            _glifo_composto([(0x0023, 1, 0, 0, None),
-                             (0x0001, 3, 1, 0, None)],
-                            (0, 0, 500, 880)),
-        ]
-        _glyf, _loca = b"", []
-        for _glifo in _glifos:
-            _loca.append(len(_glyf))
-            _glyf += _glifo
-            while len(_glyf) % 4:
-                _glyf += b"\0"
+total += 1
+with tempfile.TemporaryDirectory() as tmp:
+    import struct as _struct
+    def _u16(v): return _struct.pack(">H", v % 65536)
+    def _i16(v): return _struct.pack(">h", v)
+    def _u32(v): return _struct.pack(">I", v)
+    def _glifo_simples(contornos):
+        fins, total_pontos = [], 0
+        for contorno in contornos:
+            total_pontos += len(contorno)
+            fins.append(total_pontos - 1)
+        xs = [p[0] for c in contornos for p in c]
+        ys = [p[1] for c in contornos for p in c]
+        cabeca = (_i16(len(contornos)) + _i16(min(xs)) +
+                  _i16(min(ys)) + _i16(max(xs)) + _i16(max(ys)))
+        corpo = b"".join(_u16(f) for f in fins) + _u16(0)
+        bandeiras = bytes(1 if p[2] else 0
+                          for c in contornos for p in c)
+        deltas_x, anterior = [], 0
+        for x in xs:
+            deltas_x.append(_i16(x - anterior)); anterior = x
+        deltas_y, anterior = [], 0
+        for y in ys:
+            deltas_y.append(_i16(y - anterior)); anterior = y
+        return (cabeca + corpo + bandeiras + b"".join(deltas_x) +
+                b"".join(deltas_y))
+    def _glifo_composto(componentes, caixa):
+        cabeca = (_i16(-1) + _i16(caixa[0]) + _i16(caixa[1]) +
+                  _i16(caixa[2]) + _i16(caixa[3]))
+        corpo = b""
+        for bandeiras, glifo, arg1, arg2, escala in componentes:
+            corpo += (_u16(bandeiras) + _u16(glifo) + _i16(arg1) +
+                      _i16(arg2))
+            if escala is not None:
+                corpo += _i16(escala)
+        return cabeca + corpo
+    # glifos: 0 .notdef caixa, 1 A, 2 Á composto (escala 0,5 no
+    # acento e métrica emprestada do A), 3 acento, 4 B composto
+    # com encaixe por ponto no ápice do A; loca longo
+    _glifos = [
+        _glifo_simples([[(0, 0, True), (600, 0, True),
+                         (600, 700, True), (0, 700, True)]]),
+        _glifo_simples([[(0, 0, True), (250, 700, True),
+                         (500, 0, True), (380, 0, True),
+                         (250, 300, False), (120, 0, True)]]),
+        _glifo_composto([(0x0223, 1, 0, 0, None),
+                         (0x000B, 3, 190, 760, 8192)],
+                        (0, 0, 500, 850)),
+        _glifo_simples([[(0, 0, True), (120, 180, True),
+                         (240, 0, True)]]),
+        _glifo_composto([(0x0023, 1, 0, 0, None),
+                         (0x0001, 3, 1, 0, None)],
+                        (0, 0, 500, 880)),
+    ]
+    _glyf, _loca = b"", []
+    for _glifo in _glifos:
         _loca.append(len(_glyf))
-        _head = bytearray(54)
-        _head[12:16] = _u32(0x5F0F3CF5)
-        _head[18:20] = _u16(1000)
-        _head[50:52] = _i16(1)
-        _hhea = bytearray(36)
-        _hhea[4:6] = _i16(878)
-        _hhea[6:8] = _i16(-210)
-        _hhea[34:36] = _u16(5)
-        _maxp = bytearray(32)
-        _maxp[0:4] = _u32(0x00010000)
-        _maxp[4:6] = _u16(5)
-        _hmtx = b"".join(_u16(a) + _i16(0)
-                         for a in (650, 560, 999, 240, 560))
-        _seg = 3
-        _sub = (_u16(4) + _u16(16 + 8 * _seg + 4) + _u16(0) +
-                _u16(2 * _seg) + _u16(4) + _u16(1) + _u16(0) +
-                _u16(66) + _u16(193) + _u16(0xFFFF) + _u16(0) +
-                _u16(65) + _u16(193) + _u16(0xFFFF) +
-                _i16(0) + _i16(2 - 193) + _i16(1) +
-                _u16(2 * _seg) + _u16(0) + _u16(0) +
-                _u16(1) + _u16(4))
-        _cmap = _u16(0) + _u16(1) + _u16(3) + _u16(1) + _u32(12) + _sub
-        _tabelas = [("head", bytes(_head)), ("hhea", bytes(_hhea)),
-                    ("maxp", bytes(_maxp)), ("hmtx", _hmtx),
-                    ("cmap", _cmap), ("glyf", _glyf),
-                    ("loca", b"".join(_u32(v) for v in _loca))]
-        _deslocamento = 12 + 16 * len(_tabelas)
-        _diretorio, _corpo = b"", b""
-        for _nome, _dados in _tabelas:
-            _diretorio += (_nome.encode() + _u32(0) +
-                           _u32(_deslocamento) + _u32(len(_dados)))
-            _corpo += _dados
-            _deslocamento += len(_dados)
-            while _deslocamento % 4:
-                _corpo += b"\0"
-                _deslocamento += 1
-        _sintetica = (_u32(0x00010000) + _u16(len(_tabelas)) +
-                      _u16(0) + _u16(0) + _u16(0) + _diretorio + _corpo)
-        fonte = os.path.join(RAIZ, "compila", "fonte-ttf.apr")
-        saidas = {}
-        ok = True
-        detalhes = []
-        for motor in ("interpretador", "arvore", "rapido"):
-            pasta = os.path.join(tmp, motor)
-            os.makedirs(os.path.join(pasta, "fontes"))
-            shutil.copy(fonte, os.path.join(pasta, "fonte-ttf.apr"))
-            for peso in (400, 700, 900):
-                shutil.copy(
-                    os.path.join(RAIZ, "fontes",
-                                 f"Archivo-{peso}.ttf"),
-                    os.path.join(pasta, "fontes",
-                                 f"Archivo-{peso}.ttf"))
-            with open(os.path.join(pasta, "fonte-composta.ttf"),
-                      "wb") as f:
-                f.write(_sintetica)
-            if motor == "interpretador":
-                r = subprocess.run(
-                    [sys.executable, APRUMO, "executar",
-                     os.path.join(pasta, "fonte-ttf.apr")],
-                    capture_output=True, text=True)
-            else:
-                executavel = os.path.join(tmp, "fonte-" + motor)
-                compilado = roda("compilar", fonte, "--perfil", motor,
-                                 "-o", executavel)
-                if compilado.returncode != 0:
-                    ok = False
-                    detalhes.append((motor, compilado.stderr))
-                    continue
-                r = subprocess.run([executavel], capture_output=True,
-                                   text=True, cwd=pasta)
-            saidas[motor] = (r.returncode, r.stdout)
-        ok = ok and len(saidas) == 3 and \
-            len(set(saidas.values())) == 1 and \
-            saidas["interpretador"][0] == 0 and \
-            "168.0" in saidas["interpretador"][1] and \
-            "dados inválidos: assinatura desconhecida" in \
-            saidas["interpretador"][1] and \
-            "formato não aceito: contorno CFF (OTTO)" in \
-            saidas["interpretador"][1]
-        print(f"{'ok  ' if ok else 'FALHA'} fatia22/fonte-ttf "
-              f"(Archivo real 400/700/900 + composta sintética, "
-              f"mesmo pixel nos motores e perfis)")
-        if not ok:
-            falhas += 1
-            print(detalhes, saidas)
+        _glyf += _glifo
+        while len(_glyf) % 4:
+            _glyf += b"\0"
+    _loca.append(len(_glyf))
+    _head = bytearray(54)
+    _head[12:16] = _u32(0x5F0F3CF5)
+    _head[18:20] = _u16(1000)
+    _head[50:52] = _i16(1)
+    _hhea = bytearray(36)
+    _hhea[4:6] = _i16(878)
+    _hhea[6:8] = _i16(-210)
+    _hhea[34:36] = _u16(5)
+    _maxp = bytearray(32)
+    _maxp[0:4] = _u32(0x00010000)
+    _maxp[4:6] = _u16(5)
+    _hmtx = b"".join(_u16(a) + _i16(0)
+                     for a in (650, 560, 999, 240, 560))
+    _seg = 3
+    _sub = (_u16(4) + _u16(16 + 8 * _seg + 4) + _u16(0) +
+            _u16(2 * _seg) + _u16(4) + _u16(1) + _u16(0) +
+            _u16(66) + _u16(193) + _u16(0xFFFF) + _u16(0) +
+            _u16(65) + _u16(193) + _u16(0xFFFF) +
+            _i16(0) + _i16(2 - 193) + _i16(1) +
+            _u16(2 * _seg) + _u16(0) + _u16(0) +
+            _u16(1) + _u16(4))
+    _cmap = _u16(0) + _u16(1) + _u16(3) + _u16(1) + _u32(12) + _sub
+    _tabelas = [("head", bytes(_head)), ("hhea", bytes(_hhea)),
+                ("maxp", bytes(_maxp)), ("hmtx", _hmtx),
+                ("cmap", _cmap), ("glyf", _glyf),
+                ("loca", b"".join(_u32(v) for v in _loca))]
+    _deslocamento = 12 + 16 * len(_tabelas)
+    _diretorio, _corpo = b"", b""
+    for _nome, _dados in _tabelas:
+        _diretorio += (_nome.encode() + _u32(0) +
+                       _u32(_deslocamento) + _u32(len(_dados)))
+        _corpo += _dados
+        _deslocamento += len(_dados)
+        while _deslocamento % 4:
+            _corpo += b"\0"
+            _deslocamento += 1
+    _sintetica = (_u32(0x00010000) + _u16(len(_tabelas)) +
+                  _u16(0) + _u16(0) + _u16(0) + _diretorio + _corpo)
+    fonte = os.path.join(RAIZ, "compila", "fonte-ttf.apr")
+    saidas = {}
+    ok = True
+    detalhes = []
+    for motor in ("interpretador", "arvore", "rapido"):
+        pasta = os.path.join(tmp, motor)
+        os.makedirs(os.path.join(pasta, "fontes"))
+        shutil.copy(fonte, os.path.join(pasta, "fonte-ttf.apr"))
+        for peso in (400, 700, 900):
+            shutil.copy(
+                os.path.join(RAIZ, "fontes",
+                             f"Archivo-{peso}.ttf"),
+                os.path.join(pasta, "fontes",
+                             f"Archivo-{peso}.ttf"))
+        with open(os.path.join(pasta, "fonte-composta.ttf"),
+                  "wb") as f:
+            f.write(_sintetica)
+        if motor == "interpretador":
+            r = subprocess.run(
+                [sys.executable, APRUMO, "executar",
+                 os.path.join(pasta, "fonte-ttf.apr")],
+                capture_output=True, text=True)
+        else:
+            executavel = os.path.join(tmp, "fonte-" + motor)
+            compilado = roda("compilar", fonte, "--perfil", motor,
+                             "-o", executavel)
+            if compilado.returncode != 0:
+                ok = False
+                detalhes.append((motor, compilado.stderr))
+                continue
+            r = subprocess.run([executavel], capture_output=True,
+                               text=True, cwd=pasta)
+        saidas[motor] = (r.returncode, r.stdout)
+    ok = ok and len(saidas) == 3 and \
+        len(set(saidas.values())) == 1 and \
+        saidas["interpretador"][0] == 0 and \
+        "168.0" in saidas["interpretador"][1] and \
+        "dados inválidos: assinatura desconhecida" in \
+        saidas["interpretador"][1] and \
+        "formato não aceito: contorno CFF (OTTO)" in \
+        saidas["interpretador"][1]
+    print(f"{'ok  ' if ok else 'FALHA'} fatia22/fonte-ttf "
+          f"(Archivo real 400/700/900 + composta sintética, "
+          f"mesmo pixel nos motores e perfis)")
+    if not ok:
+        falhas += 1
+        print(detalhes, saidas)
 
 print(f"conformidade: {total - falhas}/{total} certos" +
       ("" if falhas == 0 else f", {falhas} falha(s)"))

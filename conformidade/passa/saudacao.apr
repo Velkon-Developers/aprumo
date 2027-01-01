@@ -19,8 +19,8 @@ função principal(arquivos: LeituraDeArquivos, diário: Diário)
 }
 
 teste "lê nome sem tocar disco" {
-  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Bruno  "])
-  verifique ler_nome(arquivos) == Certo("Bruno")
+  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Caio  "])
+  verifique ler_nome(arquivos) == Certo("Caio")
 }
 
 teste "arquivo ausente é erro nomeado" {

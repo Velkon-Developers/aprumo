@@ -468,7 +468,7 @@ Notas normativas da gramática:
 | `Fonte` | fonte tipográfica TTF validada, octetos como dado | `Fonte.de(octetos)`, seção 7.15 (fatia 22) |
 | `Página` | página web como dado: título, descrição, corpo, estilos, interações, tema | `para_html()` gera HTML/CSS/JS (fatia web, 7.16) |
 | `Elemento` | elemento semântico fechado por construtor | cabeçalho/navegação/principal/seção/formulário (fatia web) |
-| `Estilo` | declarações de estilo como dado seguro | `Estilo.de(mapa)`, `com_declaracao(propriedade, valor)` (fatia web) |
+| `Estilo` | declarações de estilo tipadas em português como dado seguro | `Estilo.vazio().tamanho_da_fonte("1.25rem").cor(...)`; mapa cru só `Estilo.legado(mapa)` (fatia web) |
 | `Interação` | comportamento fechado por construtor, sem JS livre | alternar/contador/mensagem/filtro/tema (fatia web) |
 | `Consulta` | seleção de consulta tipada como dado fechado | campo/campo_com/quando; consultar confere contra o tipo (fatia dados, 7.17) |
 | `PedidoDoServiço` | pedido de serviço como dado: método, caminho, corpo, consulta, cabeçalho, parâmetro | tratador recebe, teste constrói à mão (fatia serviço, 7.18) |
@@ -2364,8 +2364,10 @@ gerar é puro, sem capacidade.
 ```apr
 função Página.de(título: Texto, descrição: Texto, corpo: Lista<Elemento>) -> Página
 função Página.com_estilo(classe: Texto, estilo: Estilo) -> Página
+função Página.com_estilo_dentro_de(classe_pai: Texto, classe_filha: Texto, estilo: Estilo) -> Página
 função Página.com_interação(interação: Interação) -> Página
 função Página.com_tema(fundo: Cor, texto: Cor, destaque: Cor) -> Página
+função Página.avisos_de_classes() -> Lista<Texto>
 função Página.para_html() -> Texto
 função Página.para_css() -> Texto
 função Página.para_javascript() -> Texto
@@ -2375,6 +2377,8 @@ função Elemento.título(nível: Inteiro, texto: Texto) -> Elemento
 função Elemento.parágrafo(texto: Texto) -> Elemento
 função Elemento.ligação(texto: Texto, destino: Texto) -> Elemento
 função Elemento.botão(texto: Texto, identificador: Texto) -> Elemento
+função Elemento.botão_com_filhos(identificador: Texto, filhos: Lista<Elemento>) -> Elemento
+função Elemento.ligação_com_filhos(destino: Texto, filhos: Lista<Elemento>) -> Elemento
 função Elemento.imagem(alternativo: Texto, origem: Texto) -> Elemento
 função Elemento.lista(itens: Lista<Texto>) -> Elemento
 função Elemento.cartão(título: Texto, texto: Texto) -> Elemento
@@ -2388,16 +2392,115 @@ função Elemento.campo(identificador: Texto, rótulo: Texto, tipo: Texto) -> El
 função Elemento.área_de_texto(identificador: Texto, rótulo: Texto) -> Elemento
 função Elemento.código(texto: Texto) -> Elemento
 função Elemento.vídeo(rótulo: Texto, origem: Texto) -> Elemento
+função Elemento.ícone_vetorial(rótulo: Texto, caminhos: Lista<Texto>) -> Elemento
 função Elemento.com_classe(classe: Texto) -> Elemento
+função Elemento.classes() -> Lista<Texto>
 função Elemento.com_estilo(estilo: Estilo) -> Elemento
 função Elemento.com_identificador(identificador: Texto) -> Elemento
 função Elemento.para_html() -> Texto
 função Elemento.quantidade_elementos() -> Inteiro
 função Estilo.vazio() -> Estilo
-função Estilo.de(declarações: Mapa<Texto, Texto>) -> Estilo
-função Estilo.com_declaracao(propriedade: Texto, valor: Texto) -> Estilo
+função Estilo.ajuste_do_objeto(valor: Texto) -> Estilo
+função Estilo.alinhamento_do_texto(valor: Texto) -> Estilo
+função Estilo.alinhamento_vertical(valor: Texto) -> Estilo
+função Estilo.alinhar_a_si(valor: Texto) -> Estilo
+função Estilo.alinhar_itens(valor: Texto) -> Estilo
+função Estilo.altura(valor: Texto) -> Estilo
+função Estilo.altura_da_linha(valor: Texto) -> Estilo
+função Estilo.altura_máxima(valor: Texto) -> Estilo
+função Estilo.altura_mínima(valor: Texto) -> Estilo
+função Estilo.animação(valor: Texto) -> Estilo
+função Estilo.aspecto(valor: Texto) -> Estilo
+função Estilo.base_flexível(valor: Texto) -> Estilo
+função Estilo.borda(valor: Texto) -> Estilo
+função Estilo.borda_direita(valor: Texto) -> Estilo
+função Estilo.borda_esquerda(valor: Texto) -> Estilo
+função Estilo.borda_inferior(valor: Texto) -> Estilo
+função Estilo.borda_superior(valor: Texto) -> Estilo
+função Estilo.camada(valor: Texto) -> Estilo
+função Estilo.colunas_da_grade(valor: Texto) -> Estilo
+função Estilo.contorno(valor: Texto) -> Estilo
+função Estilo.conteúdo(valor: Texto) -> Estilo
+função Estilo.cor(valor: Texto) -> Estilo
+função Estilo.cor_da_borda(valor: Texto) -> Estilo
+função Estilo.cor_de_fundo(valor: Texto) -> Estilo
+função Estilo.crescimento_flexível(valor: Texto) -> Estilo
+função Estilo.cursor(valor: Texto) -> Estilo
+função Estilo.decoração_do_texto(valor: Texto) -> Estilo
+função Estilo.direita(valor: Texto) -> Estilo
+função Estilo.direção_flexível(valor: Texto) -> Estilo
+função Estilo.encolhimento_flexível(valor: Texto) -> Estilo
+função Estilo.espaçamento(valor: Texto) -> Estilo
+função Estilo.espaçamento_das_letras(valor: Texto) -> Estilo
+função Estilo.espaço_em_branco(valor: Texto) -> Estilo
+função Estilo.esquerda(valor: Texto) -> Estilo
+função Estilo.estilo_da_borda(valor: Texto) -> Estilo
+função Estilo.estilo_da_fonte(valor: Texto) -> Estilo
+função Estilo.estilo_da_lista(valor: Texto) -> Estilo
+função Estilo.eventos_do_ponteiro(valor: Texto) -> Estilo
+função Estilo.exibição(valor: Texto) -> Estilo
+função Estilo.família_da_fonte(valor: Texto) -> Estilo
+função Estilo.filtro_de_fundo(valor: Texto) -> Estilo
+função Estilo.flexível(valor: Texto) -> Estilo
+função Estilo.fundo(valor: Texto) -> Estilo
+função Estilo.imagem_de_fundo(valor: Texto) -> Estilo
+função Estilo.inferior(valor: Texto) -> Estilo
+função Estilo.justificar_a_si(valor: Texto) -> Estilo
+função Estilo.justificar_conteúdo(valor: Texto) -> Estilo
+função Estilo.largura(valor: Texto) -> Estilo
+função Estilo.largura_da_borda(valor: Texto) -> Estilo
+função Estilo.largura_máxima(valor: Texto) -> Estilo
+função Estilo.largura_mínima(valor: Texto) -> Estilo
+função Estilo.linhas_da_grade(valor: Texto) -> Estilo
+função Estilo.margem(valor: Texto) -> Estilo
+função Estilo.margem_direita(valor: Texto) -> Estilo
+função Estilo.margem_esquerda(valor: Texto) -> Estilo
+função Estilo.margem_inferior(valor: Texto) -> Estilo
+função Estilo.margem_superior(valor: Texto) -> Estilo
+função Estilo.margem_vertical(valor: Texto) -> Estilo
+função Estilo.números_da_fonte(valor: Texto) -> Estilo
+função Estilo.opacidade(valor: Texto) -> Estilo
+função Estilo.ordem(valor: Texto) -> Estilo
+função Estilo.peso_da_fonte(valor: Texto) -> Estilo
+função Estilo.posicionar_itens(valor: Texto) -> Estilo
+função Estilo.posição(valor: Texto) -> Estilo
+função Estilo.posição_do_fundo(valor: Texto) -> Estilo
+função Estilo.posição_do_objeto(valor: Texto) -> Estilo
+função Estilo.preenchimento(valor: Texto) -> Estilo
+função Estilo.preenchimento_direito(valor: Texto) -> Estilo
+função Estilo.preenchimento_esquerdo(valor: Texto) -> Estilo
+função Estilo.preenchimento_inferior(valor: Texto) -> Estilo
+função Estilo.preenchimento_superior(valor: Texto) -> Estilo
+função Estilo.proporção(valor: Texto) -> Estilo
+função Estilo.quebra_de_palavra(valor: Texto) -> Estilo
+função Estilo.quebra_flexível(valor: Texto) -> Estilo
+função Estilo.raio_da_borda(valor: Texto) -> Estilo
+função Estilo.repetição_do_fundo(valor: Texto) -> Estilo
+função Estilo.seleção_do_usuário(valor: Texto) -> Estilo
+função Estilo.sombra_da_caixa(valor: Texto) -> Estilo
+função Estilo.sombra_do_texto(valor: Texto) -> Estilo
+função Estilo.tamanho_da_fonte(valor: Texto) -> Estilo
+função Estilo.tamanho_do_fundo(valor: Texto) -> Estilo
+função Estilo.topo(valor: Texto) -> Estilo
+função Estilo.transbordo(valor: Texto) -> Estilo
+função Estilo.transbordo_do_texto(valor: Texto) -> Estilo
+função Estilo.transbordo_horizontal(valor: Texto) -> Estilo
+função Estilo.transbordo_vertical(valor: Texto) -> Estilo
+função Estilo.transformação(valor: Texto) -> Estilo
+função Estilo.transformação_do_texto(valor: Texto) -> Estilo
+função Estilo.transição(valor: Texto) -> Estilo
+função Estilo.visibilidade(valor: Texto) -> Estilo
+função Estilo.dentro_de(classe_pai: Texto, classe_filha: Texto, estilo: Estilo) -> Estilo
+função Estilo.dentro(classe_filha: Texto, estilo: Estilo) -> Estilo
+função Estilo.pairando(estilo: Estilo) -> Estilo
+função Estilo.com_foco(estilo: Estilo) -> Estilo
+função Estilo.antes(estilo: Estilo) -> Estilo
+função Estilo.depois(estilo: Estilo) -> Estilo
+função Estilo.legado(declarações: Mapa<Texto, Texto>) -> Estilo
+função Estilo.com_declaracao_legada(propriedade: Texto, valor: Texto) -> Estilo
 função Estilo.para_css() -> Texto
 função Interação.alternar_classe(botão: Texto, alvo: Texto, classe: Texto) -> Interação
+função Interação.mostrar_e_ocultar(botão: Texto, alvo: Texto) -> Interação
 função Interação.contador(botão: Texto, alvo: Texto, inicial: Inteiro) -> Interação
 função Interação.mostrar_mensagem(formulário: Texto, alvo: Texto, mensagem: Texto) -> Interação
 função Interação.filtrar_lista(campo: Texto, lista: Texto) -> Interação
@@ -2425,14 +2528,63 @@ função Interação.para_javascript() -> Texto
   foco visível, classe `.oculto`, quebra para tela estreita
   (`@media (max-width:40rem)`: cabeçalho e navegação empilham)
   e respeito a `prefers-reduced-motion`. Estilo do programa
-  entra como dado: `pagina.com_estilo("destaque", Estilo.de([...]))`
+  entra como dado tipado em português:
+  `pagina.com_estilo("destaque", Estilo.vazio().tamanho_da_fonte("1.25rem").cor("var(--destaque)"))`
   vira regra de classe; `elemento.com_estilo(estilo)` vira
-  declaração no próprio elemento. Propriedade continua nomeada
-  como no CSS gerado (`font-size`, `margin-top`) porque é o
-  vocabulário da saída; o que a Aprumo traduz é o mecanismo
-  (estilo como dado conferido), não cada propriedade — apelido
-  português por propriedade é fatia futura nomeada, não
-  contorno silencioso.
+  declaração no próprio elemento. Cada propriedade é método em
+  português (`largura_máxima`, `margem`, `raio_da_borda`,
+  `exibição`...) e valor enumerado também (`bloco`, `flexível`,
+  `grade`, `centro`, `sólida`, `automático`, `gradiente_linear`,
+  `limitar(...)`, `180graus`); o emissor traduz propriedade e
+  valor para a folha gerada — inglês da folha não vaza para o
+  programa. Cadeia pode continuar na linha seguinte com o ponto
+  no início. Mapa cru com chave da folha é só saída de
+  emergência nomeada: `Estilo.legado(mapa)` e
+  `com_declaracao_legada(propriedade, valor)`, nunca o caminho
+  normal; `Estilo.de`/`com_declaracao` sem o nome legado não
+  existem (APR316).
+- **Descendente, estado e pseudo em português** (fila web
+  item 3): seletor nunca é texto do programa. Regra aninhada
+  no valor `Estilo`: `.dentro(classe_filha, estilo)` mira a
+  filha dentro da classe da regra, `.pairando(estilo)` é o
+  estado do ponteiro sobre a peça, `.com_foco(estilo)` é foco
+  visível de teclado, `.antes(estilo)`/`.depois(estilo)` são
+  pseudo-elemento (conteúdo nasce de `.conteúdo(texto)`, com
+  `nenhum` como ausência nomeada). Composição vale:
+  `pairando` com `dentro` dentro mira a filha só no estado.
+  Forma absoluta é `Estilo.dentro_de(pai, filha, estilo)` ou
+  `pagina.com_estilo_dentro_de(pai, filha, estilo)`. Regra
+  aninhada só vale em `Página.com_estilo`, onde há seletor
+  base; estilo no elemento carrega só declaração.
+  `Elemento.ícone_vetorial(rótulo, caminhos)` é ícone de
+  traço em grade 24×24 com caminho como dado (comando de
+  traço e número; caminho fora da forma segura é descartado,
+  nunca marcação solta): rótulo vazio é decorativo
+  (`aria-hidden`), com rótulo é imagem nomeada. Símbolo de
+  texto (◉ ⇄ ▦) deixa de ser ícone.
+- **Botão/ligação com filhos** (fila web item 4): ação
+  clicável é botão ou ligação de verdade, nunca seção —
+  `Elemento.botão_com_filhos(identificador, [ícone, nome])`
+  e `Elemento.ligação_com_filhos(destino, [ícone, nome])`
+  geram `<button type="button">`/`<a href>` nativos,
+  focáveis e acionáveis por teclado (Enter/Espaço na
+  ligação e no botão) sem JavaScript. Dentro de interativo
+  só cabe conteúdo de frase: interativo aninhado e bloco
+  (parágrafo/título/seção) viram trecho (`<span>`) com as
+  classes preservadas, nunca marcação inválida. Card de
+  ação declarado como seção é erro de desenho, não estilo.
+- **Classe deduplicada e conflito nomeado** (fila web
+  item 5): `com_classe` repetido não muda o valor nem o
+  atributo gerado; ordem canônica é a primeira declaração
+  (`elemento.classes()` devolve a lista já deduplicada).
+  Quem manda na cascata é a ordem da folha, não a do
+  atributo: duas classes da mesma peça declarando a mesma
+  propriedade viram aviso nomeado em
+  `pagina.avisos_de_classes()` e comentário
+  `<!-- aviso de estilo: ... -->` no HTML, dizendo a peça,
+  as classes, a propriedade e a vencedora pela ordem da
+  folha. Conflito intencional (estado ativo) continua
+  possível — só deixa de ser silencioso.
 - `Elemento.código(texto)` é bloco de código escapado
   (`<pre><code>`); `Elemento.vídeo(rótulo, origem)` é vídeo
   com controles e carregamento preguiçoso de metadados,
@@ -2440,7 +2592,17 @@ função Interação.para_javascript() -> Texto
   nomeado, nunca como marcação solta.
 - **Interatividade** (tradução do JavaScript/DOM): interação é
   construtor fechado que gera o ouvinte de evento na saída —
-  alternar classe com `aria-expanded`, contador, mensagem de
+  mostrar e ocultar com semântica de visibilidade
+  (`Interação.mostrar_e_ocultar(botão, alvo)`: alvo com classe
+  `oculto` nasce escondido e o emissor converte para o atributo
+  `hidden`, sem a classe, para o clique poder mostrar; sem a
+  classe nasce visível; o botão já nasce no HTML com
+  `aria-expanded` conforme o alvo e `aria-controls` apontando
+  para ele, e o clique inverte `hidden` e `aria-expanded`
+  juntos, nos dois sentidos — escondido nunca é
+  `aria-expanded=true`), alternar classe genérico sem
+  `aria-expanded` (classe qualquer não é expansão), contador,
+  mensagem de
   formulário sem recarregar (`preventDefault`, `role="status"`),
   filtro de lista ao digitar e alternar tema claro/escuro com
   `aria-pressed`. Alvo é identificador declarado no elemento
@@ -2782,7 +2944,24 @@ função Jogo.mapa() -> Lista<Texto>
   encostando. Placar e mensagem são elementos nomeados na
   interação; estado também mora em `dataset` da tela
   (`estado`, `vida`, `municao`, `chave`, `inimigos`,
-  `posicao`, `quadrosPorSegundo`).
+  `posicao`, `quadrosPorSegundo`, `objetivo`,
+  `distanciaObjetivo`, `direcaoObjetivo`, `ultimoAcerto`).
+- **HUD e retorno** (fila Labirinto): objetivo do momento
+  (chave, depois porta, depois saída) aparece no topo da
+  tela com seta, nome, distância em células e direção
+  relativa (frente/direita/esquerda/atrás), e também no
+  placar; acerto desenha marca curta sobre a mira; som é
+  oscilador gerado curto (tiro, acerto, coleta, porta,
+  dano, vitória/derrota), só depois de gesto de quem joga,
+  sem arquivo nem ativo de terceiro. Easter egg curto da
+  casa: digitar `corvo` chama o corvo dourado por instantes.
+- **Honestidade de vitrine:** mapa e página são Aprumo, mas
+  a lógica FPS no navegador é runtime JavaScript gerado
+  fechado por `Interação.jogo`, não Aprumo executando;
+  lógica Aprumo no navegador espera o gerador WASM. Fase
+  curta de vitrine prova página+interação, não maturidade
+  de jogo; a prova de flexibilidade é o diff de uma linha
+  do mapa mudando a fase gerada.
 - **Controles gerados:** WASD e setas movem e viram, arrastar
   olha, clique ou espaço atira, `E` usa a porta, `P` pausa,
   `R` reinicia; no celular, botões de toque sobre a tela
@@ -2791,7 +2970,7 @@ função Jogo.mapa() -> Lista<Texto>
 - Gerar é puro; escrever a página é `EscritaDeArquivos`. No
   gerador nativo é `APR603` nomeando o limite, como página e
   coleta. Fora desta fatia, nomeado: altura de parede
-  variável e andar de cima, som, rede/multijogador, salvar
+  variável e andar de cima, rede/multijogador, salvar
   partida e lógica Aprumo no navegador (gerador WASM).
 
 ## 8. Exemplos completos

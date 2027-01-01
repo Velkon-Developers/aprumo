@@ -32,19 +32,23 @@
 //   inverter, concatenar e transformar/filtrar/buscar/
 //   reduzir com função anônima literal ou função nomeada;
 //   Lista.vazia, Lista.repetir e Lista.gerar);
-// - principal com Diário, Argumentos, LeituraDeArquivos e
-//   EscritaDeArquivos (ler_texto, existe, listar,
-//   escrever_texto, apagar, criar_pasta, mudar_nome e
-//   restrita_a), devolvendo Unidade ou
+// - principal com Diário, Argumentos, LeituraDeArquivos,
+//   EscritaDeArquivos e Estrangeiras (restritas_a/abrir,
+//   declarar, chamar, fechar; assinatura inteiro/inteiro32/
+//   texto/octetos/ponteiro/unidade, flutuante estrangeiro
+//   fora nomeado), devolvendo Unidade ou
 //   Resultado<Unidade, E>;
+// - Octetos (quantidade, está_vazio, obter, fatiar,
+//   concatenar, para_texto, para_lista, selo, Octetos.de e
+//   Texto.para_octetos) e ErroDeTexto/ErroEstrangeiro;
 // - entrada sem acento nas palavras-chave, corrigida pelo
 //   formatador; comentário //; literal Inteiro com milhar
 //   em ponto e escala em português (64 milhões).
 // Fora do subconjunto nesta fatia (APR603): Decimal,
-// Flutuante, Mapa, Conjunto, Grade, Octetos como tipo do
-// programa, Data, Duração, arte/vídeo/fonte, rede, relógio,
-// aleatório, ambiente, Estrangeiras no programa compilado,
-// importe, função como valor guardada, variante com mais
+// Flutuante, Mapa, Conjunto, Grade, Data, Duração,
+// arte/vídeo/fonte, rede, relógio, aleatório, ambiente,
+// importe (resolvido no CLI do motor, módulo a módulo),
+// função como valor guardada, variante com mais
 // de um conteúdo e corpo de bloco teste (o bloco é pulado
 // sem conferência; testar não é comando deste motor).
 // Representação do C gerado: fileira com cópia ao
@@ -472,7 +476,7 @@ função canonico(nome: Texto) -> Texto {
     "publico" => "público"
     "variavel" => "variável"
     "senao" => "senão"
-    "negacao" => "não"
+    "nao" => "não"
     "milhao" => "milhão"
     "milhoes" => "milhões"
     "bilhao" => "bilhão"
@@ -735,19 +739,21 @@ função corpo_tipo(estado: Estado, nome: Texto) -> Texto {
 }
 
 função eh_capacidade(nome: Texto) -> Lógico {
-  retorne ["Diário", "Argumentos", "LeituraDeArquivos", "EscritaDeArquivos"].conter(nome)
+  retorne [
+    "Diário", "Argumentos", "LeituraDeArquivos", "EscritaDeArquivos",
+    "Estrangeiras"
+  ].conter(nome)
 }
 
 função eh_fora_do_subconjunto(nome: Texto) -> Lógico {
   retorne [
-    "Decimal", "Flutuante", "Mapa", "Conjunto", "Grade", "Octetos",
+    "Decimal", "Flutuante", "Mapa", "Conjunto", "Grade",
     "Data", "Duração", "Cor", "Gradiente", "Parada", "Ponto", "Vetor",
     "Transformação", "Imagem", "Ruído", "Mistura", "Luz", "Material",
     "MontadorDeImagem", "Ponto3", "Vetor3", "Textura", "Superfície",
     "Forma", "Luz3", "Câmera", "Cena", "Vídeo", "Fonte", "Rede",
-    "Relógio", "Aleatório", "Ambiente", "Estrangeiras",
-    "BibliotecaEstrangeira", "FunçãoEstrangeira", "ValorEstrangeiro",
-    "ErroEstrangeiro", "ErroDeRede", "ErroDeArgumento", "ErroDeTexto",
+    "Relógio", "Aleatório", "Ambiente",
+    "ErroDeRede", "ErroDeArgumento",
     "ErroDeCompressão", "ErroDeFonte"
   ].conter(nome)
 }
@@ -779,8 +785,10 @@ função validar_tipo(estado: Estado, tipo_valor: Texto) -> Saida {
       }
     } senão {
       se [
-        "Inteiro", "Lógico", "Texto", "Unidade", "Intervalo",
-        "ErroDeConta", "ErroDeArquivo", "ErroDeAnálise"
+        "Inteiro", "Lógico", "Texto", "Unidade", "Intervalo", "Octetos",
+        "ErroDeConta", "ErroDeArquivo", "ErroDeAnálise", "ErroDeTexto",
+        "BibliotecaEstrangeira", "FunçãoEstrangeira", "ValorEstrangeiro",
+        "ErroEstrangeiro"
       ].conter(base) ou eh_capacidade(base) ou indice_tipo(estado, base) >= 0 {
         se argumentos.está_vazio() {
           ok(estado, "", tipo_valor, "")
@@ -814,6 +822,15 @@ função nome_c_tipo(estado: Estado, tipo_valor: Texto) -> Texto {
     "Resultado<Unidade,ErroDeArquivo>" => "AprResUnidadeArquivo"
     "Resultado<Lista<Texto>,ErroDeArquivo>" => "AprResListaTextoArquivo"
     "Resultado<Inteiro,ErroDeAnálise>" => "AprResInteiroAnalise"
+    "Resultado<Octetos,ErroDeTexto>" => "AprResOctetosErroTexto"
+    "Resultado<Texto,ErroDeTexto>" => "AprResTextoErroTexto"
+    "Resultado<BibliotecaEstrangeira,ErroEstrangeiro>" =>
+      "AprResBibliotecaEstrangeiro"
+    "Resultado<FunçãoEstrangeira,ErroEstrangeiro>" =>
+      "AprResFuncaoEstrangeiro"
+    "Resultado<ValorEstrangeiro,ErroEstrangeiro>" =>
+      "AprResValorEstrangeiro"
+    "Resultado<Octetos,ErroDeArquivo>" => "AprResOctetosArquivo"
     _ => caso base {
     "Inteiro" => "int64_t"
     "Lógico" => "bool"
@@ -823,6 +840,13 @@ função nome_c_tipo(estado: Estado, tipo_valor: Texto) -> Texto {
     "ErroDeConta" => "int64_t"
     "ErroDeArquivo" => "AprErroTexto"
     "ErroDeAnálise" => "AprErroTexto"
+    "Octetos" => "AprTexto"
+    "ErroDeTexto" => "AprErroDeTexto"
+    "Estrangeiras" => "AprEstrangeiras"
+    "BibliotecaEstrangeira" => "AprBibliotecaEstrangeira"
+    "FunçãoEstrangeira" => "AprFuncaoEstrangeira"
+    "ValorEstrangeiro" => "AprValorEstrangeiro"
+    "ErroEstrangeiro" => "AprErroEstrangeiro"
     "Diário" => "AprDiario"
     "Argumentos" => "AprArgumentos"
     "LeituraDeArquivos" => "AprArquivos"
@@ -960,6 +984,16 @@ função igualdade_simples_c(
     "Intervalo" => "apr_intervalo_igual(" + esquerda + ", " + direita + ")"
     "ErroDeArquivo" => "apr_erro_texto_igual(" + esquerda + ", " + direita + ")"
     "ErroDeAnálise" => "apr_erro_texto_igual(" + esquerda + ", " + direita + ")"
+    "Octetos" => "apr_texto_igual(" + esquerda + ", " + direita + ")"
+    "ErroDeTexto" => "apr_erro_de_texto_igual(" + esquerda + ", " + direita + ")"
+    "ErroEstrangeiro" => "apr_erro_texto_igual(" + esquerda + ", " + direita + ")"
+    "BibliotecaEstrangeira" => "apr_estrangeiro_igual_biblioteca(" +
+      esquerda + ", " + direita + ")"
+    "FunçãoEstrangeira" => "apr_estrangeiro_igual_funcao(" + esquerda +
+      ", " + direita + ")"
+    "ValorEstrangeiro" => "apr_estrangeiro_igual_valor(" + esquerda +
+      ", " + direita + ")"
+    "Estrangeiras" => "false"
     _ => "igual_" + nome_c_tipo(estado, tipo_valor) + "(" + esquerda +
       ", " + direita + ")"
   }
@@ -972,9 +1006,11 @@ função registrar_tipo_c(estado: Estado, tipo_valor: Texto) -> Saida {
     ok(estado, nome, tipo_valor, "")
   } senão {
     se comeca_com(nome, "AprRes") ou [
-      "Inteiro", "Lógico", "Texto", "Unidade", "Intervalo",
-      "ErroDeConta", "ErroDeArquivo", "ErroDeAnálise", "Diário",
-      "Argumentos", "LeituraDeArquivos", "EscritaDeArquivos"
+      "Inteiro", "Lógico", "Texto", "Unidade", "Intervalo", "Octetos",
+      "ErroDeConta", "ErroDeArquivo", "ErroDeAnálise", "ErroDeTexto",
+      "Diário", "Argumentos", "LeituraDeArquivos", "EscritaDeArquivos",
+      "Estrangeiras", "BibliotecaEstrangeira", "FunçãoEstrangeira",
+      "ValorEstrangeiro", "ErroEstrangeiro"
     ].conter(base) {
       ok(guardar_tipo_c(estado, nome, ""), nome, tipo_valor, "")
     } senão {
@@ -1180,6 +1216,33 @@ função padrao_c(estado: Estado, tipo_valor: Texto) -> Saida {
       ""
     )
     "Intervalo" => ok(estado, "apr_intervalo(0, 0, 1)", tipo_valor, "")
+    "Octetos" => ok(estado, "apr_texto_de(\"\")", tipo_valor, "")
+    "ErroDeTexto" => ok(
+      estado,
+      "apr_erro_de_texto(0, 0)",
+      tipo_valor,
+      ""
+    )
+    "ErroEstrangeiro" => ok(
+      estado,
+      "apr_erro_texto(0, apr_texto_de(\"\"))",
+      tipo_valor,
+      ""
+    )
+    "Estrangeiras" => ok(estado, "apr_estrangeiras_criar()", tipo_valor, "")
+    "BibliotecaEstrangeira" => ok(
+      estado,
+      "((AprBibliotecaEstrangeira){NULL})",
+      tipo_valor,
+      ""
+    )
+    "FunçãoEstrangeira" => ok(
+      estado,
+      "((AprFuncaoEstrangeira){0})",
+      tipo_valor,
+      ""
+    )
+    "ValorEstrangeiro" => ok(estado, "apr_valor_nulo()", tipo_valor, "")
     "Diário" => ok(estado, "apr_diario()", tipo_valor, "")
     "Argumentos" => ok(estado, "apr_argumentos_vazios()", tipo_valor, "")
     "LeituraDeArquivos" => ok(
@@ -2330,6 +2393,11 @@ função aplicar_posfixo(atual: Saida, nome: Texto, estado: Estado) -> Saida {
           "Argumentos" => metodo_argumentos(atual, nome, estado)
           "LeituraDeArquivos" => metodo_leitura(atual, nome, estado)
           "EscritaDeArquivos" => metodo_escrita(atual, nome, estado)
+          "Octetos" => metodo_octetos(atual, nome, estado)
+          "Estrangeiras" => metodo_estrangeiras(atual, nome, estado)
+          "BibliotecaEstrangeira" => metodo_biblioteca(atual, nome, estado)
+          "FunçãoEstrangeira" => metodo_funcao_estrangeira(atual, nome, estado)
+          "ValorEstrangeiro" => metodo_valor_estrangeiro(atual, nome, estado)
           _ => metodo_inexistente(estado, atual.tipo_valor, nome)
         }
       }
@@ -2402,11 +2470,10 @@ função metodo_texto(atual: Saida, nome: Texto, estado: Estado) -> Saida {
       seja argumentos = argumentos_metodo(estado, Lista.vazia())
       ok(argumentos.estado, "apr_texto_selo(" + atual.codigo + ")", "Inteiro", "")
     }
-    "para_octetos" => falhar(
-      estado,
-      "APR603",
-      "Octetos está fora do subconjunto do motor nativo"
-    )
+    "para_octetos" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, atual.codigo, "Octetos", "")
+    }
     _ => metodo_inexistente(estado, "Texto", nome)
   }
 }
@@ -2617,11 +2684,15 @@ função metodo_leitura(atual: Saida, nome: Texto, estado: Estado) -> Saida {
         ""
       )
     }
-    "ler_octetos" => falhar(
-      estado,
-      "APR603",
-      "Octetos está fora do subconjunto do motor nativo"
-    )
+    "ler_octetos" => {
+      seja argumentos = argumentos_metodo(estado, ["Texto"])
+      ok(
+        argumentos.estado,
+        "apr_ler_octetos(" + atual.codigo + ".raiz, " + argumentos.codigo + ")",
+        "Resultado<Octetos,ErroDeArquivo>",
+        ""
+      )
+    }
     "falsa" => falhar(
       estado,
       "APR403",
@@ -2679,17 +2750,339 @@ função metodo_escrita(atual: Saida, nome: Texto, estado: Estado) -> Saida {
         ""
       )
     }
-    "escrever_octetos" => falhar(
-      estado,
-      "APR603",
-      "Octetos está fora do subconjunto do motor nativo"
-    )
+    "escrever_octetos" => {
+      seja argumentos = argumentos_metodo(estado, ["Texto", "Octetos"])
+      ok(
+        argumentos.estado,
+        "apr_escrever_octetos(" + atual.codigo + ".raiz, " +
+          argumentos.codigo + ")",
+        "Resultado<Unidade,ErroDeArquivo>",
+        ""
+      )
+    }
     "falsa" => falhar(
       estado,
       "APR403",
       "capacidade falsa só dentro de bloco teste"
     )
     _ => metodo_inexistente(estado, "EscritaDeArquivos", nome)
+  }
+}
+
+função metodo_octetos(atual: Saida, nome: Texto, estado: Estado) -> Saida {
+  retorne caso nome {
+    "quantidade" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "(" + atual.codigo + ".qtd)", "Inteiro", "")
+    }
+    "está_vazio" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "(" + atual.codigo + ".qtd == 0)", "Lógico", "")
+    }
+    "obter" => {
+      seja argumentos = argumentos_metodo(estado, ["Inteiro"])
+      seja registro_tipo = registrar_tipo_c(
+        argumentos.estado,
+        "Opcional<Inteiro>"
+      )
+      seja padrao = padrao_c(registro_tipo.estado, "Opcional<Inteiro>")
+      ok(
+        padrao.estado,
+        "({ AprTexto apr_fonte = " + atual.codigo +
+          "; int64_t apr_indice = " + argumentos.codigo + "; " +
+          nome_c_tipo(padrao.estado, "Opcional<Inteiro>") +
+          " apr_saida = " + padrao.codigo +
+          "; if (apr_indice >= 0 && apr_indice < apr_fonte.qtd) { " +
+          "apr_saida.tem = true; apr_saida.valor = " +
+          "(unsigned char)apr_fonte.dados[apr_indice]; } apr_saida; })",
+        "Opcional<Inteiro>",
+        ""
+      )
+    }
+    "fatiar" => {
+      seja argumentos = argumentos_metodo(estado, ["Inteiro", "Inteiro"])
+      ok(
+        argumentos.estado,
+        "apr_octetos_fatiar(" + atual.codigo + ", " + argumentos.codigo + ")",
+        "Octetos",
+        ""
+      )
+    }
+    "concatenar" => {
+      seja argumentos = argumentos_metodo(estado, ["Octetos"])
+      ok(
+        argumentos.estado,
+        "apr_texto_concatenar(" + atual.codigo + ", " + argumentos.codigo + ")",
+        "Octetos",
+        ""
+      )
+    }
+    "para_texto" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "apr_octetos_para_texto(" + atual.codigo + ")",
+        "Resultado<Texto,ErroDeTexto>",
+        ""
+      )
+    }
+    "para_lista" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "({ AprTexto apr_fonte = " + atual.codigo +
+          "; AprLista apr_destino = " +
+          "apr_lista_vazia((int64_t)sizeof(int64_t)); " +
+          "for (int64_t apr_i = 0; apr_i < apr_fonte.qtd; apr_i++) { " +
+          "int64_t apr_byte = (unsigned char)apr_fonte.dados[apr_i]; " +
+          "apr_destino = apr_lista_acrescentar(apr_destino, &apr_byte); } " +
+          "apr_destino; })",
+        "Lista<Inteiro>",
+        ""
+      )
+    }
+    "selo" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "apr_texto_selo(" + atual.codigo + ")", "Inteiro", "")
+    }
+    _ => metodo_inexistente(estado, "Octetos", nome)
+  }
+}
+
+função metodo_estrangeiras(
+  atual: Saida,
+  nome: Texto,
+  estado: Estado
+) -> Saida {
+  retorne caso nome {
+    "restritas_a" => {
+      seja argumentos = argumentos_metodo(estado, ["Lista<Texto>"])
+      ok(
+        argumentos.estado,
+        "apr_estrangeiras_restritas_a(" + atual.codigo + ", " +
+          argumentos.codigo + ")",
+        "Estrangeiras",
+        ""
+      )
+    }
+    "abrir" => {
+      seja argumentos = argumentos_metodo(estado, ["Texto"])
+      ok(
+        argumentos.estado,
+        "apr_estrangeiras_abrir(" + atual.codigo + ", " +
+          argumentos.codigo + ")",
+        "Resultado<BibliotecaEstrangeira,ErroEstrangeiro>",
+        ""
+      )
+    }
+    "falsas" => falhar(
+      estado,
+      "APR403",
+      "capacidade falsa só dentro de bloco teste"
+    )
+    _ => metodo_inexistente(estado, "Estrangeiras", nome)
+  }
+}
+
+função metodo_biblioteca(atual: Saida, nome: Texto, estado: Estado) -> Saida {
+  retorne caso nome {
+    "declarar" => {
+      seja argumentos = argumentos_metodo(estado, ["Texto", "Texto"])
+      ok(
+        argumentos.estado,
+        "apr_biblioteca_declarar(" + atual.codigo + ", " +
+          argumentos.codigo + ")",
+        "Resultado<FunçãoEstrangeira,ErroEstrangeiro>",
+        ""
+      )
+    }
+    "fechar" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "apr_biblioteca_fechar(" + atual.codigo + ")",
+        "Unidade",
+        ""
+      )
+    }
+    "nome" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "({ AprBibliotecaEstrangeira apr_bib = " + atual.codigo +
+          "; apr_bib.estado ? apr_bib.estado->nome : apr_texto_de(\"\"); })",
+        "Texto",
+        ""
+      )
+    }
+    "está_aberta" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "({ AprBibliotecaEstrangeira apr_bib = " + atual.codigo +
+          "; apr_bib.estado && apr_bib.estado->aberta; })",
+        "Lógico",
+        ""
+      )
+    }
+    _ => metodo_inexistente(estado, "BibliotecaEstrangeira", nome)
+  }
+}
+
+função metodo_funcao_estrangeira(
+  atual: Saida,
+  nome: Texto,
+  estado: Estado
+) -> Saida {
+  retorne caso nome {
+    "chamar" => {
+      seja argumentos = argumentos_metodo(estado, ["Lista<ValorEstrangeiro>"])
+      ok(
+        argumentos.estado,
+        "apr_funcao_chamar(" + atual.codigo + ", " + argumentos.codigo + ")",
+        "Resultado<ValorEstrangeiro,ErroEstrangeiro>",
+        ""
+      )
+    }
+    "nome" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "(" + atual.codigo + ".nome)", "Texto", "")
+    }
+    "assinatura" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "(" + atual.codigo + ".assinatura)", "Texto", "")
+    }
+    _ => metodo_inexistente(estado, "FunçãoEstrangeira", nome)
+  }
+}
+
+função metodo_valor_estrangeiro(
+  atual: Saida,
+  nome: Texto,
+  estado: Estado
+) -> Saida {
+  retorne caso nome {
+    "como_inteiro" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      seja registro_tipo = registrar_tipo_c(
+        argumentos.estado,
+        "Opcional<Inteiro>"
+      )
+      seja padrao = padrao_c(registro_tipo.estado, "Opcional<Inteiro>")
+      ok(
+        padrao.estado,
+        "({ AprValorEstrangeiro apr_valor = " + atual.codigo + "; " +
+          nome_c_tipo(padrao.estado, "Opcional<Inteiro>") +
+          " apr_saida = " + padrao.codigo +
+          "; if (apr_valor.tipo == 1) { apr_saida.tem = true; " +
+          "apr_saida.valor = apr_valor.inteiro; } apr_saida; })",
+        "Opcional<Inteiro>",
+        ""
+      )
+    }
+    "como_texto" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      seja registro_tipo = registrar_tipo_c(
+        argumentos.estado,
+        "Opcional<Texto>"
+      )
+      seja padrao = padrao_c(registro_tipo.estado, "Opcional<Texto>")
+      ok(
+        padrao.estado,
+        "({ AprValorEstrangeiro apr_valor = " + atual.codigo + "; " +
+          nome_c_tipo(padrao.estado, "Opcional<Texto>") +
+          " apr_saida = " + padrao.codigo +
+          "; if (apr_valor.tipo == 3 && apr_valor.ponteiro) { " +
+          "apr_saida.tem = true; apr_saida.valor = apr_valor.texto; } " +
+          "apr_saida; })",
+        "Opcional<Texto>",
+        ""
+      )
+    }
+    "como_octetos" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      seja registro_tipo = registrar_tipo_c(
+        argumentos.estado,
+        "Opcional<Octetos>"
+      )
+      seja padrao = padrao_c(registro_tipo.estado, "Opcional<Octetos>")
+      ok(
+        padrao.estado,
+        "({ AprValorEstrangeiro apr_valor = " + atual.codigo + "; " +
+          nome_c_tipo(padrao.estado, "Opcional<Octetos>") +
+          " apr_saida = " + padrao.codigo +
+          "; if (apr_valor.tipo == 4) { apr_saida.tem = true; " +
+          "apr_saida.valor = apr_valor.texto; } apr_saida; })",
+        "Opcional<Octetos>",
+        ""
+      )
+    }
+    "é_nulo" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "(" + atual.codigo + ".tipo == 0)",
+        "Lógico",
+        ""
+      )
+    }
+    "é_ponteiro" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "(" + atual.codigo + ".tipo == 5 || " + atual.codigo + ".tipo == 7)",
+        "Lógico",
+        ""
+      )
+    }
+    _ => metodo_inexistente(estado, "ValorEstrangeiro", nome)
+  }
+}
+
+função estatico_valor_estrangeiro(metodo: Saida) -> Saida {
+  seja estado = metodo.estado
+  retorne caso metodo.texto {
+    "de_inteiro" => {
+      seja argumentos = argumentos_metodo(estado, ["Inteiro"])
+      ok(
+        argumentos.estado,
+        "apr_valor_de_inteiro(" + argumentos.codigo + ")",
+        "ValorEstrangeiro",
+        metodo.texto
+      )
+    }
+    "de_texto" => {
+      seja argumentos = argumentos_metodo(estado, ["Texto"])
+      ok(
+        argumentos.estado,
+        "apr_valor_de_texto(" + argumentos.codigo + ")",
+        "ValorEstrangeiro",
+        metodo.texto
+      )
+    }
+    "de_octetos" => {
+      seja argumentos = argumentos_metodo(estado, ["Octetos"])
+      ok(
+        argumentos.estado,
+        "apr_valor_de_octetos(" + argumentos.codigo + ")",
+        "ValorEstrangeiro",
+        metodo.texto
+      )
+    }
+    "nulo" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(argumentos.estado, "apr_valor_nulo()", "ValorEstrangeiro", metodo.texto)
+    }
+    "unidade" => {
+      seja argumentos = argumentos_metodo(estado, Lista.vazia())
+      ok(
+        argumentos.estado,
+        "apr_valor_unidade()",
+        "ValorEstrangeiro",
+        metodo.texto
+      )
+    }
+    _ => metodo_inexistente(estado, "ValorEstrangeiro", metodo.texto)
   }
 }
 
@@ -4198,7 +4591,11 @@ função para_cada_bloco(
                 elemento,
                 temporario_nome.texto,
                 rotulo_avanco,
-                bloco.codigo
+                bloco.codigo + se bloco.texto == "" {
+                  ""
+                } senão {
+                  " " + bloco.texto + ";"
+                }
               )
               ler_comandos(
                 restaurado,
@@ -4242,7 +4639,7 @@ função codigo_para_cada(
       temporario_nome + "_indice < " + temporario_nome + ".qtd; " +
       temporario_nome + "_indice++) { " + declaracao_item + "((" +
       elemento_c + "*)" + temporario_nome + ".itens)[" + temporario_nome +
-      "_indice]; " + declaracao_indice + bloco_c + " } apr_unidade(); })"
+      "_indice]; " + declaracao_indice + bloco_c + " } apr_unidade(); });"
   } senão {
     "({ AprIntervalo " + temporario_nome + " = " + colecao.codigo +
       "; int64_t " + temporario_nome + "_atual = " + temporario_nome +
@@ -4253,7 +4650,7 @@ função codigo_para_cada(
       rotulo_avanco + ": ; " + temporario_nome +
       "_atual = apr_intervalo_avancar(" + temporario_nome + ", " +
       temporario_nome + "_atual); " + temporario_nome +
-      "_indice++; } apr_unidade(); })"
+      "_indice++; } apr_unidade(); });"
   }
 }
 
@@ -4712,6 +5109,12 @@ função construtores_de(estado: Estado, tipo_valor: Texto) -> Lista<Texto> {
       "FalhaDoSistema"
     ]
     "ErroDeAnálise" => ["FormatoInválido", "ForaDoIntervalo"]
+    "ErroDeTexto" => ["NãoÉUtf8", "ForaDoIntervalo"]
+    "ErroEstrangeiro" => [
+      "BibliotecaNãoEncontrada", "SímboloNãoEncontrado",
+      "AssinaturaInválida", "ArgumentoInválido", "BilheteVencido",
+      "ForaDoAlcance", "FalhaEstrangeira"
+    ]
     _ => se especie_tipo(estado, base) == "variantes" {
       parametros_nomes_de(corpo_tipo(estado, base))
     } senão {
@@ -4936,7 +5339,44 @@ função padrao_construtor(
             )
           }
         } senão {
-          se base == "ErroDeArquivo" ou base == "ErroDeAnálise" {
+          se base == "ErroDeTexto" {
+            seja indice = indice_de(
+              construtores_de(nome.estado, tipo_examinado),
+              construtor
+            )
+            se indice < 0 {
+              padrao_simples(
+                falhar(
+                  nome.estado,
+                  "APR207",
+                  "construtor não declarado em ErroDeTexto: '" +
+                    construtor + "'"
+                ).estado,
+                "false",
+                "",
+                ""
+              )
+            } senão {
+              se construtor == "ForaDoIntervalo" {
+                padrao_com_conteudo(
+                  nome,
+                  "Inteiro",
+                  examinado_c + ".valor",
+                  "(" + examinado_c + ".tipo == 1)",
+                  construtor
+                )
+              } senão {
+                padrao_simples(
+                  nome.estado,
+                  "(" + examinado_c + ".tipo == 0)",
+                  "",
+                  construtor
+                )
+              }
+            }
+          } senão {
+          se base == "ErroDeArquivo" ou base == "ErroDeAnálise" ou
+            base == "ErroEstrangeiro" {
             seja indice = indice_de(
               construtores_de(nome.estado, tipo_examinado),
               construtor
@@ -4978,6 +5418,7 @@ função padrao_construtor(
                 ""
               )
             }
+          }
           }
         }
       }
@@ -5356,7 +5797,8 @@ função nome_comum(nome: Saida, esperado: Texto) -> Saida {
           se [
             "Inteiro", "Lógico", "Texto", "Unidade", "Intervalo", "Lista",
             "Opcional", "Resultado", "ErroDeConta", "ErroDeArquivo",
-            "ErroDeAnálise"
+            "ErroDeAnálise", "Octetos", "ErroDeTexto", "ErroEstrangeiro",
+            "ValorEstrangeiro"
           ].conter(texto_nome) ou eh_capacidade(texto_nome) {
           nome_nucleo_primario(nome, esperado)
           } senão {
@@ -5906,6 +6348,56 @@ função estatico_nucleo(
             se tipo_nome == "Lista" e nome_metodo == "gerar" {
               lista_gerar(estado, esperado)
             } senão {
+              se tipo_nome == "Octetos" e nome_metodo == "de" {
+                seja argumentos = argumentos_metodo(
+                  estado,
+                  ["Lista<Inteiro>"]
+                )
+                ok(
+                  argumentos.estado,
+                  "apr_octetos_de(" + argumentos.codigo + ")",
+                  "Resultado<Octetos,ErroDeTexto>",
+                  nome_metodo
+                )
+              } senão {
+              se tipo_nome == "ValorEstrangeiro" {
+                estatico_valor_estrangeiro(metodo)
+              } senão {
+              se tipo_nome == "ErroDeTexto" {
+                seja indice = indice_de(
+                  construtores_de(estado, "ErroDeTexto"),
+                  nome_metodo
+                )
+                se indice < 0 {
+                  falhar(
+                    estado,
+                    "APR207",
+                    "construtor não declarado em ErroDeTexto: '" +
+                      nome_metodo + "'"
+                  )
+                } senão {
+                  se nome_metodo == "ForaDoIntervalo" {
+                    seja argumentos = argumentos_metodo(estado, ["Inteiro"])
+                    ok(
+                      argumentos.estado,
+                      "apr_erro_de_texto(1, " + argumentos.codigo + ")",
+                      "ErroDeTexto",
+                      nome_metodo
+                    )
+                  } senão {
+                    seja argumentos = argumentos_metodo(
+                      estado,
+                      Lista.vazia()
+                    )
+                    ok(
+                      argumentos.estado,
+                      "apr_erro_de_texto(0, 0)",
+                      "ErroDeTexto",
+                      nome_metodo
+                    )
+                  }
+                }
+              } senão {
               se tipo_nome == "ErroDeConta" {
                 seja indice = indice_de(
                   construtores_de(estado, "ErroDeConta"),
@@ -5928,7 +6420,8 @@ função estatico_nucleo(
                 }
               } senão {
                 se tipo_nome == "ErroDeArquivo" ou
-                  tipo_nome == "ErroDeAnálise" {
+                  tipo_nome == "ErroDeAnálise" ou
+                  tipo_nome == "ErroEstrangeiro" {
                   erro_texto_construtor(tipo_nome, metodo)
                 } senão {
                   se ["falsa", "falso", "falsos"].conter(nome_metodo) {
@@ -5941,6 +6434,9 @@ função estatico_nucleo(
                     metodo_inexistente(estado, tipo_nome, nome_metodo)
                   }
                 }
+              }
+              }
+              }
               }
             }
           }
@@ -6928,6 +7424,7 @@ função principal_c(estado: Estado) -> Texto {
         "Diário" => "apr_diario()"
         "Argumentos" => "apr_argumentos(argc, argv)"
         "LeituraDeArquivos" => "apr_arquivos(apr_texto_de(\"\"))"
+        "Estrangeiras" => "apr_estrangeiras_criar()"
         _ => "apr_arquivos(apr_texto_de(\"\"))"
       }
       argumentos = se posicao == 0 {
@@ -6938,10 +7435,10 @@ função principal_c(estado: Estado) -> Texto {
     }
     se retorno == "Unidade" {
       "int main(int argc, char **argv) { (void)argc; (void)argv; " +
-        "apr_fun_principal(" + argumentos + "); return 0; }\n"
+        "apr_pilha_ampliar(); apr_fun_principal(" + argumentos + "); return 0; }\n"
     } senão {
       "int main(int argc, char **argv) { (void)argc; (void)argv; " +
-        nome_c_tipo(estado, retorno) + " apr_saida = apr_fun_principal(" +
+        "apr_pilha_ampliar(); " + nome_c_tipo(estado, retorno) + " apr_saida = apr_fun_principal(" +
         argumentos + "); if (apr_saida.certo) return 0; " +
         imprimir_erro_c(estado, segundo_argumento(retorno), "apr_saida.erro") +
         " return 1; }\n"
@@ -6980,7 +7477,7 @@ público função analisar_fonte(fonte: Texto) -> ResultadoMotor {
         } senão {
           ResultadoMotor {
             válido: verdadeiro,
-            código_c: runtime_c() + pilha_c() + "\n" +
+            código_c: runtime_c() + runtime_estrangeiro_c() + pilha_c() + "\n" +
               funcoes.estado.tipos_c_codigos.juntar("\n") + "\n" +
               constantes_c(funcoes.estado) +
               prototipos_c(funcoes.estado) + "\n" + funcoes.codigo + "\n" +
@@ -7025,6 +7522,11 @@ função imprimir_erro_c(
       expressao_c + ".detalhe.qtd, " + expressao_c + ".detalhe.dados);"
     "ErroDeConta" => "fprintf(stderr, \"erro: %s\\n\", " +
       "apr_nome_erro_conta(" + expressao_c + "));"
+    "ErroDeTexto" => "fprintf(stderr, \"erro: %s\\n\", " +
+      "apr_nome_erro_de_texto(" + expressao_c + ".tipo));"
+    "ErroEstrangeiro" => "fprintf(stderr, \"erro: %s(%.*s)\\n\", " +
+      "apr_nome_erro_estrangeiro(" + expressao_c + ".tipo), (int)" +
+      expressao_c + ".detalhe.qtd, " + expressao_c + ".detalhe.dados);"
     "Texto" => "fprintf(stderr, \"erro: %.*s\\n\", (int)" + expressao_c +
       ".qtd, " + expressao_c + ".dados);"
     "Inteiro" => "fprintf(stderr, \"erro: %lld\\n\", (long long)" +
@@ -7067,18 +7569,24 @@ função imprimir_variante_c(
     escapar_c(tipo_erro) + "\\n\"); break; }"
 }
 
+função runtime_estrangeiro_c() -> Texto {
+  retorne "// Octetos e estrangeiras no subconjunto do motor (ponto fixo).\n// Octetos mora na mesma representação de Texto (dados+qtd);\n// ErroDeTexto e ErroEstrangeiro têm representação própria.\ntypedef struct { int64_t tipo; int64_t valor; } AprErroDeTexto;\nstatic AprErroDeTexto apr_erro_de_texto(int64_t tipo, int64_t valor) {\n  return (AprErroDeTexto){tipo, valor};\n}\nstatic bool apr_erro_de_texto_igual(AprErroDeTexto a, AprErroDeTexto b) {\n  return a.tipo == b.tipo && a.valor == b.valor;\n}\nstatic const char *apr_nome_erro_de_texto(int64_t tipo) {\n  return tipo == 1 ? \"ForaDoIntervalo\" : \"NãoÉUtf8\";\n}\ntypedef struct { bool certo; AprTexto valor; AprErroDeTexto erro; }\n  AprResOctetosErroTexto;\ntypedef struct { bool certo; AprTexto valor; AprErroDeTexto erro; }\n  AprResTextoErroTexto;\nstatic bool igual_AprResOctetosErroTexto(AprResOctetosErroTexto a,\n                                         AprResOctetosErroTexto b) {\n  return a.certo == b.certo && (a.certo ? apr_texto_igual(a.valor, b.valor)\n    : apr_erro_de_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResTextoErroTexto(AprResTextoErroTexto a,\n                                       AprResTextoErroTexto b) {\n  return a.certo == b.certo && (a.certo ? apr_texto_igual(a.valor, b.valor)\n    : apr_erro_de_texto_igual(a.erro, b.erro));\n}\nstatic AprResTextoErroTexto apr_octetos_para_texto(AprTexto octetos) {\n  AprResTextoErroTexto r; r.certo = false; r.valor = apr_texto_de(\"\");\n  r.erro = apr_erro_de_texto(0, 0);\n  if (!apr_utf8_valido((unsigned char*)octetos.dados, octetos.qtd)) return r;\n  r.certo = true; r.valor = octetos; return r;\n}\nstatic AprResOctetosErroTexto apr_octetos_de(AprLista numeros) {\n  AprResOctetosErroTexto r; r.certo = false; r.valor = apr_texto_de(\"\");\n  r.erro = apr_erro_de_texto(0, 0);\n  char *dados = apr_alocar((size_t)numeros.qtd + 1);\n  for (int64_t i = 0; i < numeros.qtd; i++) {\n    int64_t v = ((int64_t*)numeros.itens)[i];\n    if (v < 0 || v > 255) {\n      free(dados); r.erro = apr_erro_de_texto(1, v); return r;\n    }\n    dados[i] = (char)v;\n  }\n  dados[numeros.qtd] = 0;\n  r.certo = true;\n  r.valor = apr_texto_de_partes(dados, numeros.qtd);\n  free(dados);\n  return r;\n}\nstatic AprTexto apr_octetos_fatiar(AprTexto octetos, int64_t inicio,\n                                   int64_t fim) {\n  inicio = apr_prender(inicio, 0, octetos.qtd);\n  fim = apr_prender(fim, 0, octetos.qtd);\n  if (fim <= inicio) return apr_texto_de(\"\");\n  return apr_texto_de_partes(octetos.dados + inicio, fim - inicio);\n}\n#include <dlfcn.h>\ntypedef struct { AprLista permitidas; bool restrita; } AprEstrangeiras;\ntypedef struct AprBibEstado {\n  void *handle; AprTexto nome; bool aberta; int64_t geracao;\n} AprBibEstado;\ntypedef struct { AprBibEstado *estado; } AprBibliotecaEstrangeira;\ntypedef struct {\n  AprBibEstado *biblioteca; int64_t geracao; void *simbolo;\n  AprTexto nome; AprTexto assinatura;\n  int64_t retorno; int64_t qtd_params; int64_t params[8];\n} AprFuncaoEstrangeira;\ntypedef struct {\n  int64_t tipo; int64_t inteiro; double flutuante; AprTexto texto;\n  void *ponteiro; AprBibEstado *biblioteca; int64_t geracao;\n} AprValorEstrangeiro;\ntypedef AprErroTexto AprErroEstrangeiro;\ntypedef struct { bool certo; AprBibliotecaEstrangeira valor;\n  AprErroEstrangeiro erro; } AprResBibliotecaEstrangeiro;\ntypedef struct { bool certo; AprFuncaoEstrangeira valor;\n  AprErroEstrangeiro erro; } AprResFuncaoEstrangeiro;\ntypedef struct { bool certo; AprValorEstrangeiro valor;\n  AprErroEstrangeiro erro; } AprResValorEstrangeiro;\nstatic const char *apr_nome_erro_estrangeiro(int64_t tipo) {\n  static const char *nomes[] = {\"BibliotecaNãoEncontrada\",\n    \"SímboloNãoEncontrado\", \"AssinaturaInválida\", \"ArgumentoInválido\",\n    \"BilheteVencido\", \"ForaDoAlcance\", \"FalhaEstrangeira\"};\n  return (tipo >= 0 && tipo < 7) ? nomes[tipo] : \"FalhaEstrangeira\";\n}\nstatic AprEstrangeiras apr_estrangeiras_criar(void) {\n  return (AprEstrangeiras){apr_lista_vazia((int64_t)sizeof(AprTexto)), false};\n}\nstatic AprEstrangeiras apr_estr" +
+    "angeiras_restritas_a(AprEstrangeiras cap,\n                                                    AprLista nomes) {\n  AprEstrangeiras r;\n  r.permitidas = apr_lista_vazia((int64_t)sizeof(AprTexto));\n  r.restrita = true;\n  for (int64_t i = 0; i < nomes.qtd; i++) {\n    AprTexto nome = ((AprTexto*)nomes.itens)[i];\n    bool dentro = !cap.restrita;\n    for (int64_t j = 0; !dentro && j < cap.permitidas.qtd; j++)\n      dentro = apr_texto_igual(((AprTexto*)cap.permitidas.itens)[j], nome);\n    if (dentro) r.permitidas = apr_lista_acrescentar(r.permitidas, &nome);\n  }\n  return r;\n}\nstatic bool apr_estrangeiro_igual_biblioteca(AprBibliotecaEstrangeira a,\n                                             AprBibliotecaEstrangeira b) {\n  return a.estado == b.estado;\n}\nstatic bool apr_estrangeiro_igual_funcao(AprFuncaoEstrangeira a,\n                                         AprFuncaoEstrangeira b) {\n  return a.biblioteca == b.biblioteca && a.simbolo == b.simbolo &&\n    apr_texto_igual(a.assinatura, b.assinatura);\n}\nstatic bool apr_estrangeiro_igual_valor(AprValorEstrangeiro a,\n                                        AprValorEstrangeiro b) {\n  return a.tipo == b.tipo && a.inteiro == b.inteiro &&\n    a.ponteiro == b.ponteiro && apr_texto_igual(a.texto, b.texto);\n}\nstatic bool igual_AprResBibliotecaEstrangeiro(\n    AprResBibliotecaEstrangeiro a, AprResBibliotecaEstrangeiro b) {\n  return a.certo == b.certo && (a.certo\n    ? apr_estrangeiro_igual_biblioteca(a.valor, b.valor)\n    : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResFuncaoEstrangeiro(AprResFuncaoEstrangeiro a,\n                                          AprResFuncaoEstrangeiro b) {\n  return a.certo == b.certo && (a.certo\n    ? apr_estrangeiro_igual_funcao(a.valor, b.valor)\n    : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResValorEstrangeiro(AprResValorEstrangeiro a,\n                                         AprResValorEstrangeiro b) {\n  return a.certo == b.certo && (a.certo\n    ? apr_estrangeiro_igual_valor(a.valor, b.valor)\n    : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic AprResBibliotecaEstrangeiro apr_estrangeiras_abrir(\n    AprEstrangeiras cap, AprTexto nome_apr) {\n  AprResBibliotecaEstrangeiro r; r.certo = false;\n  r.valor = (AprBibliotecaEstrangeira){NULL};\n  r.erro = apr_erro_texto(0, nome_apr);\n  char *nome = apr_alocar((size_t)nome_apr.qtd + 1);\n  memcpy(nome, nome_apr.dados, (size_t)nome_apr.qtd);\n  nome[nome_apr.qtd] = 0;\n  bool simples = nome[0] != 0 && !strstr(nome, \"..\");\n  for (const char *p = nome; simples && *p; p++) {\n    char c = *p;\n    simples = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||\n      (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '+' || c == '-';\n  }\n  if (!simples) { r.erro = apr_erro_texto(5, nome_apr); free(nome); return r; }\n  if (cap.restrita) {\n    bool dentro = false;\n    for (int64_t i = 0; i < cap.permitidas.qtd; i++)\n      dentro = dentro ||\n        apr_texto_igual(((AprTexto*)cap.permitidas.itens)[i], nome_apr);\n    if (!dentro) { r.erro = apr_erro_texto(5, nome_apr); free(nome); return r; }\n  }\n  char candidatos[4][512];\n  snprintf(candidatos[0], 512, \"%s\", nome);\n  snprintf(candidatos[1], 512, \"lib%s\", nome);\n  snprintf(candidatos[2], 512, \"lib%s.so\", nome);\n  snprintf(candidatos[3], 512, \"lib%s.so.6\", nome);\n  void *handle = NULL;\n  for (int i = 0; i < 4 && !handle; i++)\n    handle = dlopen(candidatos[i], RTLD_NOW | RTLD_LOCAL);\n  free(nome);\n  if (!handle) return r;\n  AprBibEstado *estado = apr_alocar(sizeof *estado);\n  estado->handle = handle; estado->nome = nome_apr;\n  estado->aberta = true; estado->geracao = 1;\n  r.certo = true;\n  r.valor = (AprBibliotecaEstrangeira){estado};\n  return r;\n}\nstatic AprUnidade apr_biblioteca_fechar(AprBibliotecaEstrangeira bib) {\n  if (bib.estado && bib.estado->aberta) {\n    bib.estado->aberta = false;\n    bib.estado->geracao++;\n    if (bib.estado->handle) dlclose(bib.estado->handle);\n    bib.estado->handle = NULL;\n  }\n  return apr_unidade();\n}\nstatic int64_t apr" +
+    "_tipo_estrangeiro(const char *nome, int64_t qtd) {\n  struct { const char *nome; int64_t codigo; } tipos[] = {\n    {\"unidade\", 0}, {\"inteiro\", 1}, {\"inteiro32\", 2}, {\"flutuante\", 3},\n    {\"texto\", 4}, {\"octetos\", 5}, {\"ponteiro\", 6}};\n  for (int i = 0; i < 7; i++)\n    if ((int64_t)strlen(tipos[i].nome) == qtd &&\n        memcmp(nome, tipos[i].nome, (size_t)qtd) == 0)\n      return tipos[i].codigo;\n  return -1;\n}\nstatic AprResFuncaoEstrangeiro apr_biblioteca_declarar(\n    AprBibliotecaEstrangeira bib, AprTexto nome, AprTexto assinatura) {\n  AprResFuncaoEstrangeiro r; r.certo = false;\n  memset(&r.valor, 0, sizeof r.valor);\n  r.erro = apr_erro_texto(2, assinatura);\n  if (!bib.estado || !bib.estado->aberta) {\n    r.erro = apr_erro_texto(4, nome); return r;\n  }\n  const char *s = assinatura.dados;\n  int64_t qtd = assinatura.qtd;\n  int64_t abre = -1;\n  for (int64_t i = 0; i < qtd; i++) if (s[i] == '(') { abre = i; break; }\n  if (abre <= 0 || qtd == 0 || s[qtd - 1] != ')') return r;\n  int64_t retorno = apr_tipo_estrangeiro(s, abre);\n  if (retorno < 0 || retorno == 5) return r;\n  int64_t params[8]; int64_t qtd_params = 0;\n  int64_t inicio = abre + 1;\n  if (inicio < qtd - 1) {\n    for (int64_t i = inicio; i <= qtd - 1; i++) {\n      if (i == qtd - 1 || s[i] == ',') {\n        if (qtd_params >= 8) return r;\n        int64_t tipo = apr_tipo_estrangeiro(s + inicio, i - inicio);\n        if (tipo <= 0) return r;\n        params[qtd_params++] = tipo;\n        inicio = i + 1;\n      }\n    }\n  }\n  char *nome_c = apr_alocar((size_t)nome.qtd + 1);\n  memcpy(nome_c, nome.dados, (size_t)nome.qtd);\n  nome_c[nome.qtd] = 0;\n  dlerror();\n  void *simbolo = dlsym(bib.estado->handle, nome_c);\n  free(nome_c);\n  if (!simbolo) { r.erro = apr_erro_texto(1, nome); return r; }\n  r.certo = true;\n  r.valor.biblioteca = bib.estado;\n  r.valor.geracao = bib.estado->geracao;\n  r.valor.simbolo = simbolo;\n  r.valor.nome = nome;\n  r.valor.assinatura = assinatura;\n  r.valor.retorno = retorno;\n  r.valor.qtd_params = qtd_params;\n  for (int64_t i = 0; i < qtd_params; i++) r.valor.params[i] = params[i];\n  return r;\n}\nstatic AprValorEstrangeiro apr_valor_estrangeiro_base(int64_t tipo) {\n  AprValorEstrangeiro v; memset(&v, 0, sizeof v);\n  v.tipo = tipo; v.texto = apr_texto_de(\"\");\n  return v;\n}\nstatic AprValorEstrangeiro apr_valor_de_inteiro(int64_t n) {\n  AprValorEstrangeiro v = apr_valor_estrangeiro_base(1);\n  v.inteiro = n; return v;\n}\nstatic AprValorEstrangeiro apr_valor_de_texto(AprTexto texto) {\n  AprValorEstrangeiro v = apr_valor_estrangeiro_base(3);\n  v.texto = texto; return v;\n}\nstatic AprValorEstrangeiro apr_valor_de_octetos(AprTexto octetos) {\n  AprValorEstrangeiro v = apr_valor_estrangeiro_base(4);\n  v.texto = octetos; return v;\n}\nstatic AprValorEstrangeiro apr_valor_nulo(void) {\n  return apr_valor_estrangeiro_base(0);\n}\nstatic AprValorEstrangeiro apr_valor_unidade(void) {\n  return apr_valor_estrangeiro_base(6);\n}\nstatic AprResValorEstrangeiro apr_funcao_chamar(\n    AprFuncaoEstrangeira funcao, AprLista argumentos) {\n  AprResValorEstrangeiro r; r.certo = false;\n  r.valor = apr_valor_nulo();\n  r.erro = apr_erro_texto(3, funcao.nome);\n  if (!funcao.biblioteca || !funcao.biblioteca->aberta ||\n      funcao.geracao != funcao.biblioteca->geracao) {\n    r.erro = apr_erro_texto(4, funcao.nome); return r;\n  }\n  if (argumentos.qtd != funcao.qtd_params) return r;\n  if (funcao.retorno == 3) {\n    r.erro = apr_erro_texto(2, funcao.assinatura); return r;\n  }\n  uint64_t args[8] = {0};\n  for (int64_t i = 0; i < funcao.qtd_params; i++) {\n    AprValorEstrangeiro v = ((AprValorEstrangeiro*)argumentos.itens)[i];\n    switch (funcao.params[i]) {\n      case 1: case 2:\n        if (v.tipo != 1) return r;\n        args[i] = (uint64_t)v.inteiro; break;\n      case 4:\n        if (v.tipo != 3) return r;\n        args[i] = (uint64_t)(uintptr_t)v.texto.dados; break;\n      case 5:\n        if (v.tipo != 4) return r;\n        args[i] = (uint64_t)(uintptr_t)v.texto.dados; break;\n      case 6:\n        if (v.tipo =" +
+    "= 0) args[i] = 0;\n        else if (v.tipo == 5 || v.tipo == 7)\n          args[i] = (uint64_t)(uintptr_t)v.ponteiro;\n        else if (v.tipo == 3 || v.tipo == 4)\n          args[i] = (uint64_t)(uintptr_t)v.texto.dados;\n        else return r;\n        break;\n      default:\n        r.erro = apr_erro_texto(2, funcao.assinatura); return r;\n    }\n  }\n  uint64_t retorno_bruto = 0;\n  void *simbolo = funcao.simbolo;\n  switch (funcao.qtd_params) {\n    case 0: retorno_bruto = ((uint64_t (*)(void))simbolo)(); break;\n    case 1: retorno_bruto = ((uint64_t (*)(uint64_t))simbolo)(args[0]); break;\n    case 2: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t))simbolo)(\n      args[0], args[1]); break;\n    case 3: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t))\n      simbolo)(args[0], args[1], args[2]); break;\n    case 4: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t,\n      uint64_t))simbolo)(args[0], args[1], args[2], args[3]); break;\n    case 5: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t,\n      uint64_t, uint64_t))simbolo)(args[0], args[1], args[2], args[3],\n      args[4]); break;\n    case 6: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t,\n      uint64_t, uint64_t, uint64_t))simbolo)(args[0], args[1], args[2],\n      args[3], args[4], args[5]); break;\n    case 7: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t,\n      uint64_t, uint64_t, uint64_t, uint64_t))simbolo)(args[0], args[1],\n      args[2], args[3], args[4], args[5], args[6]); break;\n    default: retorno_bruto = ((uint64_t (*)(uint64_t, uint64_t, uint64_t,\n      uint64_t, uint64_t, uint64_t, uint64_t, uint64_t))simbolo)(args[0],\n      args[1], args[2], args[3], args[4], args[5], args[6], args[7]); break;\n  }\n  r.certo = true;\n  switch (funcao.retorno) {\n    case 0: r.valor = apr_valor_unidade(); break;\n    case 1: r.valor = apr_valor_de_inteiro((int64_t)retorno_bruto); break;\n    case 2: r.valor = apr_valor_de_inteiro((int32_t)retorno_bruto); break;\n    case 4: {\n      const char *texto = (const char*)(uintptr_t)retorno_bruto;\n      r.valor = apr_valor_estrangeiro_base(3);\n      r.valor.ponteiro = (void*)texto;\n      r.valor.texto = texto ? apr_texto_de(texto) : apr_texto_de(\"\");\n      break;\n    }\n    case 6: {\n      r.valor = apr_valor_estrangeiro_base(\n        retorno_bruto ? 5 : 0);\n      r.valor.ponteiro = (void*)(uintptr_t)retorno_bruto;\n      r.valor.biblioteca = funcao.biblioteca;\n      r.valor.geracao = funcao.geracao;\n      break;\n    }\n    default: r.certo = false;\n      r.erro = apr_erro_texto(2, funcao.assinatura); break;\n  }\n  return r;\n}\ntypedef struct { bool certo; AprTexto valor; AprErroTexto erro; }\n  AprResOctetosArquivo;\nstatic bool igual_AprResOctetosArquivo(AprResOctetosArquivo a,\n                                       AprResOctetosArquivo b) {\n  return a.certo == b.certo && (a.certo ? apr_texto_igual(a.valor, b.valor)\n    : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic AprResOctetosArquivo apr_ler_octetos(AprTexto raiz, AprTexto caminho) {\n  AprResOctetosArquivo r; r.certo = false; r.valor = apr_texto_de(\"\");\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n    free(resolvido); return r;\n  }\n  if (S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  FILE *arquivo = fopen(resolvido, \"rb\");\n  free(resolvido);\n  if (!arquivo) { r.erro = apr_erro_texto(apr_erro_de_errno(), caminho); return r; }\n  size_t capacidade = 8192, qtd = 0;\n  char *dados = apr_alocar(capacidade);\n  for (;;) {\n    if (qtd == capacidade) {\n      capacidade *= 2; dados = realloc(dados, capacidade);\n      if (!dados) exit(1);\n    }\n    size_t lido = fread(dados + qtd, 1, capacidade - qtd, arquivo);\n    qtd += lido;\n    if (lido == 0) break;\n  }\n  fclo" +
+    "se(arquivo);\n  r.certo = true;\n  r.valor = apr_texto_de_partes(dados, (int64_t)qtd);\n  free(dados);\n  return r;\n}\nstatic AprResUnidadeArquivo apr_escrever_octetos(AprTexto raiz,\n    AprTexto caminho, AprTexto conteudo) {\n  return apr_escrever_texto(raiz, caminho, conteudo);\n}\n"
+}
+
 função runtime_c() -> Texto {
-  retorne "// C gerado pelo motor nativo da Aprumo (fatia 23).\n// Representação: fileira com cópia ao acrescentar, sem\n// árvore, selo nem lenhador. Semântica igual à do\n// interpretador no subconjunto; desempenho de montagem\n// grande não é o da árvore.\n#define _POSIX_C_SOURCE 200809L\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <dirent.h>\n#include <errno.h>\n#include <limits.h>\n#include <sys/stat.h>\n#include <unistd.h>\n\ntypedef struct { char *dados; int64_t qtd; } AprTexto;\ntypedef struct { char marcador; } AprUnidade;\ntypedef struct { void *itens; int64_t qtd; int64_t capacidade; int64_t tamanho; } AprLista;\ntypedef struct { int64_t inicio; int64_t fim; int64_t passo; } AprIntervalo;\ntypedef struct { int64_t tipo; AprTexto detalhe; } AprErroTexto;\ntypedef struct { char marcador; } AprDiario;\ntypedef struct { AprLista itens; } AprArgumentos;\ntypedef struct { AprTexto raiz; } AprArquivos;\ntypedef struct { bool certo; int64_t valor; int64_t erro; } AprResInteiroConta;\ntypedef struct { bool certo; AprTexto valor; AprErroTexto erro; } AprResTextoArquivo;\ntypedef struct { bool certo; AprUnidade valor; AprErroTexto erro; } AprResUnidadeArquivo;\ntypedef struct { bool certo; AprLista valor; AprErroTexto erro; } AprResListaTextoArquivo;\ntypedef struct { bool certo; int64_t valor; AprErroTexto erro; } AprResInteiroAnalise;\n\nstatic void *apr_alocar(size_t qtd) {\n  void *p = malloc(qtd ? qtd : 1);\n  if (!p) { fprintf(stderr, \"erro APR602\\n  memória esgotada\\n\"); exit(1); }\n  return p;\n}\nstatic AprUnidade apr_unidade(void) { return (AprUnidade){0}; }\nstatic AprTexto apr_texto_de_partes(const char *dados, int64_t qtd) {\n  AprTexto t; t.dados = apr_alocar((size_t)qtd + 1); t.qtd = qtd;\n  if (qtd > 0) memcpy(t.dados, dados, (size_t)qtd);\n  t.dados[qtd] = 0; return t;\n}\nstatic AprTexto apr_texto_de(const char *dados) {\n  return apr_texto_de_partes(dados, (int64_t)strlen(dados));\n}\nstatic AprTexto apr_texto_concatenar(AprTexto a, AprTexto b) {\n  AprTexto t; t.qtd = a.qtd + b.qtd; t.dados = apr_alocar((size_t)t.qtd + 1);\n  memcpy(t.dados, a.dados, (size_t)a.qtd);\n  memcpy(t.dados + a.qtd, b.dados, (size_t)b.qtd);\n  t.dados[t.qtd] = 0; return t;\n}\nstatic bool apr_texto_igual(AprTexto a, AprTexto b) {\n  return a.qtd == b.qtd && memcmp(a.dados, b.dados, (size_t)a.qtd) == 0;\n}\nstatic int64_t apr_texto_comparar(AprTexto a, AprTexto b) {\n  int64_t menor = a.qtd < b.qtd ? a.qtd : b.qtd;\n  int c = memcmp(a.dados, b.dados, (size_t)menor);\n  if (c != 0) return c < 0 ? -1 : 1;\n  if (a.qtd == b.qtd) return 0;\n  return a.qtd < b.qtd ? -1 : 1;\n}\nstatic int64_t apr_texto_quantidade(AprTexto t) {\n  int64_t qtd = 0;\n  for (int64_t i = 0; i < t.qtd; i++)\n    if (((unsigned char)t.dados[i] & 0xC0) != 0x80) qtd++;\n  return qtd;\n}\nstatic AprTexto apr_texto_aparar(AprTexto t) {\n  int64_t i = 0, f = t.qtd;\n  while (i < f && (t.dados[i] == ' ' || t.dados[i] == '\\t' ||\n         t.dados[i] == '\\n' || t.dados[i] == '\\r')) i++;\n  while (f > i && (t.dados[f-1] == ' ' || t.dados[f-1] == '\\t' ||\n" +
-    "         t.dados[f-1] == '\\n' || t.dados[f-1] == '\\r')) f--;\n  return apr_texto_de_partes(t.dados + i, f - i);\n}\nstatic bool apr_texto_conter(AprTexto t, AprTexto trecho) {\n  if (trecho.qtd == 0) return true;\n  if (trecho.qtd > t.qtd) return false;\n  for (int64_t i = 0; i + trecho.qtd <= t.qtd; i++)\n    if (memcmp(t.dados + i, trecho.dados, (size_t)trecho.qtd) == 0) return true;\n  return false;\n}\nstatic AprLista apr_lista_vazia(int64_t tamanho) {\n  return (AprLista){NULL, 0, 0, tamanho};\n}\nstatic AprLista apr_lista_copiar(AprLista a) {\n  AprLista r = a;\n  if (a.qtd > 0) {\n    r.itens = apr_alocar((size_t)(a.qtd * a.tamanho));\n    memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n    r.capacidade = a.qtd;\n  } else { r.itens = NULL; r.capacidade = 0; }\n  return r;\n}\nstatic AprLista apr_lista_de(int64_t tamanho, int64_t qtd, void *itens) {\n  AprLista r = {itens, qtd, qtd, tamanho};\n  return apr_lista_copiar(r);\n}\nstatic AprLista apr_lista_acrescentar(AprLista a, void *valor) {\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd + 1; r.capacidade = r.qtd;\n  r.itens = apr_alocar((size_t)(r.qtd * r.tamanho));\n  if (a.qtd > 0) memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n  memcpy((char*)r.itens + a.qtd * a.tamanho, valor, (size_t)a.tamanho);\n  return r;\n}\nstatic AprLista apr_lista_concatenar(AprLista a, AprLista b) {\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd + b.qtd;\n  r.capacidade = r.qtd;\n  r.itens = r.qtd ? apr_alocar((size_t)(r.qtd * r.tamanho)) : NULL;\n  if (a.qtd > 0) memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n  if (b.qtd > 0) memcpy((char*)r.itens + a.qtd * a.tamanho, b.itens,\n                         (size_t)(b.qtd * b.tamanho));\n  return r;\n}\nstatic int64_t apr_prender(int64_t v, int64_t minimo, int64_t maximo) {\n  if (v < minimo) return minimo;\n  if (v > maximo) return maximo;\n  return v;\n}\nstatic AprLista apr_lista_fatiar(AprLista a, int64_t inicio, int64_t fim) {\n  inicio = apr_prender(inicio, 0, a.qtd);\n  fim = apr_prender(fim, 0, a.qtd);\n  if (fim <= inicio) return apr_lista_vazia(a.tamanho);\n  AprLista r; r.tamanho = a.tamanho; r.qtd = fim - inicio;\n  r.capacidade = r.qtd;\n  r.itens = apr_alocar((size_t)(r.qtd * r.tamanho));\n  memcpy(r.itens, (char*)a.itens + inicio * a.tamanho,\n         (size_t)(r.qtd * a.tamanho));\n  return r;\n}\nstatic AprLista apr_lista_inverter(AprLista a) {\n  AprLista r = apr_lista_copiar(a);\n  for (int64_t i = 0; i < a.qtd; i++)\n    memcpy((char*)r.itens + i * a.tamanho,\n           (char*)a.itens + (a.qtd - 1 - i) * a.tamanho, (size_t)a.tamanho);\n  return r;\n}\nstatic bool apr_lista_definir(AprLista a, int64_t indice, void *valor,\n                              AprLista *saida) {\n  if (indice < 0 || indice >= a.qtd) return false;\n  *saida = apr_lista_copiar(a);\n  memcpy((char*)saida->itens + indice * a.tamanho, valor, (size_t)a.tamanho);\n  return true;\n}\nstatic bool apr_lista_inserir(AprLista a, int64_t indice, void *valor,\n                              AprLista *saida) {\n  if (indice < 0 || indice > a.qtd) return false;\n" +
-    "  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd + 1; r.capacidade = r.qtd;\n  r.itens = apr_alocar((size_t)(r.qtd * r.tamanho));\n  if (indice > 0) memcpy(r.itens, a.itens, (size_t)(indice * a.tamanho));\n  memcpy((char*)r.itens + indice * a.tamanho, valor, (size_t)a.tamanho);\n  if (a.qtd > indice)\n    memcpy((char*)r.itens + (indice + 1) * a.tamanho,\n           (char*)a.itens + indice * a.tamanho,\n           (size_t)((a.qtd - indice) * a.tamanho));\n  *saida = r; return true;\n}\nstatic bool apr_lista_remover_em(AprLista a, int64_t indice, AprLista *saida) {\n  if (indice < 0 || indice >= a.qtd) return false;\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd - 1; r.capacidade = r.qtd;\n  r.itens = r.qtd ? apr_alocar((size_t)(r.qtd * r.tamanho)) : NULL;\n  if (indice > 0) memcpy(r.itens, a.itens, (size_t)(indice * a.tamanho));\n  if (a.qtd - indice - 1 > 0)\n    memcpy((char*)r.itens + indice * a.tamanho,\n           (char*)a.itens + (indice + 1) * a.tamanho,\n           (size_t)((a.qtd - indice - 1) * a.tamanho));\n  *saida = r; return true;\n}\nstatic AprLista apr_texto_separar(AprTexto t, AprTexto separador) {\n  AprLista r = apr_lista_vazia((int64_t)sizeof(AprTexto));\n  if (separador.qtd == 0) return apr_lista_acrescentar(r, &t);\n  int64_t inicio = 0;\n  for (int64_t i = 0; i + separador.qtd <= t.qtd; i++) {\n    if (memcmp(t.dados + i, separador.dados, (size_t)separador.qtd) == 0) {\n      AprTexto parte = apr_texto_de_partes(t.dados + inicio, i - inicio);\n      r = apr_lista_acrescentar(r, &parte);\n      i += separador.qtd - 1;\n      inicio = i + 1;\n    }\n  }\n  AprTexto resto = apr_texto_de_partes(t.dados + inicio, t.qtd - inicio);\n  return apr_lista_acrescentar(r, &resto);\n}\nstatic AprTexto apr_texto_juntar(AprLista itens, AprTexto separador) {\n  AprTexto r = apr_texto_de(\"\");\n  for (int64_t i = 0; i < itens.qtd; i++) {\n    if (i > 0) r = apr_texto_concatenar(r, separador);\n    r = apr_texto_concatenar(r, ((AprTexto*)itens.itens)[i]);\n  }\n  return r;\n}\nstatic AprTexto apr_inteiro_para_texto(int64_t v) {\n  char buffer[32];\n  snprintf(buffer, sizeof buffer, \"%lld\", (long long)v);\n  return apr_texto_de(buffer);\n}\nstatic AprTexto apr_logico_para_texto(bool v) {\n  return apr_texto_de(v ? \"verdadeiro\" : \"falso\");\n}\nstatic uint64_t apr_finalizador(uint64_t x) {\n  x = (x ^ (x >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);\n  x = (x ^ (x >> 27)) * UINT64_C(0x94D049BB133111EB);\n  return x ^ (x >> 31);\n}\nstatic int64_t apr_inteiro_selo(int64_t v) {\n  uint64_t x = (uint64_t)v + UINT64_C(0x9E3779B97F4A7C15);\n  return (int64_t)apr_finalizador(x);\n}\nstatic int64_t apr_texto_selo(AprTexto t) {\n  uint64_t x = UINT64_C(1469598103934665603);\n  for (int64_t i = 0; i < t.qtd; i++) {\n    x ^= (unsigned char)t.dados[i];\n    x *= UINT64_C(1099511628211);\n  }\n  return (int64_t)apr_finalizador(x);\n}\nstatic AprErroTexto apr_erro_texto(int64_t tipo, AprTexto detalhe) {\n  return (AprErroTexto){tipo, detalhe};\n}\nstatic bool apr_erro_texto_igual(AprErroTexto a, AprErroTexto b) {\n  return a.tipo == b.tipo && apr_texto_igual(a.detalhe, b.detalhe);\n" +
-    "}\nstatic const char *apr_nome_erro_arquivo(int64_t tipo) {\n  static const char *nomes[] = {\"NãoEncontrado\", \"SemPermissão\",\n    \"ForaDoAlcance\", \"NãoÉTexto\", \"FalhaDoSistema\"};\n  return (tipo >= 0 && tipo < 5) ? nomes[tipo] : \"FalhaDoSistema\";\n}\nstatic const char *apr_nome_erro_analise(int64_t tipo) {\n  return tipo == 1 ? \"ForaDoIntervalo\" : \"FormatoInválido\";\n}\nstatic const char *apr_nome_erro_conta(int64_t tipo) {\n  static const char *nomes[] = {\"Estouro\", \"DivisãoPorZero\", \"NãoÉInteiro\",\n    \"IntervaloVazio\", \"NãoÉDecimal\"};\n  return (tipo >= 0 && tipo < 5) ? nomes[tipo] : \"Estouro\";\n}\nstatic bool igual_AprResInteiroConta(AprResInteiroConta a, AprResInteiroConta b) {\n  return a.certo == b.certo && (a.certo ? a.valor == b.valor : a.erro == b.erro);\n}\nstatic bool igual_AprResTextoArquivo(AprResTextoArquivo a, AprResTextoArquivo b) {\n  return a.certo == b.certo && (a.certo ? apr_texto_igual(a.valor, b.valor)\n                                         : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResUnidadeArquivo(AprResUnidadeArquivo a,\n                                       AprResUnidadeArquivo b) {\n  return a.certo == b.certo && (a.certo || apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResListaTextoArquivo(AprResListaTextoArquivo a,\n                                          AprResListaTextoArquivo b) {\n  if (a.certo != b.certo) return false;\n  if (!a.certo) return apr_erro_texto_igual(a.erro, b.erro);\n  if (a.valor.qtd != b.valor.qtd) return false;\n  for (int64_t i = 0; i < a.valor.qtd; i++)\n    if (!apr_texto_igual(((AprTexto*)a.valor.itens)[i],\n                         ((AprTexto*)b.valor.itens)[i])) return false;\n  return true;\n}\nstatic bool igual_AprResInteiroAnalise(AprResInteiroAnalise a,\n                                       AprResInteiroAnalise b) {\n  return a.certo == b.certo && (a.certo ? a.valor == b.valor\n                                         : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic AprResInteiroAnalise apr_inteiro_analisar(AprTexto t) {\n  AprResInteiroAnalise r; r.certo = false; r.valor = 0;\n  r.erro = apr_erro_texto(0, t);\n  int64_t i = 0; bool negativo = false;\n  if (i < t.qtd && (t.dados[i] == '-' || t.dados[i] == '+')) {\n    negativo = t.dados[i] == '-'; i++;\n  }\n  if (i >= t.qtd) return r;\n  __int128 valor = 0;\n  for (; i < t.qtd; i++) {\n    if (t.dados[i] < '0' || t.dados[i] > '9') return r;\n    valor = valor * 10 + (t.dados[i] - '0');\n    if (valor > (__int128)INT64_MAX + 1) {\n      r.erro = apr_erro_texto(1, t); return r;\n    }\n  }\n  if (!negativo && valor > INT64_MAX) {\n    r.erro = apr_erro_texto(1, t); return r;\n  }\n  r.certo = true;\n  r.valor = negativo ? (valor == (__int128)INT64_MAX + 1 ? INT64_MIN\n                                                         : -(int64_t)valor)\n                     : (int64_t)valor;\n  return r;\n}\nstatic void apr_falha_conta(int64_t linha, const char *mensagem) {\n  fprintf(stderr, \"erro APR601, linha %lld\\n\"\n    \"  conta fora de resultado(...) falhou: %s (linha %lld)\\n\",\n" +
-    "    (long long)linha, mensagem, (long long)linha);\n  exit(1);\n}\nstatic void apr_falha_sem_retorno(int64_t linha) {\n  fprintf(stderr, \"erro APR501, linha %lld\\n\"\n    \"  caminho de função sem retorne (linha %lld)\\n\",\n    (long long)linha, (long long)linha);\n  exit(1);\n}\nstatic int64_t apr_soma(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_add_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_subtrai(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_sub_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_multiplica(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_mul_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_divide(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em '/'\");\n  if (a == INT64_MIN && b == -1)\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return a / b;\n}\nstatic int64_t apr_resto(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em '%'\");\n  if (a == INT64_MIN && b == -1) return 0;\n  return a % b;\n}\nstatic int64_t apr_nega(int64_t a, int64_t linha) {\n  if (a == INT64_MIN) apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return -a;\n}\nstatic int64_t apr_inteiro_absoluto(int64_t a, int64_t linha) {\n  if (a == INT64_MIN) apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return a < 0 ? -a : a;\n}\nstatic int64_t apr_inteiro_limitar(int64_t a, int64_t minimo, int64_t maximo,\n                                   int64_t linha) {\n  if (minimo > maximo) apr_falha_conta(linha, \"intervalo vazio em limitar\");\n  return apr_prender(a, minimo, maximo);\n}\nstatic int64_t apr_modulo_euclidiano(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em módulo_euclidiano\");\n  int64_t r = (a == INT64_MIN && b == -1) ? 0 : a % b;\n  if (r != 0 && ((r < 0) != (b < 0))) r += b;\n  return r;\n}\nstatic int64_t apr_deslocar_direita(int64_t a, int64_t qtd);\nstatic int64_t apr_deslocar_esquerda(int64_t a, int64_t qtd) {\n  if (qtd < 0) return apr_deslocar_direita(a, -qtd == INT64_MIN ? INT64_MAX : -qtd);\n  if (qtd >= 64) return 0;\n  return (int64_t)((uint64_t)a << qtd);\n}\nstatic int64_t apr_deslocar_direita(int64_t a, int64_t qtd) {\n  if (qtd < 0) return apr_deslocar_esquerda(a, -qtd == INT64_MIN ? INT64_MAX : -qtd);\n  if (qtd >= 64) return a < 0 ? -1 : 0;\n  return a >> qtd;\n}\nstatic AprResInteiroConta apr_certo_inteiro(int64_t v) {\n  return (AprResInteiroConta){true, v, 0};\n}\nstatic AprResInteiroConta apr_erro_conta(int64_t codigo) {\n  return (AprResInteiroConta){false, 0, codigo};\n}\nstatic AprResInteiroConta apr_soma_conferida(AprResInteiroConta a,\n                                             AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n" +
-    "  int64_t r;\n  if (__builtin_add_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_subtrai_conferida(AprResInteiroConta a,\n                                                AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  int64_t r;\n  if (__builtin_sub_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_multiplica_conferida(AprResInteiroConta a,\n                                                   AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  int64_t r;\n  if (__builtin_mul_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_divide_conferida(AprResInteiroConta a,\n                                               AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  if (b.valor == 0) return apr_erro_conta(1);\n  if (a.valor == INT64_MIN && b.valor == -1) return apr_erro_conta(0);\n  return apr_certo_inteiro(a.valor / b.valor);\n}\nstatic AprResInteiroConta apr_resto_conferida(AprResInteiroConta a,\n                                              AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  if (b.valor == 0) return apr_erro_conta(1);\n  if (a.valor == INT64_MIN && b.valor == -1) return apr_certo_inteiro(0);\n  return apr_certo_inteiro(a.valor % b.valor);\n}\nstatic AprResInteiroConta apr_nega_conferida(AprResInteiroConta a) {\n  if (!a.certo) return a;\n  if (a.valor == INT64_MIN) return apr_erro_conta(0);\n  return apr_certo_inteiro(-a.valor);\n}\nstatic AprIntervalo apr_intervalo(int64_t inicio, int64_t fim, int64_t passo) {\n  return (AprIntervalo){inicio, fim, passo};\n}\nstatic bool apr_intervalo_vazio(AprIntervalo f) {\n  if (f.passo > 0) return f.inicio >= f.fim;\n  if (f.passo < 0) return f.inicio <= f.fim;\n  return true;\n}\nstatic bool apr_intervalo_igual(AprIntervalo a, AprIntervalo b) {\n  return a.inicio == b.inicio && a.fim == b.fim && a.passo == b.passo;\n}\nstatic int64_t apr_intervalo_quantidade(AprIntervalo f, int64_t linha) {\n  if (apr_intervalo_vazio(f)) return 0;\n  __int128 distancia = f.passo > 0 ? (__int128)f.fim - f.inicio\n                                   : (__int128)f.inicio - f.fim;\n  __int128 passo = f.passo > 0 ? f.passo : -(__int128)f.passo;\n  __int128 qtd = (distancia + passo - 1) / passo;\n  if (qtd > INT64_MAX) apr_falha_conta(linha, \"quantidade de Intervalo estourou 64 bits\");\n  return (int64_t)qtd;\n}\nstatic bool apr_intervalo_conter(AprIntervalo f, int64_t v) {\n  if (apr_intervalo_vazio(f)) return false;\n  if (f.passo > 0 && (v < f.inicio || v >= f.fim)) return false;\n  if (f.passo < 0 && (v > f.inicio || v <= f.fim)) return false;\n  __int128 resto = ((__int128)v - f.inicio) % f.passo;\n  return resto == 0;\n}\nstatic bool apr_intervalo_tem(AprIntervalo f, int64_t atual, int64_t indice) {\n  (void)indice;\n  if (f.passo > 0) return atual < f.fim;\n" +
-    "  if (f.passo < 0) return atual > f.fim;\n  return false;\n}\nstatic int64_t apr_intervalo_avancar(AprIntervalo f, int64_t atual) {\n  __int128 proximo = (__int128)atual + f.passo;\n  if (f.passo > 0 && proximo > f.fim) return f.fim;\n  if (f.passo < 0 && proximo < f.fim) return f.fim;\n  return (int64_t)proximo;\n}\nstatic AprLista apr_intervalo_para_lista(AprIntervalo f, int64_t linha) {\n  int64_t qtd = apr_intervalo_quantidade(f, linha);\n  AprLista r = apr_lista_vazia((int64_t)sizeof(int64_t));\n  int64_t atual = f.inicio;\n  for (int64_t i = 0; i < qtd; i++) {\n    r = apr_lista_acrescentar(r, &atual);\n    atual = apr_intervalo_avancar(f, atual);\n  }\n  return r;\n}\nstatic AprDiario apr_diario(void) { return (AprDiario){0}; }\nstatic AprUnidade apr_diario_registrar(AprTexto mensagem) {\n  fwrite(mensagem.dados, 1, (size_t)mensagem.qtd, stdout);\n  fputc('\\n', stdout);\n  return apr_unidade();\n}\nstatic AprUnidade apr_diario_avisar(AprTexto mensagem) {\n  fputs(\"aviso: \", stdout);\n  fwrite(mensagem.dados, 1, (size_t)mensagem.qtd, stdout);\n  fputc('\\n', stdout);\n  return apr_unidade();\n}\nstatic bool apr_utf8_valido(const unsigned char *dados, int64_t qtd) {\n  int64_t i = 0;\n  while (i < qtd) {\n    unsigned char c = dados[i];\n    if (c < 0x80) { i++; continue; }\n    int64_t extras; uint32_t ponto;\n    if ((c & 0xE0) == 0xC0) { extras = 1; ponto = c & 0x1F; if (ponto < 2) return false; }\n    else if ((c & 0xF0) == 0xE0) { extras = 2; ponto = c & 0x0F; }\n    else if ((c & 0xF8) == 0xF0) { extras = 3; ponto = c & 0x07; }\n    else return false;\n    if (i + extras >= qtd) return false;\n    for (int64_t j = 1; j <= extras; j++) {\n      unsigned char cc = dados[i + j];\n      if ((cc & 0xC0) != 0x80) return false;\n      ponto = (ponto << 6) | (cc & 0x3F);\n    }\n    if (extras == 2 && ponto < 0x800) return false;\n    if (extras == 3 && (ponto < 0x10000 || ponto > 0x10FFFF)) return false;\n    if (ponto >= 0xD800 && ponto <= 0xDFFF) return false;\n    i += extras + 1;\n  }\n  return true;\n}\nstatic AprArgumentos apr_argumentos_vazios(void) {\n  return (AprArgumentos){apr_lista_vazia((int64_t)sizeof(AprTexto))};\n}\nstatic AprArgumentos apr_argumentos(int argc, char **argv) {\n  AprArgumentos r = apr_argumentos_vazios();\n  for (int i = 1; i < argc; i++) {\n    if (!apr_utf8_valido((unsigned char*)argv[i], (int64_t)strlen(argv[i]))) {\n      fprintf(stderr, \"erro APR007\\n\"\n        \"  argumento não é UTF-8 válido: o hospedeiro recusa antes de \"\n        \"entrar no programa\\n\");\n      exit(2);\n    }\n    AprTexto item = apr_texto_de(argv[i]);\n    r.itens = apr_lista_acrescentar(r.itens, &item);\n  }\n  return r;\n}\nstatic AprArquivos apr_arquivos(AprTexto raiz) {\n  return (AprArquivos){raiz};\n}\nstatic bool apr_caminho_absoluto(AprTexto caminho) {\n  return caminho.qtd > 0 && caminho.dados[0] == '/';\n}\n// Caminho absoluto com o ancestral existente resolvido de verdade\n// (elo simbólico) e o resto anexado como texto.\nstatic char *apr_caminho_real(const char *caminho) {\n  char *copia = strdup(caminho);\n" +
-    "  char *sufixo = NULL;\n  char *real = NULL;\n  while (copia && copia[0]) {\n    real = realpath(copia, NULL);\n    if (real) break;\n    char *barra = strrchr(copia, '/');\n    const char *ultimo = barra ? barra + 1 : copia;\n    char *novo_sufixo = apr_alocar(strlen(ultimo) +\n      (sufixo ? strlen(sufixo) + 1 : 0) + 1);\n    strcpy(novo_sufixo, ultimo);\n    if (sufixo) { strcat(novo_sufixo, \"/\"); strcat(novo_sufixo, sufixo); free(sufixo); }\n    sufixo = novo_sufixo;\n    if (!barra) { free(copia); copia = strdup(\".\"); }\n    else if (barra == copia) { copia[1] = 0; }\n    else *barra = 0;\n  }\n  free(copia);\n  if (!real) { free(sufixo); return NULL; }\n  if (!sufixo) return real;\n  char *junto = apr_alocar(strlen(real) + strlen(sufixo) + 2);\n  strcpy(junto, real);\n  if (strcmp(real, \"/\") != 0) strcat(junto, \"/\");\n  strcat(junto, sufixo);\n  free(real); free(sufixo);\n  return junto;\n}\n// Resolve raiz+caminho sem deixar escapar da raiz (.., absoluto e\n// elo simbólico do ancestral existente conferidos). Devolve\n// caminho relativo normalizado ou NULL com *erro = 2 (fora do\n// alcance). Raiz vazia é a pasta atual.\nstatic char *apr_resolver(AprTexto raiz, AprTexto caminho, int *erro) {\n  *erro = 0;\n  if (raiz.qtd > 0 && raiz.dados[0] == '\\x01') { *erro = 2; return NULL; }\n  if (apr_caminho_absoluto(caminho) || apr_caminho_absoluto(raiz)) {\n    *erro = 2; return NULL;\n  }\n  // componentes da raiz contam como piso que .. não atravessa\n  char **partes = NULL; int64_t qtd = 0, capacidade = 0, piso = 0;\n  AprTexto fontes[2] = {raiz, caminho};\n  for (int f = 0; f < 2; f++) {\n    int64_t i = 0;\n    while (i < fontes[f].qtd) {\n      while (i < fontes[f].qtd && fontes[f].dados[i] == '/') i++;\n      int64_t inicio = i;\n      while (i < fontes[f].qtd && fontes[f].dados[i] != '/') i++;\n      int64_t tamanho = i - inicio;\n      if (tamanho == 0 || (tamanho == 1 && fontes[f].dados[inicio] == '.'))\n        continue;\n      if (tamanho == 2 && fontes[f].dados[inicio] == '.' &&\n          fontes[f].dados[inicio+1] == '.') {\n        if (qtd <= piso) { *erro = 2; goto falhou; }\n        free(partes[--qtd]);\n        continue;\n      }\n      if (qtd == capacidade) {\n        capacidade = capacidade ? capacidade * 2 : 8;\n        partes = realloc(partes, (size_t)capacidade * sizeof(char*));\n        if (!partes) exit(1);\n      }\n      partes[qtd] = apr_alocar((size_t)tamanho + 1);\n      memcpy(partes[qtd], fontes[f].dados + inicio, (size_t)tamanho);\n      partes[qtd][tamanho] = 0;\n      qtd++;\n    }\n    if (f == 0) piso = qtd;\n  }\n  {\n    size_t total = 2;\n    for (int64_t i = 0; i < qtd; i++) total += strlen(partes[i]) + 1;\n    char *resolvido = apr_alocar(total);\n    resolvido[0] = 0;\n    if (qtd == 0) strcpy(resolvido, \".\");\n    for (int64_t i = 0; i < qtd; i++) {\n      if (i > 0) strcat(resolvido, \"/\");\n      strcat(resolvido, partes[i]);\n      free(partes[i]);\n    }\n    free(partes);\n    // elo simbólico: ancestral existente precisa ficar dentro da raiz\n    char *ancestral = apr_caminho_real(resolvido);\n" +
-    "    char *raiz_c = apr_alocar((size_t)raiz.qtd + 1);\n    memcpy(raiz_c, raiz.dados, (size_t)raiz.qtd);\n    raiz_c[raiz.qtd] = 0;\n    char *raiz_real = apr_caminho_real(raiz.qtd ? raiz_c : \".\");\n    free(raiz_c);\n    if (ancestral && raiz_real) {\n      size_t tamanho_raiz = strlen(raiz_real);\n      bool dentro = strncmp(ancestral, raiz_real, tamanho_raiz) == 0 &&\n        (ancestral[tamanho_raiz] == 0 || ancestral[tamanho_raiz] == '/' ||\n         tamanho_raiz == 1);\n      if (!dentro) {\n        free(ancestral); free(raiz_real); free(resolvido);\n        *erro = 2; return NULL;\n      }\n    }\n    free(ancestral);\n    free(raiz_real);\n    return resolvido;\n  }\nfalhou:\n  for (int64_t i = 0; i < qtd; i++) free(partes[i]);\n  free(partes);\n  return NULL;\n}\nstatic AprArquivos apr_arquivos_restrita(AprArquivos cap, AprTexto pasta) {\n  int erro = 0;\n  char *resolvido = apr_resolver(cap.raiz, pasta, &erro);\n  if (!resolvido) return apr_arquivos(apr_texto_de(\"\\x01fora\"));\n  AprTexto nova = apr_texto_de(resolvido);\n  free(resolvido);\n  if (nova.qtd == 1 && nova.dados[0] == '.') nova = apr_texto_de(\"\");\n  return apr_arquivos(nova);\n}\nstatic int64_t apr_erro_de_errno(void) {\n  if (errno == ENOENT || errno == ENOTDIR) return 0;\n  if (errno == EACCES || errno == EPERM) return 1;\n  return 4;\n}\nstatic AprResTextoArquivo apr_ler_texto(AprTexto raiz, AprTexto caminho) {\n  AprResTextoArquivo r; r.certo = false; r.valor = apr_texto_de(\"\");\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n    free(resolvido); return r;\n  }\n  if (S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  FILE *arquivo = fopen(resolvido, \"rb\");\n  free(resolvido);\n  if (!arquivo) { r.erro = apr_erro_texto(apr_erro_de_errno(), caminho); return r; }\n  size_t capacidade = 8192, qtd = 0;\n  char *dados = apr_alocar(capacidade);\n  for (;;) {\n    if (qtd == capacidade) { capacidade *= 2; dados = realloc(dados, capacidade); if (!dados) exit(1); }\n    size_t lido = fread(dados + qtd, 1, capacidade - qtd, arquivo);\n    qtd += lido;\n    if (lido == 0) break;\n  }\n  fclose(arquivo);\n  if (!apr_utf8_valido((unsigned char*)dados, (int64_t)qtd)) {\n    free(dados);\n    r.erro = apr_erro_texto(3, caminho); return r;\n  }\n  r.certo = true;\n  r.valor = apr_texto_de_partes(dados, (int64_t)qtd);\n  free(dados);\n  return r;\n}\nstatic bool apr_arquivo_existe(AprTexto raiz, AprTexto caminho) {\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) return false;\n  bool existe = access(resolvido, F_OK) == 0;\n  free(resolvido);\n  return existe;\n}\nstatic int apr_comparar_nomes(const void *a, const void *b) {\n  return strcmp(*(char* const*)a, *(char* const*)b);\n}\nstatic AprResListaTextoArquivo apr_listar(AprTexto raiz, AprTexto pasta) {\n" +
-    "  AprResListaTextoArquivo r; r.certo = false;\n  r.valor = apr_lista_vazia((int64_t)sizeof(AprTexto));\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, pasta, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, pasta); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), pasta);\n    free(resolvido); return r;\n  }\n  if (!S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, pasta); free(resolvido); return r;\n  }\n  DIR *diretorio = opendir(resolvido);\n  free(resolvido);\n  if (!diretorio) { r.erro = apr_erro_texto(apr_erro_de_errno(), pasta); return r; }\n  char **nomes = NULL; size_t qtd = 0, capacidade = 0;\n  struct dirent *entrada;\n  while ((entrada = readdir(diretorio)) != NULL) {\n    if (strcmp(entrada->d_name, \".\") == 0 ||\n        strcmp(entrada->d_name, \"..\") == 0) continue;\n    if (!apr_utf8_valido((unsigned char*)entrada->d_name,\n                         (int64_t)strlen(entrada->d_name))) continue;\n    if (qtd == capacidade) {\n      capacidade = capacidade ? capacidade * 2 : 16;\n      nomes = realloc(nomes, capacidade * sizeof(char*));\n      if (!nomes) exit(1);\n    }\n    nomes[qtd++] = strdup(entrada->d_name);\n  }\n  closedir(diretorio);\n  qsort(nomes, qtd, sizeof(char*), apr_comparar_nomes);\n  for (size_t i = 0; i < qtd; i++) {\n    AprTexto nome = apr_texto_de(nomes[i]);\n    r.valor = apr_lista_acrescentar(r.valor, &nome);\n    free(nomes[i]);\n  }\n  free(nomes);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_escrever_texto(AprTexto raiz, AprTexto caminho,\n                                               AprTexto conteudo) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) == 0 &&\n      S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  FILE *arquivo = fopen(resolvido, \"wb\");\n  free(resolvido);\n  if (!arquivo) { r.erro = apr_erro_texto(apr_erro_de_errno(), caminho); return r; }\n  if (conteudo.qtd > 0 &&\n      fwrite(conteudo.dados, 1, (size_t)conteudo.qtd, arquivo) !=\n        (size_t)conteudo.qtd) {\n    fclose(arquivo);\n    r.erro = apr_erro_texto(4, caminho); return r;\n  }\n  if (fclose(arquivo) != 0) {\n    r.erro = apr_erro_texto(4, caminho); return r;\n  }\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_apagar(AprTexto raiz, AprTexto caminho) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) == 0 &&\n      S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n" +
-    "  }\n  if (unlink(resolvido) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n    free(resolvido); return r;\n  }\n  free(resolvido);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_criar_pasta(AprTexto raiz, AprTexto caminho) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  // cria mães uma a uma; já ser pasta é sucesso idempotente\n  for (char *p = resolvido + 1; ; p++) {\n    if (*p == '/' || *p == 0) {\n      char guardado = *p; *p = 0;\n      if (mkdir(resolvido, 0777) != 0 && errno != EEXIST) {\n        r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n        free(resolvido); return r;\n      }\n      *p = guardado;\n      if (guardado == 0) break;\n    }\n  }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0 ||\n      !S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  free(resolvido);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_mudar_nome(AprTexto raiz, AprTexto origem,\n                                           AprTexto destino) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *origem_resolvida = apr_resolver(raiz, origem, &erro);\n  if (!origem_resolvida) { r.erro = apr_erro_texto(2, origem); return r; }\n  char *destino_resolvido = apr_resolver(raiz, destino, &erro);\n  if (!destino_resolvido) {\n    free(origem_resolvida);\n    r.erro = apr_erro_texto(2, destino); return r;\n  }\n  if (rename(origem_resolvida, destino_resolvido) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), origem);\n    free(origem_resolvida); free(destino_resolvido); return r;\n  }\n  free(origem_resolvida); free(destino_resolvido);\n  r.certo = true;\n  return r;\n}\n"
+  retorne "// C gerado pelo motor nativo da Aprumo (fatia 23).\n// Representação: fileira com cópia ao acrescentar, sem\n// árvore, selo nem lenhador. Semântica igual à do\n// interpretador no subconjunto; desempenho de montagem\n// grande não é o da árvore.\n#define _POSIX_C_SOURCE 200809L\n#include <stdbool.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <dirent.h>\n#include <errno.h>\n#include <limits.h>\n#include <sys/stat.h>\n#include <unistd.h>\n\ntypedef struct { char *dados; int64_t qtd; } AprTexto;\ntypedef struct { char marcador; } AprUnidade;\ntypedef struct { void *itens; int64_t qtd; int64_t capacidade; int64_t tamanho; } AprLista;\ntypedef struct { int64_t inicio; int64_t fim; int64_t passo; } AprIntervalo;\ntypedef struct { int64_t tipo; AprTexto detalhe; } AprErroTexto;\ntypedef struct { char marcador; } AprDiario;\ntypedef struct { AprLista itens; } AprArgumentos;\ntypedef struct { AprTexto raiz; } AprArquivos;\ntypedef struct { bool certo; int64_t valor; int64_t erro; } AprResInteiroConta;\ntypedef struct { bool certo; AprTexto valor; AprErroTexto erro; } AprResTextoArquivo;\ntypedef struct { bool certo; AprUnidade valor; AprErroTexto erro; } AprResUnidadeArquivo;\ntypedef struct { bool certo; AprLista valor; AprErroTexto erro; } AprResListaTextoArquivo;\ntypedef struct { bool certo; int64_t valor; AprErroTexto erro; } AprResInteiroAnalise;\n\nstatic void *apr_alocar(size_t qtd) {\n  void *p = malloc(qtd ? qtd : 1);\n  if (!p) { fprintf(stderr, \"erro APR602\\n  memória esgotada\\n\"); exit(1); }\n  return p;\n}\nstatic AprUnidade apr_unidade(void) { return (AprUnidade){0}; }\nstatic AprTexto apr_texto_de_partes(const char *dados, int64_t qtd) {\n  AprTexto t; t.dados = apr_alocar((size_t)qtd + 1); t.qtd = qtd;\n  if (qtd > 0) memcpy(t.dados, dados, (size_t)qtd);\n  t.dados[qtd] = 0; return t;\n}\nstatic AprTexto apr_texto_de(const char *dados) {\n  return apr_texto_de_partes(dados, (int64_t)strlen(dados));\n}\nstatic AprTexto apr_texto_concatenar(AprTexto a, AprTexto b) {\n  AprTexto t; t.qtd = a.qtd + b.qtd; t.dados = apr_alocar((size_t)t.qtd + 1);\n  memcpy(t.dados, a.dados, (size_t)a.qtd);\n  memcpy(t.dados + a.qtd, b.dados, (size_t)b.qtd);\n  t.dados[t.qtd] = 0; return t;\n}\nstatic bool apr_texto_igual(AprTexto a, AprTexto b) {\n  return a.qtd == b.qtd && memcmp(a.dados, b.dados, (size_t)a.qtd) == 0;\n}\nstatic int64_t apr_texto_comparar(AprTexto a, AprTexto b) {\n  int64_t menor = a.qtd < b.qtd ? a.qtd : b.qtd;\n  int c = memcmp(a.dados, b.dados, (size_t)menor);\n  if (c != 0) return c < 0 ? -1 : 1;\n  if (a.qtd == b.qtd) return 0;\n  return a.qtd < b.qtd ? -1 : 1;\n}\nstatic int64_t apr_texto_quantidade(AprTexto t) {\n  int64_t qtd = 0;\n  for (int64_t i = 0; i < t.qtd; i++)\n    if (((unsigned char)t.dados[i] & 0xC0) != 0x80) qtd++;\n  return qtd;\n}\nstatic AprTexto apr_texto_aparar(AprTexto t) {\n  int64_t i = 0, f = t.qtd;\n  while (i < f && (t.dados[i] == ' ' || t.dados[i] == '\\t' ||\n         t.dados[i] == '\\n' || t.dados[i] == '\\r')) i++;\n  while (f > i && (t.dados[f-1] == ' ' || t.dados[f-1] == '\\t' ||\n         t.dados[f-1] == '\\n' || t.dados[f-1] == '\\r')) f--;\n  return apr_texto_de_partes(t.dados + i, f - i);\n}\nstatic bool apr_texto_conter(AprTexto t, AprTexto trecho) {\n  if (trecho.qtd == 0) return true;\n  if (trecho.qtd > t.qtd) return false;\n  for (int64_t i = 0; i + trecho.qtd <= t.qtd; i++)\n    if (memcmp(t.dados + i, trecho.dados, (size_t)trecho.qtd) == 0) return true;\n  return false;\n}\nstatic AprLista apr_lista_vazia(int64_t tamanho) {\n  return (AprLista){NULL, 0, 0, tamanho};\n}\n/* Lista imutável com crescimento geométrico: o cabeçalho antes\n   dos itens guarda a maior quantidade já devolvida deste\n   buffer. Acrescentar em cadeia linear (quantidade igual à\n   maior) escreve no lugar; ramificar de uma versão antiga\n   (quantidade menor) copia, então nenhuma versão antiga muda. */\nstatic void *apr_lista_buffer(int64_t tamanho, int64_t capacidade,\n                              int64_t qtd) {\n  char *base = apr_alocar(16 + " +
+    "(size_t)(capacidade * tamanho));\n  *(int64_t*)base = qtd;\n  return base + 16;\n}\nstatic AprLista apr_lista_copiar(AprLista a) {\n  AprLista r = a;\n  if (a.qtd > 0) {\n    r.itens = apr_lista_buffer(a.tamanho, a.qtd, a.qtd);\n    memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n    r.capacidade = a.qtd;\n  } else { r.itens = NULL; r.capacidade = 0; }\n  return r;\n}\nstatic AprLista apr_lista_de(int64_t tamanho, int64_t qtd, void *itens) {\n  AprLista r = {itens, qtd, qtd, tamanho};\n  return apr_lista_copiar(r);\n}\nstatic AprLista apr_lista_acrescentar(AprLista a, void *valor) {\n  if (a.itens && a.qtd < a.capacidade &&\n      *(int64_t*)((char*)a.itens - 16) == a.qtd) {\n    memcpy((char*)a.itens + a.qtd * a.tamanho, valor, (size_t)a.tamanho);\n    *(int64_t*)((char*)a.itens - 16) = a.qtd + 1;\n    a.qtd++;\n    return a;\n  }\n  AprLista r;\n  r.tamanho = a.tamanho;\n  r.qtd = a.qtd + 1;\n  r.capacidade = r.qtd * 2 > 8 ? r.qtd * 2 : 8;\n  r.itens = apr_lista_buffer(r.tamanho, r.capacidade, r.qtd);\n  if (a.qtd > 0) memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n  memcpy((char*)r.itens + a.qtd * a.tamanho, valor, (size_t)a.tamanho);\n  return r;\n}\nstatic AprLista apr_lista_concatenar(AprLista a, AprLista b) {\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd + b.qtd;\n  r.capacidade = r.qtd;\n  r.itens = r.qtd ? apr_lista_buffer(r.tamanho, r.capacidade, r.qtd) : NULL;\n  if (a.qtd > 0) memcpy(r.itens, a.itens, (size_t)(a.qtd * a.tamanho));\n  if (b.qtd > 0) memcpy((char*)r.itens + a.qtd * a.tamanho, b.itens,\n                         (size_t)(b.qtd * b.tamanho));\n  return r;\n}\nstatic int64_t apr_prender(int64_t v, int64_t minimo, int64_t maximo) {\n  if (v < minimo) return minimo;\n  if (v > maximo) return maximo;\n  return v;\n}\nstatic AprLista apr_lista_fatiar(AprLista a, int64_t inicio, int64_t fim) {\n  inicio = apr_prender(inicio, 0, a.qtd);\n  fim = apr_prender(fim, 0, a.qtd);\n  if (fim <= inicio) return apr_lista_vazia(a.tamanho);\n  AprLista r; r.tamanho = a.tamanho; r.qtd = fim - inicio;\n  r.capacidade = r.qtd;\n  r.itens = apr_lista_buffer(r.tamanho, r.capacidade, r.qtd);\n  memcpy(r.itens, (char*)a.itens + inicio * a.tamanho,\n         (size_t)(r.qtd * a.tamanho));\n  return r;\n}\nstatic AprLista apr_lista_inverter(AprLista a) {\n  AprLista r = apr_lista_copiar(a);\n  for (int64_t i = 0; i < a.qtd; i++)\n    memcpy((char*)r.itens + i * a.tamanho,\n           (char*)a.itens + (a.qtd - 1 - i) * a.tamanho, (size_t)a.tamanho);\n  return r;\n}\nstatic bool apr_lista_definir(AprLista a, int64_t indice, void *valor,\n                              AprLista *saida) {\n  if (indice < 0 || indice >= a.qtd) return false;\n  *saida = apr_lista_copiar(a);\n  memcpy((char*)saida->itens + indice * a.tamanho, valor, (size_t)a.tamanho);\n  return true;\n}\nstatic bool apr_lista_inserir(AprLista a, int64_t indice, void *valor,\n                              AprLista *saida) {\n  if (indice < 0 || indice > a.qtd) return false;\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd + 1; r.capacidade = r.qtd;\n  r.itens = apr_lista_buffer(r.tamanho, r.qtd, r.qtd); r.capacidade = r.qtd;\n  if (indice > 0) memcpy(r.itens, a.itens, (size_t)(indice * a.tamanho));\n  memcpy((char*)r.itens + indice * a.tamanho, valor, (size_t)a.tamanho);\n  if (a.qtd > indice)\n    memcpy((char*)r.itens + (indice + 1) * a.tamanho,\n           (char*)a.itens + indice * a.tamanho,\n           (size_t)((a.qtd - indice) * a.tamanho));\n  *saida = r; return true;\n}\nstatic bool apr_lista_remover_em(AprLista a, int64_t indice, AprLista *saida) {\n  if (indice < 0 || indice >= a.qtd) return false;\n  AprLista r; r.tamanho = a.tamanho; r.qtd = a.qtd - 1; r.capacidade = r.qtd;\n  r.itens = r.qtd ? apr_lista_buffer(r.tamanho, r.qtd, r.qtd) : NULL; r.capacidade = r.qtd;\n  if (indice > 0) memcpy(r.itens, a.itens, (size_t)(indice * a.tamanho));\n  if (a.qtd - indice - 1 > 0)\n    memcpy((char*)r.itens + indice * a.tamanho,\n           (char*)a.itens + (indice + 1) * a.tamanho,\n           (size_t)((a.qtd - indice - 1) * a.tamanho));\n" +
+    "  *saida = r; return true;\n}\nstatic AprLista apr_texto_separar(AprTexto t, AprTexto separador) {\n  AprLista r = apr_lista_vazia((int64_t)sizeof(AprTexto));\n  if (separador.qtd == 0) return apr_lista_acrescentar(r, &t);\n  int64_t inicio = 0;\n  for (int64_t i = 0; i + separador.qtd <= t.qtd; i++) {\n    if (memcmp(t.dados + i, separador.dados, (size_t)separador.qtd) == 0) {\n      AprTexto parte = apr_texto_de_partes(t.dados + inicio, i - inicio);\n      r = apr_lista_acrescentar(r, &parte);\n      i += separador.qtd - 1;\n      inicio = i + 1;\n    }\n  }\n  AprTexto resto = apr_texto_de_partes(t.dados + inicio, t.qtd - inicio);\n  return apr_lista_acrescentar(r, &resto);\n}\nstatic AprTexto apr_texto_juntar(AprLista itens, AprTexto separador) {\n  int64_t total = 0;\n  for (int64_t i = 0; i < itens.qtd; i++) {\n    if (i > 0) total += separador.qtd;\n    total += ((AprTexto*)itens.itens)[i].qtd;\n  }\n  AprTexto r; r.qtd = total;\n  r.dados = apr_alocar((size_t)total + 1);\n  int64_t pos = 0;\n  for (int64_t i = 0; i < itens.qtd; i++) {\n    if (i > 0) {\n      memcpy(r.dados + pos, separador.dados, (size_t)separador.qtd);\n      pos += separador.qtd;\n    }\n    AprTexto item = ((AprTexto*)itens.itens)[i];\n    memcpy(r.dados + pos, item.dados, (size_t)item.qtd);\n    pos += item.qtd;\n  }\n  r.dados[total] = 0;\n  return r;\n}\nstatic AprTexto apr_inteiro_para_texto(int64_t v) {\n  char buffer[32];\n  snprintf(buffer, sizeof buffer, \"%lld\", (long long)v);\n  return apr_texto_de(buffer);\n}\nstatic AprTexto apr_logico_para_texto(bool v) {\n  return apr_texto_de(v ? \"verdadeiro\" : \"falso\");\n}\nstatic uint64_t apr_finalizador(uint64_t x) {\n  x = (x ^ (x >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);\n  x = (x ^ (x >> 27)) * UINT64_C(0x94D049BB133111EB);\n  return x ^ (x >> 31);\n}\nstatic int64_t apr_inteiro_selo(int64_t v) {\n  uint64_t x = (uint64_t)v + UINT64_C(0x9E3779B97F4A7C15);\n  return (int64_t)apr_finalizador(x);\n}\nstatic int64_t apr_texto_selo(AprTexto t) {\n  uint64_t x = UINT64_C(1469598103934665603);\n  for (int64_t i = 0; i < t.qtd; i++) {\n    x ^= (unsigned char)t.dados[i];\n    x *= UINT64_C(1099511628211);\n  }\n  return (int64_t)apr_finalizador(x);\n}\nstatic AprErroTexto apr_erro_texto(int64_t tipo, AprTexto detalhe) {\n  return (AprErroTexto){tipo, detalhe};\n}\nstatic bool apr_erro_texto_igual(AprErroTexto a, AprErroTexto b) {\n  return a.tipo == b.tipo && apr_texto_igual(a.detalhe, b.detalhe);\n}\nstatic const char *apr_nome_erro_arquivo(int64_t tipo) {\n  static const char *nomes[] = {\"NãoEncontrado\", \"SemPermissão\",\n    \"ForaDoAlcance\", \"NãoÉTexto\", \"FalhaDoSistema\"};\n  return (tipo >= 0 && tipo < 5) ? nomes[tipo] : \"FalhaDoSistema\";\n}\nstatic const char *apr_nome_erro_analise(int64_t tipo) {\n  return tipo == 1 ? \"ForaDoIntervalo\" : \"FormatoInválido\";\n}\nstatic const char *apr_nome_erro_conta(int64_t tipo) {\n  static const char *nomes[] = {\"Estouro\", \"DivisãoPorZero\", \"NãoÉInteiro\",\n    \"IntervaloVazio\", \"NãoÉDecimal\"};\n  return (tipo >= 0 && tipo < 5) ? nomes[tipo] : \"Estouro\";\n}\nstatic bool igual_AprResInteiroConta(AprResInteiroConta a, AprResInteiroConta b) {\n  return a.certo == b.certo && (a.certo ? a.valor == b.valor : a.erro == b.erro);\n}\nstatic bool igual_AprResTextoArquivo(AprResTextoArquivo a, AprResTextoArquivo b) {\n  return a.certo == b.certo && (a.certo ? apr_texto_igual(a.valor, b.valor)\n                                         : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResUnidadeArquivo(AprResUnidadeArquivo a,\n                                       AprResUnidadeArquivo b) {\n  return a.certo == b.certo && (a.certo || apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic bool igual_AprResListaTextoArquivo(AprResListaTextoArquivo a,\n                                          AprResListaTextoArquivo b) {\n  if (a.certo != b.certo) return false;\n  if (!a.certo) return apr_erro_texto_igual(a.erro, b.erro);\n  if (a.valor.qtd != b.valor.qtd) return false;\n  for (int64_t i = 0; i < a.valor.qtd; i++)\n    if (!apr_texto_igual(((AprTexto*)a.valor.itens)[i" +
+    "],\n                         ((AprTexto*)b.valor.itens)[i])) return false;\n  return true;\n}\nstatic bool igual_AprResInteiroAnalise(AprResInteiroAnalise a,\n                                       AprResInteiroAnalise b) {\n  return a.certo == b.certo && (a.certo ? a.valor == b.valor\n                                         : apr_erro_texto_igual(a.erro, b.erro));\n}\nstatic AprResInteiroAnalise apr_inteiro_analisar(AprTexto t) {\n  AprResInteiroAnalise r; r.certo = false; r.valor = 0;\n  r.erro = apr_erro_texto(0, t);\n  int64_t i = 0; bool negativo = false;\n  if (i < t.qtd && (t.dados[i] == '-' || t.dados[i] == '+')) {\n    negativo = t.dados[i] == '-'; i++;\n  }\n  if (i >= t.qtd) return r;\n  __int128 valor = 0;\n  for (; i < t.qtd; i++) {\n    if (t.dados[i] < '0' || t.dados[i] > '9') return r;\n    valor = valor * 10 + (t.dados[i] - '0');\n    if (valor > (__int128)INT64_MAX + 1) {\n      r.erro = apr_erro_texto(1, t); return r;\n    }\n  }\n  if (!negativo && valor > INT64_MAX) {\n    r.erro = apr_erro_texto(1, t); return r;\n  }\n  r.certo = true;\n  r.valor = negativo ? (valor == (__int128)INT64_MAX + 1 ? INT64_MIN\n                                                         : -(int64_t)valor)\n                     : (int64_t)valor;\n  return r;\n}\nstatic void apr_falha_conta(int64_t linha, const char *mensagem) {\n  fprintf(stderr, \"erro APR601, linha %lld\\n\"\n    \"  conta fora de resultado(...) falhou: %s (linha %lld)\\n\",\n    (long long)linha, mensagem, (long long)linha);\n  exit(1);\n}\nstatic void apr_falha_sem_retorno(int64_t linha) {\n  fprintf(stderr, \"erro APR501, linha %lld\\n\"\n    \"  caminho de função sem retorne (linha %lld)\\n\",\n    (long long)linha, (long long)linha);\n  exit(1);\n}\nstatic int64_t apr_soma(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_add_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_subtrai(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_sub_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_multiplica(int64_t a, int64_t b, int64_t linha) {\n  int64_t r;\n  if (__builtin_mul_overflow(a, b, &r))\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return r;\n}\nstatic int64_t apr_divide(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em '/'\");\n  if (a == INT64_MIN && b == -1)\n    apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return a / b;\n}\nstatic int64_t apr_resto(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em '%'\");\n  if (a == INT64_MIN && b == -1) return 0;\n  return a % b;\n}\nstatic int64_t apr_nega(int64_t a, int64_t linha) {\n  if (a == INT64_MIN) apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return -a;\n}\nstatic int64_t apr_inteiro_absoluto(int64_t a, int64_t linha) {\n  if (a == INT64_MIN) apr_falha_conta(linha, \"conta Inteiro estourou 64 bits\");\n  return a < 0 ? -a : a;\n}\nstatic int64_t apr_inteiro_limitar(int64_t a, int64_t minimo, int64_t maximo,\n                                   int64_t linha) {\n  if (minimo > maximo) apr_falha_conta(linha, \"intervalo vazio em limitar\");\n  return apr_prender(a, minimo, maximo);\n}\nstatic int64_t apr_modulo_euclidiano(int64_t a, int64_t b, int64_t linha) {\n  if (b == 0) apr_falha_conta(linha, \"divisão por zero em módulo_euclidiano\");\n  int64_t r = (a == INT64_MIN && b == -1) ? 0 : a % b;\n  if (r != 0 && ((r < 0) != (b < 0))) r += b;\n  return r;\n}\nstatic int64_t apr_deslocar_direita(int64_t a, int64_t qtd);\nstatic int64_t apr_deslocar_esquerda(int64_t a, int64_t qtd) {\n  if (qtd < 0) return apr_deslocar_direita(a, -qtd == INT64_MIN ? INT64_MAX : -qtd);\n  if (qtd >= 64) return 0;\n  return (int64_t)((uint64_t)a << qtd);\n}\nstatic int64_t apr_deslocar_direita(int64_t a, int64_t qtd) {\n  if (qtd < 0) return apr_deslocar_esquerda(a, -qtd == INT64_MIN ? INT64_MAX : -qtd);\n  if (qtd >= 64) return a <" +
+    " 0 ? -1 : 0;\n  return a >> qtd;\n}\nstatic AprResInteiroConta apr_certo_inteiro(int64_t v) {\n  return (AprResInteiroConta){true, v, 0};\n}\nstatic AprResInteiroConta apr_erro_conta(int64_t codigo) {\n  return (AprResInteiroConta){false, 0, codigo};\n}\nstatic AprResInteiroConta apr_soma_conferida(AprResInteiroConta a,\n                                             AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  int64_t r;\n  if (__builtin_add_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_subtrai_conferida(AprResInteiroConta a,\n                                                AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  int64_t r;\n  if (__builtin_sub_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_multiplica_conferida(AprResInteiroConta a,\n                                                   AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  int64_t r;\n  if (__builtin_mul_overflow(a.valor, b.valor, &r)) return apr_erro_conta(0);\n  return apr_certo_inteiro(r);\n}\nstatic AprResInteiroConta apr_divide_conferida(AprResInteiroConta a,\n                                               AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  if (b.valor == 0) return apr_erro_conta(1);\n  if (a.valor == INT64_MIN && b.valor == -1) return apr_erro_conta(0);\n  return apr_certo_inteiro(a.valor / b.valor);\n}\nstatic AprResInteiroConta apr_resto_conferida(AprResInteiroConta a,\n                                              AprResInteiroConta b) {\n  if (!a.certo) return a;\n  if (!b.certo) return b;\n  if (b.valor == 0) return apr_erro_conta(1);\n  if (a.valor == INT64_MIN && b.valor == -1) return apr_certo_inteiro(0);\n  return apr_certo_inteiro(a.valor % b.valor);\n}\nstatic AprResInteiroConta apr_nega_conferida(AprResInteiroConta a) {\n  if (!a.certo) return a;\n  if (a.valor == INT64_MIN) return apr_erro_conta(0);\n  return apr_certo_inteiro(-a.valor);\n}\nstatic AprIntervalo apr_intervalo(int64_t inicio, int64_t fim, int64_t passo) {\n  return (AprIntervalo){inicio, fim, passo};\n}\nstatic bool apr_intervalo_vazio(AprIntervalo f) {\n  if (f.passo > 0) return f.inicio >= f.fim;\n  if (f.passo < 0) return f.inicio <= f.fim;\n  return true;\n}\nstatic bool apr_intervalo_igual(AprIntervalo a, AprIntervalo b) {\n  return a.inicio == b.inicio && a.fim == b.fim && a.passo == b.passo;\n}\nstatic int64_t apr_intervalo_quantidade(AprIntervalo f, int64_t linha) {\n  if (apr_intervalo_vazio(f)) return 0;\n  __int128 distancia = f.passo > 0 ? (__int128)f.fim - f.inicio\n                                   : (__int128)f.inicio - f.fim;\n  __int128 passo = f.passo > 0 ? f.passo : -(__int128)f.passo;\n  __int128 qtd = (distancia + passo - 1) / passo;\n  if (qtd > INT64_MAX) apr_falha_conta(linha, \"quantidade de Intervalo estourou 64 bits\");\n  return (int64_t)qtd;\n}\nstatic bool apr_intervalo_conter(AprIntervalo f, int64_t v) {\n  if (apr_intervalo_vazio(f)) return false;\n  if (f.passo > 0 && (v < f.inicio || v >= f.fim)) return false;\n  if (f.passo < 0 && (v > f.inicio || v <= f.fim)) return false;\n  __int128 resto = ((__int128)v - f.inicio) % f.passo;\n  return resto == 0;\n}\nstatic bool apr_intervalo_tem(AprIntervalo f, int64_t atual, int64_t indice) {\n  (void)indice;\n  if (f.passo > 0) return atual < f.fim;\n  if (f.passo < 0) return atual > f.fim;\n  return false;\n}\nstatic int64_t apr_intervalo_avancar(AprIntervalo f, int64_t atual) {\n  __int128 proximo = (__int128)atual + f.passo;\n  if (f.passo > 0 && proximo > f.fim) return f.fim;\n  if (f.passo < 0 && proximo < f.fim) return f.fim;\n  return (int64_t)proximo;\n}\nstatic AprLista apr_intervalo_para_lista(AprIntervalo f, int64_t linha) {\n  int64_t qtd = apr_intervalo_quantidade(f, linha);\n  AprLista r = apr_lista_vazia((int64_t)sizeof(int64_t));\n  int64_t atual = f.inicio;\n  for (int64_t i = 0; i < qt" +
+    "d; i++) {\n    r = apr_lista_acrescentar(r, &atual);\n    atual = apr_intervalo_avancar(f, atual);\n  }\n  return r;\n}\nstatic AprDiario apr_diario(void) { return (AprDiario){0}; }\nstatic AprUnidade apr_diario_registrar(AprTexto mensagem) {\n  fwrite(mensagem.dados, 1, (size_t)mensagem.qtd, stdout);\n  fputc('\\n', stdout);\n  return apr_unidade();\n}\nstatic AprUnidade apr_diario_avisar(AprTexto mensagem) {\n  fputs(\"aviso: \", stdout);\n  fwrite(mensagem.dados, 1, (size_t)mensagem.qtd, stdout);\n  fputc('\\n', stdout);\n  return apr_unidade();\n}\nstatic bool apr_utf8_valido(const unsigned char *dados, int64_t qtd) {\n  int64_t i = 0;\n  while (i < qtd) {\n    unsigned char c = dados[i];\n    if (c < 0x80) { i++; continue; }\n    int64_t extras; uint32_t ponto;\n    if ((c & 0xE0) == 0xC0) { extras = 1; ponto = c & 0x1F; if (ponto < 2) return false; }\n    else if ((c & 0xF0) == 0xE0) { extras = 2; ponto = c & 0x0F; }\n    else if ((c & 0xF8) == 0xF0) { extras = 3; ponto = c & 0x07; }\n    else return false;\n    if (i + extras >= qtd) return false;\n    for (int64_t j = 1; j <= extras; j++) {\n      unsigned char cc = dados[i + j];\n      if ((cc & 0xC0) != 0x80) return false;\n      ponto = (ponto << 6) | (cc & 0x3F);\n    }\n    if (extras == 2 && ponto < 0x800) return false;\n    if (extras == 3 && (ponto < 0x10000 || ponto > 0x10FFFF)) return false;\n    if (ponto >= 0xD800 && ponto <= 0xDFFF) return false;\n    i += extras + 1;\n  }\n  return true;\n}\nstatic AprArgumentos apr_argumentos_vazios(void) {\n  return (AprArgumentos){apr_lista_vazia((int64_t)sizeof(AprTexto))};\n}\nstatic AprArgumentos apr_argumentos(int argc, char **argv) {\n  AprArgumentos r = apr_argumentos_vazios();\n  for (int i = 1; i < argc; i++) {\n    if (!apr_utf8_valido((unsigned char*)argv[i], (int64_t)strlen(argv[i]))) {\n      fprintf(stderr, \"erro APR007\\n\"\n        \"  argumento não é UTF-8 válido: o hospedeiro recusa antes de \"\n        \"entrar no programa\\n\");\n      exit(2);\n    }\n    AprTexto item = apr_texto_de(argv[i]);\n    r.itens = apr_lista_acrescentar(r.itens, &item);\n  }\n  return r;\n}\nstatic AprArquivos apr_arquivos(AprTexto raiz) {\n  return (AprArquivos){raiz};\n}\nstatic bool apr_caminho_absoluto(AprTexto caminho) {\n  return caminho.qtd > 0 && caminho.dados[0] == '/';\n}\n// Caminho absoluto com o ancestral existente resolvido de verdade\n// (elo simbólico) e o resto anexado como texto.\nstatic char *apr_caminho_real(const char *caminho) {\n  char *copia = strdup(caminho);\n  char *sufixo = NULL;\n  char *real = NULL;\n  while (copia && copia[0]) {\n    real = realpath(copia, NULL);\n    if (real) break;\n    char *barra = strrchr(copia, '/');\n    const char *ultimo = barra ? barra + 1 : copia;\n    char *novo_sufixo = apr_alocar(strlen(ultimo) +\n      (sufixo ? strlen(sufixo) + 1 : 0) + 1);\n    strcpy(novo_sufixo, ultimo);\n    if (sufixo) { strcat(novo_sufixo, \"/\"); strcat(novo_sufixo, sufixo); free(sufixo); }\n    sufixo = novo_sufixo;\n    if (!barra) { free(copia); copia = strdup(\".\"); }\n    else if (barra == copia) { copia[1] = 0; }\n    else *barra = 0;\n  }\n  free(copia);\n  if (!real) { free(sufixo); return NULL; }\n  if (!sufixo) return real;\n  char *junto = apr_alocar(strlen(real) + strlen(sufixo) + 2);\n  strcpy(junto, real);\n  if (strcmp(real, \"/\") != 0) strcat(junto, \"/\");\n  strcat(junto, sufixo);\n  free(real); free(sufixo);\n  return junto;\n}\n// Resolve raiz+caminho sem deixar escapar da raiz (.., absoluto e\n// elo simbólico do ancestral existente conferidos). Devolve\n// caminho relativo normalizado ou NULL com *erro = 2 (fora do\n// alcance). Raiz vazia é a pasta atual.\nstatic char *apr_resolver(AprTexto raiz, AprTexto caminho, int *erro) {\n  *erro = 0;\n  if (raiz.qtd > 0 && raiz.dados[0] == '\\x01') { *erro = 2; return NULL; }\n  if (apr_caminho_absoluto(caminho) || apr_caminho_absoluto(raiz)) {\n    *erro = 2; return NULL;\n  }\n  // componentes da raiz contam como piso que .. não atravessa\n  char **partes = NULL; int64_t qtd = 0, capacidade = 0, piso = 0;\n  AprTexto fontes[2] = {raiz, caminh" +
+    "o};\n  for (int f = 0; f < 2; f++) {\n    int64_t i = 0;\n    while (i < fontes[f].qtd) {\n      while (i < fontes[f].qtd && fontes[f].dados[i] == '/') i++;\n      int64_t inicio = i;\n      while (i < fontes[f].qtd && fontes[f].dados[i] != '/') i++;\n      int64_t tamanho = i - inicio;\n      if (tamanho == 0 || (tamanho == 1 && fontes[f].dados[inicio] == '.'))\n        continue;\n      if (tamanho == 2 && fontes[f].dados[inicio] == '.' &&\n          fontes[f].dados[inicio+1] == '.') {\n        if (qtd <= piso) { *erro = 2; goto falhou; }\n        free(partes[--qtd]);\n        continue;\n      }\n      if (qtd == capacidade) {\n        capacidade = capacidade ? capacidade * 2 : 8;\n        partes = realloc(partes, (size_t)capacidade * sizeof(char*));\n        if (!partes) exit(1);\n      }\n      partes[qtd] = apr_alocar((size_t)tamanho + 1);\n      memcpy(partes[qtd], fontes[f].dados + inicio, (size_t)tamanho);\n      partes[qtd][tamanho] = 0;\n      qtd++;\n    }\n    if (f == 0) piso = qtd;\n  }\n  {\n    size_t total = 2;\n    for (int64_t i = 0; i < qtd; i++) total += strlen(partes[i]) + 1;\n    char *resolvido = apr_alocar(total);\n    resolvido[0] = 0;\n    if (qtd == 0) strcpy(resolvido, \".\");\n    for (int64_t i = 0; i < qtd; i++) {\n      if (i > 0) strcat(resolvido, \"/\");\n      strcat(resolvido, partes[i]);\n      free(partes[i]);\n    }\n    free(partes);\n    // elo simbólico: ancestral existente precisa ficar dentro da raiz\n    char *ancestral = apr_caminho_real(resolvido);\n    char *raiz_c = apr_alocar((size_t)raiz.qtd + 1);\n    memcpy(raiz_c, raiz.dados, (size_t)raiz.qtd);\n    raiz_c[raiz.qtd] = 0;\n    char *raiz_real = apr_caminho_real(raiz.qtd ? raiz_c : \".\");\n    free(raiz_c);\n    if (ancestral && raiz_real) {\n      size_t tamanho_raiz = strlen(raiz_real);\n      bool dentro = strncmp(ancestral, raiz_real, tamanho_raiz) == 0 &&\n        (ancestral[tamanho_raiz] == 0 || ancestral[tamanho_raiz] == '/' ||\n         tamanho_raiz == 1);\n      if (!dentro) {\n        free(ancestral); free(raiz_real); free(resolvido);\n        *erro = 2; return NULL;\n      }\n    }\n    free(ancestral);\n    free(raiz_real);\n    return resolvido;\n  }\nfalhou:\n  for (int64_t i = 0; i < qtd; i++) free(partes[i]);\n  free(partes);\n  return NULL;\n}\nstatic AprArquivos apr_arquivos_restrita(AprArquivos cap, AprTexto pasta) {\n  int erro = 0;\n  char *resolvido = apr_resolver(cap.raiz, pasta, &erro);\n  if (!resolvido) return apr_arquivos(apr_texto_de(\"\\x01fora\"));\n  AprTexto nova = apr_texto_de(resolvido);\n  free(resolvido);\n  if (nova.qtd == 1 && nova.dados[0] == '.') nova = apr_texto_de(\"\");\n  return apr_arquivos(nova);\n}\nstatic int64_t apr_erro_de_errno(void) {\n  if (errno == ENOENT || errno == ENOTDIR) return 0;\n  if (errno == EACCES || errno == EPERM) return 1;\n  return 4;\n}\nstatic AprResTextoArquivo apr_ler_texto(AprTexto raiz, AprTexto caminho) {\n  AprResTextoArquivo r; r.certo = false; r.valor = apr_texto_de(\"\");\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n    free(resolvido); return r;\n  }\n  if (S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  FILE *arquivo = fopen(resolvido, \"rb\");\n  free(resolvido);\n  if (!arquivo) { r.erro = apr_erro_texto(apr_erro_de_errno(), caminho); return r; }\n  size_t capacidade = 8192, qtd = 0;\n  char *dados = apr_alocar(capacidade);\n  for (;;) {\n    if (qtd == capacidade) { capacidade *= 2; dados = realloc(dados, capacidade); if (!dados) exit(1); }\n    size_t lido = fread(dados + qtd, 1, capacidade - qtd, arquivo);\n    qtd += lido;\n    if (lido == 0) break;\n  }\n  fclose(arquivo);\n  if (!apr_utf8_valido((unsigned char*)dados, (int64_t)qtd)) {\n    free(dados);\n    r.erro = apr_erro_texto(3, caminho); return r;\n  }\n  r.certo = true;\n  r.valor = apr_texto_de_partes(da" +
+    "dos, (int64_t)qtd);\n  free(dados);\n  return r;\n}\nstatic bool apr_arquivo_existe(AprTexto raiz, AprTexto caminho) {\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) return false;\n  bool existe = access(resolvido, F_OK) == 0;\n  free(resolvido);\n  return existe;\n}\nstatic int apr_comparar_nomes(const void *a, const void *b) {\n  return strcmp(*(char* const*)a, *(char* const*)b);\n}\nstatic AprResListaTextoArquivo apr_listar(AprTexto raiz, AprTexto pasta) {\n  AprResListaTextoArquivo r; r.certo = false;\n  r.valor = apr_lista_vazia((int64_t)sizeof(AprTexto));\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, pasta, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, pasta); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), pasta);\n    free(resolvido); return r;\n  }\n  if (!S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, pasta); free(resolvido); return r;\n  }\n  DIR *diretorio = opendir(resolvido);\n  free(resolvido);\n  if (!diretorio) { r.erro = apr_erro_texto(apr_erro_de_errno(), pasta); return r; }\n  char **nomes = NULL; size_t qtd = 0, capacidade = 0;\n  struct dirent *entrada;\n  while ((entrada = readdir(diretorio)) != NULL) {\n    if (strcmp(entrada->d_name, \".\") == 0 ||\n        strcmp(entrada->d_name, \"..\") == 0) continue;\n    if (!apr_utf8_valido((unsigned char*)entrada->d_name,\n                         (int64_t)strlen(entrada->d_name))) continue;\n    if (qtd == capacidade) {\n      capacidade = capacidade ? capacidade * 2 : 16;\n      nomes = realloc(nomes, capacidade * sizeof(char*));\n      if (!nomes) exit(1);\n    }\n    nomes[qtd++] = strdup(entrada->d_name);\n  }\n  closedir(diretorio);\n  qsort(nomes, qtd, sizeof(char*), apr_comparar_nomes);\n  for (size_t i = 0; i < qtd; i++) {\n    AprTexto nome = apr_texto_de(nomes[i]);\n    r.valor = apr_lista_acrescentar(r.valor, &nome);\n    free(nomes[i]);\n  }\n  free(nomes);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_escrever_texto(AprTexto raiz, AprTexto caminho,\n                                               AprTexto conteudo) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) == 0 &&\n      S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  FILE *arquivo = fopen(resolvido, \"wb\");\n  free(resolvido);\n  if (!arquivo) { r.erro = apr_erro_texto(apr_erro_de_errno(), caminho); return r; }\n  if (conteudo.qtd > 0 &&\n      fwrite(conteudo.dados, 1, (size_t)conteudo.qtd, arquivo) !=\n        (size_t)conteudo.qtd) {\n    fclose(arquivo);\n    r.erro = apr_erro_texto(4, caminho); return r;\n  }\n  if (fclose(arquivo) != 0) {\n    r.erro = apr_erro_texto(4, caminho); return r;\n  }\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_apagar(AprTexto raiz, AprTexto caminho) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) == 0 &&\n      S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  if (unlink(resolvido) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n    free(resolvido); return r;\n  }\n  free(resolvido);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_criar_pasta(AprTexto raiz, AprTexto caminho) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *resolvido = apr_resolver(raiz, caminho, &erro);\n  if (!resolvido) { r.erro = apr_erro_texto(2, caminho); return r; }\n  // cria mães uma a uma; já s" +
+    "er pasta é sucesso idempotente\n  for (char *p = resolvido + 1; ; p++) {\n    if (*p == '/' || *p == 0) {\n      char guardado = *p; *p = 0;\n      if (mkdir(resolvido, 0777) != 0 && errno != EEXIST) {\n        r.erro = apr_erro_texto(apr_erro_de_errno(), caminho);\n        free(resolvido); return r;\n      }\n      *p = guardado;\n      if (guardado == 0) break;\n    }\n  }\n  struct stat estado_arquivo;\n  if (stat(resolvido, &estado_arquivo) != 0 ||\n      !S_ISDIR(estado_arquivo.st_mode)) {\n    r.erro = apr_erro_texto(4, caminho); free(resolvido); return r;\n  }\n  free(resolvido);\n  r.certo = true;\n  return r;\n}\nstatic AprResUnidadeArquivo apr_mudar_nome(AprTexto raiz, AprTexto origem,\n                                           AprTexto destino) {\n  AprResUnidadeArquivo r; r.certo = false; r.valor = apr_unidade();\n  int erro = 0;\n  char *origem_resolvida = apr_resolver(raiz, origem, &erro);\n  if (!origem_resolvida) { r.erro = apr_erro_texto(2, origem); return r; }\n  char *destino_resolvido = apr_resolver(raiz, destino, &erro);\n  if (!destino_resolvido) {\n    free(origem_resolvida);\n    r.erro = apr_erro_texto(2, destino); return r;\n  }\n  if (rename(origem_resolvida, destino_resolvido) != 0) {\n    r.erro = apr_erro_texto(apr_erro_de_errno(), origem);\n    free(origem_resolvida); free(destino_resolvido); return r;\n  }\n  free(origem_resolvida); free(destino_resolvido);\n  r.certo = true;\n  return r;\n}\n"
 }
 
 público função api_fonte(fonte: Texto) -> Resultado<Lista<Texto>, Texto> {
@@ -7630,5 +8138,16 @@ função pilha_c() -> Texto {
     "            (long long)linha);\n" +
     "    exit(1);\n  }\n}\n" +
     "static void apr_pilha_sair(int *guarda) {\n" +
-    "  (void)guarda; apr_profundidade_pilha--;\n}\n"
+    "  (void)guarda; apr_profundidade_pilha--;\n}\n" +
+    "#include <sys/resource.h>\n" +
+    "static void apr_pilha_ampliar(void) {\n" +
+    "  struct rlimit limite;\n" +
+    "  if (getrlimit(RLIMIT_STACK, &limite) == 0) {\n" +
+    "    rlim_t alvo = (rlim_t)512 * 1024 * 1024;\n" +
+    "    if (limite.rlim_max != RLIM_INFINITY && limite.rlim_max < alvo)\n" +
+    "      alvo = limite.rlim_max;\n" +
+    "    if (limite.rlim_cur < alvo) {\n" +
+    "      limite.rlim_cur = alvo;\n" +
+    "      setrlimit(RLIMIT_STACK, &limite);\n" +
+    "    }\n  }\n}\n"
 }

@@ -9,11 +9,12 @@ função fatorial(n: Inteiro) -> Inteiro {
 }
 
 função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
-  seja nomes = ["Bruno", "Ana", "Bia"]
-  seja saudações: Lista<Texto> = nomes.transformar(função(nome: Texto) -> Texto {
-    retorne nome + "!"
-  })
-  diário.registrar(saudações.juntar(", "))
+  seja nomes = ["Caio", "Ana", "Bia"]
+  diário.registrar(
+    nomes.transformar(função(nome: Texto) -> Texto {
+      retorne nome + "!"
+    }).juntar(", ")
+  )
   diário.registrar(fatorial(10).para_texto())
   seja estouro = resultado(9223372036854775807 + 1)
   diário.registrar(caso estouro {

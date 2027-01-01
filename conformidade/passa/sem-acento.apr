@@ -4,5 +4,5 @@ funcao saudacao(nome: Texto) -> Texto {
 }
 
 teste "entrada sem acento" {
-  verifique saudacao("Bruno") == "Ola, Bruno"
+  verifique saudacao("Caio") == "Ola, Caio"
 }

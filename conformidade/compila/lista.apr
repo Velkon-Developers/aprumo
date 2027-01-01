@@ -1,6 +1,6 @@
 // equivalência: Lista, transformar/filtrar/reduzir/buscar, juntar
 função principal(diário: Diário) -> Unidade {
-  seja nomes = ["Bruno", "Ana", "Bia"]
+  seja nomes = ["Caio", "Ana", "Bia"]
   seja nomes_entusiasmados: Lista<Texto> = nomes.transformar(função(nome: Texto) -> Texto {
     retorne nome + "!"
   })

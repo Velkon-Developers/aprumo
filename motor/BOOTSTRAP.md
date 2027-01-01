@@ -18,16 +18,10 @@ provar equivalência total; nada aqui aposenta a ferramenta atual.
 - `motor/principal.apr` — CLI em Aprumo: `verificar` (com
   `--json`), `compilar`, `executar`, `contexto`, `api` e
   `formatar`. Sem arquivo, usa o `principal` de `aprumo.toml`.
-- `motor/leitor.apr` e `motor/conferidor.apr` — leitor e
-  conferidor em Aprumo (AST como dado, diagnósticos APR), a
-  frente que analisa fonte sem o Python.
 - `motor/exemplo.apr` — exemplo do subconjunto usado na prova.
-- `motor/prova.apr` — analisa cada arquivo passado como
-  argumento com leitor + conferidor e imprime aceita/recusa
-  com código APR, um por linha.
-- O executável `motor/aprumo-motor` e o C gerado dele não vão
-  neste pacote (binário e artefato gerado de ~2 MB): são
-  regeneráveis pelo passo 1 abaixo.
+- `motor/aprumo-motor` e `motor/aprumo-motor.c` — executável do
+  motor e o C que o gerador atual emitiu para ele (artefato de
+  bootstrap; regenerável pelo passo 1 abaixo).
 
 ## Bootstrap
 
@@ -54,22 +48,22 @@ provar equivalência total; nada aqui aposenta a ferramenta atual.
 
 ## Prova sem Python (31/12/2026)
 
-Pasta temporária só com elos para `gcc`, `ld` e `as`;
+Diretório `/tmp/sem-python` só com elos para `gcc`, `ld` e `as`;
 ambiente limpo, sem `python3` acessível:
 
 ```sh
-$ env -i PATH=<pasta-sem-python> /bin/sh -c '...'
+$ env -i PATH=/tmp/sem-python /bin/sh -c '...'
 python3 no PATH: codigo 127
 válido: exemplo.apr (manifesto: ["Argumentos", "Diário"])
 verificar: 0
 compilado: exemplo (C em exemplo.c)
 compilar: 0
-Bruno!, Ana!, Bia!
+Caio!, Ana!, Bia!
 3628800
 erro de estouro
 site|manut
 exemplo: 0
-Bruno!, Ana!, Bia!
+Caio!, Ana!, Bia!
 3628800
 erro de estouro
 ola
@@ -99,9 +93,11 @@ processo hospedeiro.
 
 `contexto` imprime o pacote embutido em `principal.apr`
 (`contexto_embutido`), gerado de `./aprumo/aprumo contexto` da
-ferramenta de referência, selo `8831276263f94284`. Conferido
+ferramenta de referência, selo `9a605550b8b59bf4`. Conferido
 byte a byte idêntico ao da referência em 31/12/2026
-(`diff` vazio). Quando a especificação ou a correspondência
+(`diff` vazio). Em 01/01/2027 o selo da referência já mudou
+(contexto em camadas) e o embutido está defasado: regenerar é
+passo separado, não afirmar identidade até lá. Quando a especificação ou a correspondência
 mudarem: gerar o contexto novo pela referência, trocar os pedaços
 de texto de `contexto_embutido` e conferir com `diff` contra a
 referência. Divergência do embutido é bug, como manda a seção 9.
@@ -135,6 +131,22 @@ silêncio. Dentro:
 - entrada sem acento nas palavras-chave, comentário `//`, literal
   `Inteiro` com milhar em ponto e escala em português.
 
+- `Octetos` e `ErroDeTexto` (métodos no topo de `gerador.apr`),
+  `ler_octetos`/`escrever_octetos` nas capacidades de arquivo;
+- `Estrangeiras` no programa compilado, com runtime próprio:
+  `restritas_a`, `abrir`, `declarar`, `chamar`, `fechar`, valores
+  inteiro/texto/octetos/ponteiro/unidade, bilhete que vence ao
+  fechar (`BilheteVencido`). Limite: parâmetro ou retorno
+  flutuante recusa `AssinaturaInválida` ao chamar (sem libffi);
+  célula/memória de `ValorEstrangeiro` fora do subconjunto;
+- `importe "caminho" { nomes }` multi-módulo resolvido no CLI:
+  relativo à pasta do arquivo, dependência primeiro, diamante
+  sem duplicar; ciclo `APR203`, inexistente `APR202`, não
+  público `APR201`, não usada `APR206`. Limites: nome repetido
+  entre módulos cai no `APR204` da fonte junta (sem renomeação
+  por módulo) e a linha do diagnóstico é a da fonte junta;
+  `formatar` continua no arquivo único.
+
 Diagnósticos usam os códigos APR do catálogo nos casos cobertos
 (ex.: `APR001`–`APR006`, `APR101`–`APR104`, `APR204`/`APR205`/
 `APR207`, `APR301`–`APR321`, `APR401`–`APR404`, `APR501`–`APR509`,
@@ -158,17 +170,34 @@ Diagnósticos usam os códigos APR do catálogo nos casos cobertos
   comando desconhecido e biblioteca sem `principal` em `compilar`
   (`APR404`) conferidos contra a ferramenta atual.
 
+## Ponto fixo provado (01/01/2027)
+
+Geração 0: a referência Python compila `motor/principal.apr`.
+Geração 1: o motor compila `motor/principal.apr` (o `importe`
+resolve `gerador`). Geração 2: a geração 1 compila o mesmo
+arquivo. O C das gerações 1 e 2 é idêntico byte a byte (`cmp`
+vazio), SHA-256
+`421650aa8bab093cf23d39df65ad879366d715e8d69b61f053b0fe11870f5fe6`,
+C de 1.226.808 bytes, executável de ~1,79 MB, ~37–46 s por
+geração nesta máquina. A geração 2 verifica a própria fonte e
+roda o exemplo. Nada publicado: artefato de bootstrap no
+repositório não foi regenerado sem sim do Caio.
+
+A autocompilação achou e corrigiu bugs reais do motor: apelido
+`negacao` virando palavra-chave, `para cada` sem `;` no C,
+corpo de laço em expressão de Unidade descartado, pilha padrão
+insuficiente para a própria fonte (runtime amplia o limite) e
+lista com cópia a cada acrescentar estourando memória (runtime
+cresce geometricamente, copia só ao ramificar de versão antiga,
+imutabilidade preservada; `juntar` com alocação única).
+
 ## Limites nomeados (o que ainda falta)
 
-- **O motor ainda não compila a si mesmo.** Ele usa `importe`,
-  `Estrangeiras`, `Octetos` e biblioteca fora do próprio
-  subconjunto. Ponto fixo (motor compilando motor com saída
-  idêntica) é o alvo seguinte, não uma prova já feita.
 - Fora do subconjunto (`APR603`): `Decimal`, `Flutuante`, `Mapa`,
-  `Conjunto`, `Grade`, `Octetos` como tipo do programa, `Data`,
-  `Duração`, arte/vídeo/fonte, rede, relógio, aleatório, ambiente,
-  `Estrangeiras` no programa compilado pelo motor, `importe`,
-  função como valor guardada, variante com mais de um conteúdo.
+  `Conjunto`, `Grade`, `Data`, `Duração`, arte/vídeo/fonte,
+  rede, relógio, aleatório, ambiente, função como valor
+  guardada, variante com mais de um conteúdo, célula/memória
+  de `ValorEstrangeiro`, flutuante estrangeiro ao chamar.
 - `testar` não existe neste motor (recusado com código 2 nomeando
   o limite) e corpo de bloco `teste` é pulado sem conferência:
   programa cujo erro mora só no `teste` passa no `verificar` do
@@ -184,16 +213,18 @@ Diagnósticos usam os códigos APR do catálogo nos casos cobertos
   estrutura como o formatador canônico completo.
 - `api` confere declarações e assinaturas, não corpos.
 - `--perfil rapido|arvore` é aceito e validado, mas a
-  representação do C gerado é única: fileira com cópia ao
-  acrescentar, sem árvore, selo, setores nem lenhador. Semântica
-  igual; desempenho de montagem grande não é o da árvore.
+  representação do C gerado é única: fileira com crescimento
+  geométrico e cópia ao ramificar, sem árvore, selo, setores
+  nem lenhador. Semântica igual; desempenho de montagem grande
+  não é o da árvore.
 - Caminhos absolutos ou fora da pasta atual são recusados
   (`ForaDoAlcance`); a ferramenta atual aceita caminho absoluto.
 - Recursão legítima além de 100 mil chamadas recebe `APR602` no
   programa gerado pelo motor.
 
-## Rumo
+## Regra da casa
 
+Nada disto foi publicado. Arquivos Python não foram tocados.
 Quando o motor cobrir o resto da biblioteca e compilar a si mesmo
 até o ponto fixo, o Python vira legado de bootstrap; até lá, ele
 continua sendo a referência que julga a equivalência.

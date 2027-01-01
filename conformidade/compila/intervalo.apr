@@ -8,7 +8,7 @@ função limitado(n: Inteiro) -> Inteiro {
 }
 
 função principal(diário: Diário) -> Unidade {
-  seja nomes = ["Ana", "Bia", "Bruno"]
+  seja nomes = ["Ana", "Bia", "Caio"]
   diário.registrar((nomes.quantidade() + 1).para_texto())
   diário.registrar(limitado(41).para_texto())
   diário.registrar(limitado(500).para_texto())

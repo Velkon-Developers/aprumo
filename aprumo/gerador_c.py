@@ -27,7 +27,7 @@ Posse uniforme no gerador: expressão entrega referência própria,
 quem guarda transfere ou retém, quem morre solta — fim de
 escopo, sobrescrita e último uso. Perfil rápido intocado.
 
-Fatia 12 (desenho do autor, bifurcação e trem-bala): perfil
+Fatia 12 (desenho de Caio, bifurcação e trem-bala): perfil
 rápido escolhido no início do projeto (`compilar --perfil
 rapido`), mesma língua e semântica; arena linear, lista/texto
 em fileira mutável amortizada igual Vec/String, sem árvore,
@@ -41,7 +41,7 @@ sob demanda (limite levantado) e APR602 continua valendo.
 Perfil árvore (fatias 8 a 11) continua o padrão para projeto
 grande.
 
-Fatia 11 (desenho do autor, setores e lenhador): lista/texto em
+Fatia 11 (desenho de Caio, setores e lenhador): lista/texto em
 setores contíguos grandes (256 itens/2048 bytes), selo curto
 letra+versão no tronco-DNA, montador mutável dentro do setor
 adotado sem cópia ao congelar, mapa de setores vivos entregue
@@ -59,14 +59,14 @@ transformar/filtrar/reduzir); ao publicar, congela uma vez em
 galhos selados com tronco-DNA. Sem prova, caminho arborizado.
 Versão publicada é imutável e versão velha fica intacta.
 
-Fatia 9 (desenho do autor, mapa da linha): percursos seguem o
+Fatia 9 (desenho de Caio, mapa da linha): percursos seguem o
 roteiro dos galhos selados no tronco, com busca antecipada da
 próxima estação para o cache e galhos contíguos na arena na ordem
 de construção; transformar/reduzir numérico usa ponteiros sem
 aliasing e alinhamento para o compilador vetorizar onde a
 semântica e a conferência de estouro permitem.
 
-Fatia 8 (desenho do autor, pensamento arborizado): Lista e Texto
+Fatia 8 (desenho de Caio, pensamento arborizado): Lista e Texto
 arborizados com tronco-DNA. O tronco guarda a receita de
 construção, a quantidade, o selo geral e o selo de cada galho com
 endereço e início; galho selado não se reconfere item a item —
@@ -145,7 +145,7 @@ PREAMBULO = r"""
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
-/* Fatia 12 — bifurcação de perfis (desenho do autor): 0 é a
+/* Fatia 12 — bifurcação de perfis (desenho de Caio): 0 é a
    árvore que floresce (fatias 8 a 11, projeto grande); 1 é o
    trem-bala (projeto pequeno e rápido): arena linear, fileira
    mutável amortizada, bilhete no lugar do selo, sem lenhador.
@@ -181,7 +181,7 @@ static inline int64_t apr_reter_unidade(int64_t v) { return v; }
 static inline void apr_soltar_unidade(int64_t v) { (void)v; }
 
 /* Fatia 8 — lista e texto arborizados, tronco-DNA (desenho de
-   o autor): tronco guarda receita, quantidade, selo geral e selo de
+   Caio): tronco guarda receita, quantidade, selo geral e selo de
    cada galho com endereço e início; galho selado não se reconfere
    item a item. Texto plano (literal/fatia) tem tronco NULL;
    texto arborizado tem dados NULL e o tronco com os galhos. */
@@ -374,7 +374,7 @@ static inline void apr_busca_antecipada(const void *p) {
     if (p) __builtin_prefetch(p, 0, 3);
 }
 
-/* Fatia 11 — setores, selo curto e lenhador (desenho do autor):
+/* Fatia 11 — setores, selo curto e lenhador (desenho de Caio):
    uma estrutura só tipo lista, dividida em setores contíguos
    grandes; montador mutável dentro do setor; tronco-DNA guarda
    mapa, significado de cada letra e selo curto letra+versão
@@ -8641,7 +8641,7 @@ static AprForma3 apr_forma3_cria(int64_t tipo, AprPonto3 a,
     return forma;
 }
 /* fatia 19: malha com normal suave, grupo e objeto
-   transformável — dado explícito das imagens de referência */
+   transformável — dado explícito das imagens de Caio */
 static void apr_forma3_envolvente(AprForma3 forma, AprV3 *centro,
                                   double *raio) {
     if (forma.tipo == 0) {
@@ -10833,8 +10833,40 @@ static __LISTA__ __PREFIXO___reconstruir_galho(__LISTA__ lista,
     return nova;
 }
 """
+def _ancora_origem(arquivo, linha, coluna, funcao):
+    """Mapa de origem (nome português do sourcemap): âncora em
+    comentário + diretiva #line, para o gcc e o depurador
+    apontarem a linha Aprumo, não a linha do C gerado."""
+    arq = arquivo.replace("\\", "/").replace('"', "")
+    return (f"/* mapa-de-origem: arquivo={arq} linha={linha} "
+            f"coluna={coluna} função={funcao} */\n"
+            f'#line {linha} "{arq}"')
+
+def mapa_de_origem(codigo_c, fonte, gerado):
+    """Lê as âncoras do C gerado e monta o mapa de origem:
+    linha do C -> arquivo/linha/coluna/função na Aprumo."""
+    entradas = []
+    for i, linha_c in enumerate(codigo_c.split("\n"), 1):
+        if "mapa-de-origem:" not in linha_c:
+            continue
+        campos = {}
+        for parte in linha_c.split("mapa-de-origem:", 1)[1].split("*/")[0].split():
+            if "=" in parte:
+                k, v = parte.split("=", 1)
+                campos[k] = v
+        entradas.append({
+            "linha_c": i + 2,
+            "arquivo": campos.get("arquivo", ""),
+            "linha": int(campos.get("linha", 0)),
+            "coluna": int(campos.get("coluna", 0)),
+            "função": campos.get("função", "")})
+    return {"versão": 1, "nome": "mapa de origem",
+            "fonte": fonte, "gerado": gerado,
+            "entradas": entradas}
+
 class Gerador:
-    def __init__(self, modulo, perfil="arvore"):
+    def __init__(self, modulo, perfil="arvore", gerado="gerado.c"):
+        self.gerado = gerado
         if perfil not in ("arvore", "rapido"):
             raise ValueError(f"perfil desconhecido: {perfil}")
         self.perfil = perfil
@@ -16698,15 +16730,20 @@ class Gerador:
                             self.gerar_montador(modulo, nome, item)
                         prototipos.append(proto_int)
                         prototipos.append(proto)
-                        corpos.append(corpo_int)
-                        corpos.append(corpo)
+                        ancora = _ancora_origem(modulo.caminho,
+                                                item[1], item[2], nome)
+                        corpos.append(ancora + "\n" + corpo_int + "\n/* fim-mapa-de-origem */")
+                        corpos.append(ancora + "\n" + corpo + "\n/* fim-mapa-de-origem */")
                         continue
                     env = {n: t for n, t in params}
                     assinatura = self.assinatura_c(
                         self.nome_c_funcao(modulo, nome), params, retorno)
                     prototipos.append(assinatura + ";")
+                    self._funcao_atual = nome
                     corpo, _ = self.bloco_funcao(item[7], env, retorno)
-                    corpos.append(f"{assinatura} {{\n{corpo}\n}}")
+                    ancora = _ancora_origem(modulo.caminho, item[1],
+                                            item[2], nome)
+                    corpos.append(f"{ancora}\n{assinatura} {{\n{corpo}\n}}\n/* fim-mapa-de-origem */")
         # anônimas levantadas durante a geração dos corpos
         anon_protos, anon_corpos = [], []
         indice = 0
@@ -16726,10 +16763,15 @@ class Gerador:
                 self.intervalos = dict(intervalos_captura)
                 self.lacos = []
                 self._intervalos_funcao = True
+                self._funcao_atual = "<anônima>"
                 corpo, _ = self.bloco_funcao(bloco, env, retorno)
                 self.intervalos = salvo
                 self.lacos = salvo_lacos
-                anon_corpos.append(f"{assinatura} {{\n{corpo}\n}}")
+                ancora = _ancora_origem(modulo_anon.caminho,
+                                        bloco[1], bloco[2],
+                                        "<anônima>")
+                anon_corpos.append(
+                    f"{ancora}\n{assinatura} {{\n{corpo}\n}}\n/* fim-mapa-de-origem */")
         # main
         def arg_main(t):
             if t == ("capacidade", "Argumentos"):
@@ -16939,7 +16981,15 @@ int main(int argc, char **argv) {
         partes += ig_corpos + mo_corpos + selo_corpos
         partes += corpos + anon_corpos
         partes.append(main)
-        return "\n\n".join(partes) + "\n"
+        texto = "\n\n".join(partes) + "\n"
+        # fecha cada trecho ancorado: #line volta ao C gerado na
+        # linha real seguinte, para aviso do gcc fora de função
+        # Aprumo não cair no arquivo errado
+        linhas = texto.split("\n")
+        for i, linha in enumerate(linhas):
+            if linha.strip() == "/* fim-mapa-de-origem */":
+                linhas[i] = f'#line {i + 2} "{self.gerado}"'
+        return "\n".join(linhas)
 
     def _ordenar_definicoes(self):
         ordem, visitando, visitados = [], set(), set()
@@ -16983,6 +17033,10 @@ int main(int argc, char **argv) {
         self.escopos = [quadro]
         for i, cmd in enumerate(comandos):
             ultimo = i == len(comandos) - 1
+            linhas.append("    " + _ancora_origem(
+                self.m.caminho, cmd[1], cmd[2],
+                getattr(self, "_funcao_atual", "")).replace(
+                    "\n", "\n    "))
             if ultimo and cmd[0] == "expr_cmd":
                 codigo, tipo = self.expr(cmd[3], env, retorno, retorno)
                 r = self.temp()
@@ -17113,5 +17167,5 @@ int main(int argc, char **argv) {
         return codigo
 
 
-def gerar_c(modulo, perfil="arvore"):
-    return Gerador(modulo, perfil).gerar()
+def gerar_c(modulo, perfil="arvore", gerado="gerado.c"):
+    return Gerador(modulo, perfil, gerado).gerar()

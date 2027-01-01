@@ -1,0 +1,6 @@
+// espera: APR316
+// mapa cru sem o nome legado não é caminho normal: Estilo.de
+// saiu; declaração tipada em português é a forma da casa
+função f() -> Estilo {
+  retorne Estilo.de(["margin-top" => "1rem"])
+}

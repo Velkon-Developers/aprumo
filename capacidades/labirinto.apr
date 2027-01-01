@@ -4,7 +4,12 @@
 // chave, porta, saída, munição e vida são caracteres do mapa.
 // Fase, arte e nomes próprios da casa, sem ativo de terceiro.
 // O JavaScript do navegador é gerado pelo construtor fechado
-// Interação.jogo, nunca escrito à mão.
+// Interação.jogo, nunca escrito à mão. Honestidade de
+// vitrine (fila Labirinto): mapa e página são Aprumo, mas a
+// lógica FPS no navegador é runtime JavaScript gerado
+// fechado, não Aprumo executando; lógica Aprumo no
+// navegador espera WASM. É joguinho curto de vitrine, não
+// prova de maturidade de jogo. Easter egg: digitar "corvo".
 //
 // Rodar da raiz do projeto:
 //   ./aprumo/aprumo executar casa/labirinto.apr
@@ -51,25 +56,16 @@ função montar_pagina() -> Página {
           jogo.largura(),
           jogo.altura()
         ),
-        Elemento.parágrafo("Clique na tela para jogar.").com_identificador("mensagem")
+        Elemento.parágrafo("Clique na tela para jogar. Objetivo no topo da tela: seta, distância e direção da chave, da porta e da saída. WASD/setas movem, clique atira, E usa a porta.").com_identificador("mensagem")
       ]
     ),
-    Elemento.rodapé([Elemento.parágrafo("Velkon Developers · Aprumo — jogo gerado por casa/labirinto.apr.")])
+    Elemento.rodapé([Elemento.parágrafo("Velkon Developers · Aprumo — mapa e página em Aprumo; lógica FPS no navegador é runtime JavaScript gerado fechado por Interação.jogo, não Aprumo executando (WASM é o caminho futuro). Joguinho curto de vitrine.")])
   ]
   seja pagina = Página.de("Labirinto do Corvo — primeira pessoa em Aprumo", "Fase de tiro em primeira pessoa jogável no navegador, declarada em Aprumo como dado.", elementos)
   seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(212, 175, 55))
   seja com_estilo = com_tema.com_estilo(
     "tela-labirinto",
-    Estilo.de(
-      [
-        "max-width" => "100%",
-        "height" => "auto",
-        "border-radius" => "1rem",
-        "display" => "block",
-        "margin" => "1rem auto",
-        "background" => "#0a0908"
-      ]
-    )
+    Estilo.vazio().largura_máxima("100%").altura("automático").raio_da_borda("1rem").exibição("bloco").margem("1rem automático").fundo("#0a0908")
   )
   retorne com_estilo.com_interação(
     Interação.jogo(
@@ -99,4 +95,14 @@ teste "fase completa na página gerada" {
   verifique montar_jogo().gênero() == "labirinto"
   verifique montar_jogo().alvos() == 5
   verifique montar_jogo().mapa().quantidade() == 14
+  // fila Labirinto: HUD de objetivo, marca de acerto, som
+  // gerado e declaração honesta do runtime
+  verifique html.conter("Objetivo: ")
+  verifique html.conter("dataset.objetivo")
+  verifique html.conter("dataset.distanciaObjetivo")
+  verifique html.conter("marcaAcerto")
+  verifique html.conter("AudioContext")
+  verifique html.conter("runtime JavaScript gerado fechado")
+  verifique html.conter("não Aprumo executando")
+  verifique html.conter("corvoSecreto")
 }

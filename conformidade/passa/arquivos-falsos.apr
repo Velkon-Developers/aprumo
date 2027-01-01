@@ -1,13 +1,13 @@
 // espera: passa
 teste "leitura falsa completa" {
   seja arquivos = LeituraDeArquivos.falsa([
-    "nome.txt" => "Bruno",
+    "nome.txt" => "Caio",
     "dados/preco.txt" => "19,90",
     "dados/outro.txt" => "x"
   ])
-  verifique arquivos.ler_texto("nome.txt") == Certo("Bruno")
+  verifique arquivos.ler_texto("nome.txt") == Certo("Caio")
   verifique arquivos.ler_octetos("nome.txt") ==
-    Certo("Bruno".para_octetos())
+    Certo("Caio".para_octetos())
   verifique arquivos.existe("nome.txt") == verdadeiro
   verifique arquivos.existe("sumiu.txt") == falso
   verifique arquivos.listar("dados") == Certo(["outro.txt", "preco.txt"])
@@ -24,7 +24,7 @@ teste "leitura falsa completa" {
 teste "escrita falsa completa" {
   seja escrita = EscritaDeArquivos.falsa()
   verifique escrita.criar_pasta("dados") == Certo(unidade)
-  verifique escrita.escrever_texto("dados/nome.txt", "Bruno") ==
+  verifique escrita.escrever_texto("dados/nome.txt", "Caio") ==
     Certo(unidade)
   verifique escrita.escrever_octetos("dados/binario", "ç".para_octetos()) ==
     Certo(unidade)

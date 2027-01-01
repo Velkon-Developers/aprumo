@@ -1,19 +1,19 @@
 // espera: passa
 teste "mapa e conjunto" {
-  seja idades = ["Bruno" => 29, "Ana" => 31]
+  seja idades = ["Caio" => 29, "Ana" => 31]
   verifique idades.quantidade() == 2
   verifique idades.está_vazio() == falso
   seja vazio: Mapa<Texto, Inteiro> = Mapa.vazio()
   verifique vazio.está_vazio() == verdadeiro
-  verifique idades.obter("Bruno") == Algum(29)
+  verifique idades.obter("Caio") == Algum(29)
   verifique idades.obter("ninguém") == Nenhum
   verifique idades.conter("Ana") == verdadeiro
   verifique idades.conter("ninguém") == falso
-  verifique idades.definir("Bruno", 30).obter("Bruno") == Algum(30)
-  verifique idades.obter("Bruno") == Algum(29)
+  verifique idades.definir("Caio", 30).obter("Caio") == Algum(30)
+  verifique idades.obter("Caio") == Algum(29)
   verifique idades.remover("Ana").quantidade() == 1
   verifique idades.remover("ninguém") == idades
-  verifique idades.chaves() == ["Ana", "Bruno"]
+  verifique idades.chaves() == ["Ana", "Caio"]
   verifique idades.valores() == [31, 29]
   seja por_numero = [10 => "dez", 2 => "dois"]
   verifique por_numero.chaves() == [2, 10]

@@ -12,6 +12,6 @@ função só_adultos(idades: Lista<Inteiro>) -> Lista<Inteiro> {
 }
 
 teste "transformar e filtrar" {
-  verifique nomes_com_entusiasmo(["Bruno", "Ana"]) == ["Bruno!", "Ana!"]
+  verifique nomes_com_entusiasmo(["Caio", "Ana"]) == ["Caio!", "Ana!"]
   verifique só_adultos([12, 18, 30]) == [18, 30]
 }

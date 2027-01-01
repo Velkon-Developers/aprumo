@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Aprumo",
+  "scopeName": "source.aprumo",
+  "fileTypes": [
+    "apr"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.aprumo",
+      "match": "//.*$"
+    },
+    {
+      "name": "string.quoted.double.aprumo",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.aprumo",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "keyword.control.aprumo",
+      "match": "\\b(função|tipo|registro|variantes|caso|se|senão|para|cada|em|seja|variável|retorne|tente|teste|verifique|público|importe|distinto|capacidade|verdadeiro|falso|nulo)\\b"
+    },
+    {
+      "name": "constant.numeric.aprumo",
+      "match": "\\b[0-9][0-9._]*%?\\b"
+    },
+    {
+      "name": "support.type.aprumo",
+      "match": "\\b[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç0-9]*\\b"
+    },
+    {
+      "name": "entity.name.function.aprumo",
+      "match": "\\b[a-záéíóúâêôãõç_][a-záéíóúâêôãõç0-9_]*(?=\\()"
+    }
+  ]
+}

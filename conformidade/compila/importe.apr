@@ -3,7 +3,7 @@ importe "../auxiliar/geometria" { Figura, area, LADO, NOMES, grade_exemplo }
 importe "../auxiliar/clientes" { Cliente, buscar, LIMITE }
 
 função principal(diário: Diário) -> Unidade {
-  seja cliente: Cliente = buscar("Bruno")
+  seja cliente: Cliente = buscar("Caio")
   diário.registrar(cliente.nome)
   diário.registrar((cliente.idade + LIMITE + LADO).para_texto())
   diário.registrar(area(Figura.Circulo(2)).para_texto())

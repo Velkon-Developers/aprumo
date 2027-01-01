@@ -135,7 +135,7 @@ small/fast programs — linear arena, seal as travel ticket.
 
 ## Status
 
-v0.1, built in the open. **Conformance suite: 166/166** in the project; in this package, 165/165 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
+v0.2, built in the open. **Conformance suite: 169/169** in the project; in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
 Capabilities as parameters, errors as values
 (`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
 via `resultado(...)`, local and context-driven inference, a
@@ -153,17 +153,36 @@ in Aprumo — runs as a native executable, proven with no
 runs. The system C compiler is still invoked for the final
 step, as in any language that emits C.
 
-**Honest limit, named:** the native engine covers a **subset**
-of the language and **does not yet compile itself whole** — the
-fixed point (engine compiling engine with identical output) is
-the next target, not a proof already made. A construct outside
-the subset is refused with **`APR603`** naming the limit, never
-mistranslated in silence. Until the fixed point, the Python
-toolchain in this package is the **legacy bootstrap** and the
-reference that judges the engine's equivalence; it is not the
-language, it is the declared scaffolding. This is not
-photorealism and not a production promise: the remaining limits
-are named in the specification and in the audits under `docs/`.
+**Fixed point closed (2027-01-01):** the Aprumo engine compiles
+itself — generations 1 and 2 emit byte-identical C (SHA-256 in
+`motor/BOOTSTRAP.md`), with multi-module `importe`, `Octetos`
+and `Estrangeiras` in the engine subset. Named limits: foreign
+floats refuse without libffi, duplicate names across modules
+fall to APR204 on the joined source, and `testar` does not yet
+exist in the engine. The Python toolchain remains the declared
+bootstrap scaffolding and equivalence reference.
+
+**Layered context and seals:** `aprumo contexto nucleo`
+(24,754 B, art/3D/video moved to their own domain in
+`dominios/arte/`), per-task and per-block context, seal-only
+headers and verified resolution; changed source, expired seal,
+refusal. Blind eval, small model, fresh tasks, hidden tests:
+per-task context scored **pass@1 6/6 at 2,269 tokens/task**
+versus 7,220 for the whole core; tool-pulled blocks 1,365
+tokens at 5/6 (6/6 after retry); seal headers 1,283 tokens at
+5/6. Four-language comparison, same prompt: Aprumo 5/6, Rust
+6/6, Go 4/6, Python 5/6 — honestly noting a new language pays
+the context the others already have in model training (~150
+tokens/task). Small sample, one model, one round.
+
+**Web in Portuguese:** typed style declarations in Portuguese
+(89 methods; raw maps only as named `Estilo.legado`),
+descendant/pseudo selectors without raw selector text, vector
+icons as checked data, focusable buttons/links with children,
+and `Interação.mostrar_e_ocultar` with correct `aria-expanded`
+both ways. Source map Aprumo→C (named *mapa de origem*),
+editor grammar, minimal LSP and versioned ABI/FFI in
+`ferramentas/`.
 
 > Not to be confused with other projects named Aprumo (process
 > modelling methods, management systems, frameworks): this is

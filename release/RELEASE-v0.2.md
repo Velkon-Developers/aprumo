@@ -1,0 +1,23 @@
+# Aprumo v0.2 — ponto fixo, contexto em camadas e web em português
+
+- **Ponto fixo fechado:** motor em Aprumo compila a si mesmo,
+  C das gerações 1 e 2 idêntico byte a byte; `importe`
+  multi-módulo, `Octetos` e `Estrangeiras` no subconjunto.
+- **Conformidade 169/169** no projeto (168/168 neste pacote
+  mais 1 prova de codificação inválida nomeada).
+- **Contexto em camadas e selos:** núcleo 24.754 B sem
+  arte/3D/vídeo (domínio próprio), contexto por tarefa/bloco,
+  cabeçalho só de selos com vencimento. Eval cego: pass@1 6/6
+  com 2.269 tokens/tarefa no contexto enxuto; comparação
+  Aprumo 5/6, Rust 6/6, Go 4/6, Python 5/6, com ressalvas no
+  README.
+- **Web em português:** estilo tipado (89 métodos), seletor
+  descendente/pseudo, ícone vetorial como dado, botão com
+  filhos focável, `mostrar_e_ocultar` com aria certo.
+- **Ferramentas:** mapa de origem Aprumo→C, gramática de
+  editor, LSP mínimo, ABI/FFI versionada.
+- Labirinto do Corvo com HUD de objetivo, marca de acerto,
+  som gerado e easter egg; Vértice Private em
+  `capacidades/vertice.apr` com números que somam.
+
+Limites nomeados no README e em `motor/BOOTSTRAP.md`. Apache-2.0.

@@ -2,7 +2,7 @@
 importe "../auxiliar/clientes" { Cliente, buscar, LIMITE }
 
 teste "importe maiúsculo e minúsculo" {
-  seja cliente: Cliente = buscar("Bruno")
-  verifique cliente.nome == "Bruno"
+  seja cliente: Cliente = buscar("Caio")
+  verifique cliente.nome == "Caio"
   verifique cliente.idade >= LIMITE
 }

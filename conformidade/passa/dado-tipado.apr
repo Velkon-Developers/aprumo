@@ -24,7 +24,7 @@ função exemplo() -> Cliente {
     nome: "Maria <Silva> & \"aspas\"",
     preço: 19_90,
     ativo: verdadeiro,
-    endereço: Endereço { cidade: "Campinas", número: 42 },
+    endereço: Endereço { cidade: "Santo André", número: 42 },
     estado: Estado.Suspenso("atraso"),
     apelido: Nenhum,
     etiquetas: ["vip", "novo"],
@@ -164,7 +164,7 @@ teste "erro nomeado com caminho, sem mapa solto" {
 teste "consulta seleciona só o pedido, com apelido e limite" {
   seja cliente = exemplo()
   verifique cliente.consultar_texto("{ nome endereço { cidade } estado { construtor ... quando Suspenso { valor } } }") ==
-    Certo("{\"nome\":\"Maria <Silva> & \\\"aspas\\\"\",\"endereço\":{\"cidade\":\"Campinas\"},\"estado\":{\"construtor\":\"Suspenso\",\"valor\":\"atraso\"}}")
+    Certo("{\"nome\":\"Maria <Silva> & \\\"aspas\\\"\",\"endereço\":{\"cidade\":\"Santo André\"},\"estado\":{\"construtor\":\"Suspenso\",\"valor\":\"atraso\"}}")
   seja catalogo = Catálogo { clientes: [cliente, cliente], total: 2 }
   caso Consulta.analisar("{ clientes(limite: $quantos) { nome } }") {
     Certo(selecoes) => {

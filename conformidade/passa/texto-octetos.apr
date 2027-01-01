@@ -1,13 +1,13 @@
 // espera: passa
 teste "texto e octetos" {
-  verifique "Bruno".quantidade() == 5
+  verifique "Caio".quantidade() == 4
   verifique "".está_vazio() == verdadeiro
-  verifique "Bruno".está_vazio() == falso
-  verifique "  Bruno  ".aparar() == "Bruno"
+  verifique "Caio".está_vazio() == falso
+  verifique "  Caio  ".aparar() == "Caio"
   verifique "a,b,c".separar(",") == ["a", "b", "c"]
   verifique "abc".separar("") == ["abc"]
-  verifique "Bruno Silva".conter("Silva") == verdadeiro
-  verifique "Bruno".conter("x") == falso
+  verifique "Caio Almeida".conter("Almeida") == verdadeiro
+  verifique "Caio".conter("x") == falso
   seja octetos = "ç".para_octetos()
   verifique octetos.quantidade() == 2
   verifique octetos.para_texto() == Certo("ç")

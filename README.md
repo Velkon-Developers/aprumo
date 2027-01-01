@@ -92,7 +92,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.1 em construção aberta. **Suíte de conformidade: 166/166** no projeto; neste pacote, 165/165 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
+v0.2 em construção aberta. **Suíte de conformidade: 169/169** no projeto; neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -114,17 +114,40 @@ no caminho: `verificar`, `compilar`, `executar`, `contexto`,
 compilador C do sistema continua sendo chamado para o passo
 final, como em qualquer linguagem que gera C.
 
-**Limite honesto, nomeado:** o motor nativo cobre um
-**subconjunto** da língua e **ainda não compila a si mesmo
-inteiro** — o ponto fixo (motor compilando motor com saída
-idêntica) é o alvo seguinte, não uma prova já feita. Construção
-fora do subconjunto é recusada com **`APR603`** nomeando o
-limite, nunca traduzida errada em silêncio. Até o ponto fixo, a
-ferramenta em Python deste pacote é o **legado de bootstrap** e
-a referência que julga a equivalência do motor; ela não é a
-língua, é o andaime declarado. Não é fotorrealismo nem promessa
-de produção: os demais limites estão nomeados na especificação
-e nas auditorias em `docs/`.
+**Ponto fixo fechado (01/01/2027):** o motor em Aprumo compila
+a si mesmo — geração 1 e geração 2 geram C idêntico byte a byte
+(SHA-256 em `motor/BOOTSTRAP.md`), com `importe` multi-módulo,
+`Octetos` e `Estrangeiras` no subconjunto do motor. Limites
+nomeados: flutuante estrangeiro recusa sem libffi, nome repetido
+entre módulos cai no APR204 da fonte junta e `testar` ainda não
+existe no motor. A ferramenta em Python deste pacote segue como
+**legado de bootstrap** e referência que julga a equivalência;
+ela não é a língua, é o andaime declarado.
+
+**Contexto em camadas e selos:** `aprumo contexto nucleo`
+(24.754 B, sem arte/3D/vídeo — domínio próprio em
+`dominios/arte/`), `tarefa:<domínios>`, `bloco:<nome>`,
+`cabecalho:` só com selos e `resolver:` puxando só a entrada
+verificada; fonte mudou, selo vence e recusa. Eval cego com
+modelo pequeno (gemini-3.1-flash-lite, tarefas novas, testes
+ocultos): contexto enxuto por tarefa fez **pass@1 6/6 com
+2.269 tokens/tarefa** contra 7.220 do núcleo inteiro; bloco
+puxado pela ferramenta, 1.365 tokens e 5/6 (6/6 no retry);
+cabeçalho de selos, 1.283 tokens e 5/6. Na comparação de quatro
+línguas, mesmo enunciado: Aprumo 5/6, Rust 6/6, Go 4/6,
+Python 5/6 — com a ressalva honesta de que língua nova paga o
+contexto que as outras já têm no treino do modelo (~150
+tokens/tarefa). Amostra pequena, um modelo, uma rodada: método
+e número bruto, não veredito.
+
+**Web em português:** declarações de estilo tipadas em
+português (89 métodos; mapa cru só como `Estilo.legado`
+nomeado), seletor descendente/pseudo sem seletor cru, ícone
+vetorial como dado conferido, botão/ligação com filhos
+focáveis e `Interação.mostrar_e_ocultar` com `aria-expanded`
+certo nos dois sentidos. **Mapa de origem** Aprumo→C com nome
+português, gramática de editor, LSP mínimo e ABI/FFI versionada
+em `ferramentas/`.
 
 > Não confundir com outros projetos chamados Aprumo (método de
 > modelagem de processos, sistemas de gestão, frameworks): esta
@@ -192,6 +215,8 @@ python3 conformidade/rodar.py       # suíte de conformidade
 - `site/` — página de apresentação gerada pela própria Aprumo
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.
+- `ferramentas/` — mapa de origem, editor, LSP mínimo e ABI/FFI.
+- `dominios/arte/` — manifesto do domínio arte/3D/vídeo, fora do núcleo.
 - `docs/` — desenho, bifurcação de perfis e auditorias
   (arte/conta, realismo, intérprete, modelagem, construtor,
   vídeo) e a análise de dados de imagens de referência.

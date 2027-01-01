@@ -684,6 +684,14 @@ class Analisador:
     def posfixo(self):
         e = self.primario()
         while True:
+            # cadeia pode continuar na linha seguinte com o ponto
+            # no início (declaração de estilo encadeada legível)
+            if self.atual().tipo == "NL":
+                j = self.i
+                while j < len(self.toks) and self.toks[j].tipo == "NL":
+                    j += 1
+                if j < len(self.toks) and _eh(self.toks[j], "."):
+                    self.i = j
             if _eh(self.atual(), "."):
                 t = self.come("SIMB", ".")
                 if _eh(self.atual(), "falso", "e"):
@@ -2103,6 +2111,204 @@ class Conferidor:
         return self.chama_tipo(no, ("funcao", tuple(params), retorno), args,
                                escopos, ctx, esperado)
 
+# Declarações de estilo tipadas em português (fila web item 1):
+# método em português -> propriedade da folha gerada. O mapa cru
+# com chave da folha é saída de emergência nomeada (Estilo.legado),
+# nunca o caminho normal numa língua toda em português.
+DECLARACOES_DE_ESTILO = {
+ "alinhamento_do_texto": "text-align",
+ "alinhamento_vertical": "vertical-align",
+ "alinhar_a_si": "align-self",
+ "alinhar_itens": "align-items",
+ "altura": "height",
+ "altura_da_linha": "line-height",
+ "altura_máxima": "max-height",
+ "altura_mínima": "min-height",
+ "animação": "animation",
+ "aspecto": "aspect-ratio",
+ "base_flexível": "flex-basis",
+ "borda": "border",
+ "borda_direita": "border-right",
+ "borda_esquerda": "border-left",
+ "borda_inferior": "border-bottom",
+ "borda_superior": "border-top",
+ "camada": "z-index",
+ "colunas_da_grade": "grid-template-columns",
+ "contorno": "outline",
+ "conteúdo": "content",
+ "cor": "color",
+ "cor_da_borda": "border-color",
+ "cor_de_fundo": "background-color",
+ "crescimento_flexível": "flex-grow",
+ "cursor": "cursor",
+ "decoração_do_texto": "text-decoration",
+ "direção_flexível": "flex-direction",
+ "direita": "right",
+ "encolhimento_flexível": "flex-shrink",
+ "espaçamento": "gap",
+ "espaçamento_das_letras": "letter-spacing",
+ "espaço_em_branco": "white-space",
+ "esquerda": "left",
+ "estilo_da_borda": "border-style",
+ "estilo_da_fonte": "font-style",
+ "estilo_da_lista": "list-style",
+ "eventos_do_ponteiro": "pointer-events",
+ "exibição": "display",
+ "família_da_fonte": "font-family",
+ "filtro_de_fundo": "backdrop-filter",
+ "flexível": "flex",
+ "fundo": "background",
+ "imagem_de_fundo": "background-image",
+ "inferior": "bottom",
+ "justificar_a_si": "justify-self",
+ "justificar_conteúdo": "justify-content",
+ "largura": "width",
+ "largura_da_borda": "border-width",
+ "largura_máxima": "max-width",
+ "largura_mínima": "min-width",
+ "linhas_da_grade": "grid-template-rows",
+ "margem": "margin",
+ "margem_direita": "margin-right",
+ "margem_esquerda": "margin-left",
+ "margem_inferior": "margin-bottom",
+ "margem_superior": "margin-top",
+ "margem_vertical": "margin-block",
+ "números_da_fonte": "font-variant-numeric",
+ "opacidade": "opacity",
+ "ordem": "order",
+ "peso_da_fonte": "font-weight",
+ "posicionar_itens": "place-items",
+ "posição": "position",
+ "posição_do_fundo": "background-position",
+ "posição_do_objeto": "object-position",
+ "ajuste_do_objeto": "object-fit",
+ "preenchimento": "padding",
+ "preenchimento_direito": "padding-right",
+ "preenchimento_esquerdo": "padding-left",
+ "preenchimento_inferior": "padding-bottom",
+ "preenchimento_superior": "padding-top",
+ "proporção": "aspect-ratio",
+ "quebra_de_palavra": "word-break",
+ "quebra_flexível": "flex-wrap",
+ "raio_da_borda": "border-radius",
+ "repetição_do_fundo": "background-repeat",
+ "seleção_do_usuário": "user-select",
+ "sombra_da_caixa": "box-shadow",
+ "sombra_do_texto": "text-shadow",
+ "tamanho_da_fonte": "font-size",
+ "tamanho_do_fundo": "background-size",
+ "topo": "top",
+ "transbordo": "overflow",
+ "transbordo_do_texto": "text-overflow",
+ "transbordo_horizontal": "overflow-x",
+ "transbordo_vertical": "overflow-y",
+ "transformação": "transform",
+ "transformação_do_texto": "text-transform",
+ "transição": "transition",
+ "visibilidade": "visibility",
+}
+# Valor enumerado em português -> valor da folha, por propriedade.
+# Valor que não é palavra conhecida (medida, cor, var(--x),
+# gradiente) passa como dado, conferido pela forma segura.
+VALORES_DE_ESTILO = {
+ "display": {"bloco": "block", "flexível": "flex", "grade": "grid",
+             "bloco_em_linha": "inline-block", "em_linha": "inline",
+             "nenhum": "none", "nenhuma": "none"},
+ "position": {"absoluta": "absolute", "fixa": "fixed",
+              "relativa": "relative", "estática": "static",
+              "pegajosa": "sticky"},
+ "flex-direction": {"coluna": "column", "linha": "row",
+                    "coluna_inversa": "column-reverse",
+                    "linha_inversa": "row-reverse"},
+ "flex-wrap": {"sem_quebra": "nowrap", "quebra": "wrap",
+               "quebra_inversa": "wrap-reverse"},
+ "align-items": {"centro": "center", "início": "flex-start",
+                 "fim": "flex-end", "linha_base": "baseline",
+                 "esticar": "stretch"},
+ "align-self": {"centro": "center", "início": "flex-start",
+                "fim": "flex-end", "linha_base": "baseline",
+                "esticar": "stretch", "automático": "auto"},
+ "justify-content": {"centro": "center", "início": "flex-start",
+                     "fim": "flex-end", "espaço_entre": "space-between",
+                     "espaço_ao_redor": "space-around",
+                     "espaço_uniforme": "space-evenly"},
+ "justify-self": {"centro": "center", "início": "start", "fim": "end",
+                  "esticar": "stretch"},
+ "place-items": {"centro": "center", "início": "start", "fim": "end",
+                 "esticar": "stretch"},
+ "text-align": {"centro": "center", "esquerda": "left",
+                "direita": "right", "justificado": "justify",
+                "início": "start", "fim": "end"},
+ "vertical-align": {"centro": "middle", "topo": "top",
+                    "inferior": "bottom", "linha_base": "baseline"},
+ "overflow": {"oculto": "hidden", "visível": "visible",
+              "rolagem": "scroll", "automático": "auto"},
+ "overflow-x": {"oculto": "hidden", "visível": "visible",
+                "rolagem": "scroll", "automático": "auto"},
+ "overflow-y": {"oculto": "hidden", "visível": "visible",
+                "rolagem": "scroll", "automático": "auto"},
+ "object-fit": {"cobrir": "cover", "conter": "contain",
+                "preencher": "fill", "nenhum": "none",
+                "reduzir": "scale-down"},
+ "text-decoration": {"nenhuma": "none", "nenhum": "none",
+                     "sublinhado": "underline", "riscado": "line-through"},
+ "text-transform": {"maiúsculas": "uppercase", "minúsculas": "lowercase",
+                    "capitalizar": "capitalize", "nenhum": "none",
+                    "nenhuma": "none"},
+ "white-space": {"sem_quebra": "nowrap", "normal": "normal",
+                 "pré_formatado": "pre-wrap"},
+ "font-variant-numeric": {"números_tabulares": "tabular-nums"},
+ "font-style": {"normal": "normal", "itálico": "italic",
+                "oblíquo": "oblique"},
+ "visibility": {"visível": "visible", "oculta": "hidden",
+                "oculto": "hidden"},
+ "pointer-events": {"nenhum": "none", "nenhuma": "none",
+                    "automático": "auto"},
+ "user-select": {"nenhuma": "none", "nenhum": "none", "texto": "text",
+                 "tudo": "all", "automática": "auto"},
+ "flex": {"nenhum": "none", "nenhuma": "none"},
+ "background-repeat": {"sem_repetição": "no-repeat",
+                       "repetir": "repeat", "repetir_x": "repeat-x",
+                       "repetir_y": "repeat-y"},
+ "background-size": {"cobrir": "cover", "conter": "contain",
+                     "automático": "auto"},
+ "cursor": {"ponteiro": "pointer", "padrão": "default",
+            "texto": "text", "espera": "wait", "proibido": "not-allowed"},
+}
+# Palavra dentro de valor composto (borda, sombra, gradiente...).
+PALAVRAS_DE_VALOR = {
+ "automático": "auto", "automática": "auto", "centro": "center",
+ "sólida": "solid", "tracejada": "dashed", "pontilhada": "dotted",
+ "dupla": "double", "nenhuma": "none", "transparente": "transparent",
+ "interna": "inset", "gradiente_linear": "linear-gradient",
+ "gradiente_radial": "radial-gradient", "repetir": "repeat",
+ "borrão": "blur", "calcular": "calc", "ambiente": "env",
+ "limitar": "clamp",
+ "área_segura_inferior": "safe-area-inset-bottom",
+ "área_segura_superior": "safe-area-inset-top",
+ "serifada": "serif", "sem_serifa": "sans-serif",
+ "monoespaçada": "monospace",
+}
+def _valor_de_estilo(propriedade, valor):
+    texto = str(valor).strip()
+    if propriedade == "content":
+        # conteúdo de antes/depois: texto do programa vira
+        # cadeia da folha; nenhum/nenhuma é ausência nomeada
+        if texto in ("nenhum", "nenhuma"):
+            return "none"
+        if len(texto) >= 2 and texto[0] == texto[-1] == '"':
+            return texto
+        return '"' + texto.replace("\\", "\\\\").replace(
+            '"', '\\"') + '"'
+    enumerado = VALORES_DE_ESTILO.get(propriedade, {})
+    if texto in enumerado:
+        return enumerado[texto]
+    texto = re.sub(r"(\d)graus(?![\wÀ-ÿ-])", r"\1deg", texto)
+    for palavra, gerada in PALAVRAS_DE_VALOR.items():
+        texto = re.sub(r"(?<![\wÀ-ÿ-])" + re.escape(palavra) +
+                       r"(?![\wÀ-ÿ-])", gerada, texto)
+    return texto
+
 def metodos_de(tipo):
     base = {
      "Texto": ["quantidade","está_vazio","aparar","separar","conter",
@@ -2139,12 +2345,15 @@ def metodos_de(tipo):
      "Fonte": ["largura","ascendente","descendente","altura_linha",
                "quantidade_glifos","unidades_por_em","selo"],
      # fatia web (7.16)
-     "Página": ["com_estilo","com_interação","com_tema","para_html",
+     "Página": ["com_estilo","com_estilo_dentro_de","com_interação",
+                "com_tema","avisos_de_classes","para_html",
                 "para_css","para_javascript","título",
                 "quantidade_elementos"],
-     "Elemento": ["com_classe","com_estilo","com_identificador","para_html",
+     "Elemento": ["com_classe","classes","com_estilo","com_identificador","para_html",
                   "quantidade_elementos"],
-     "Estilo": ["com_declaracao","para_css"],
+     "Estilo": sorted(DECLARACOES_DE_ESTILO) + [
+                "pairando","com_foco","antes","depois","dentro",
+                "com_declaracao_legada","para_css"],
      "Interação": ["para_javascript"],
      # fatia serviço (7.18)
      "PedidoDoServiço": ["método","caminho","corpo","consulta","parâmetro",
@@ -2433,19 +2642,32 @@ def assinatura_metodo(tipo, nome):
                               T("Opcional", imagem)),
                    "para_gif": ([], T("Octetos"))},
          "Página": {"com_estilo": ([texto, T("Estilo")], T("Página")),
+                    "com_estilo_dentro_de": (
+                        [texto, texto, T("Estilo")], T("Página")),
                     "com_interação": ([T("Interação")], T("Página")),
                     "com_tema": ([cor, cor, cor], T("Página")),
+                    "avisos_de_classes": ([], T("Lista", texto)),
                     "para_html": ([], texto),
                     "para_css": ([], texto),
                     "para_javascript": ([], texto),
                     "título": ([], texto),
                     "quantidade_elementos": ([], inteiro)},
          "Elemento": {"com_classe": ([texto], T("Elemento")),
+                      "classes": ([], T("Lista", texto)),
                       "com_identificador": ([texto], T("Elemento")),
                       "com_estilo": ([T("Estilo")], T("Elemento")),
                       "para_html": ([], texto),
                       "quantidade_elementos": ([], inteiro)},
-         "Estilo": {"com_declaracao": ([texto, texto], T("Estilo")),
+         "Estilo": {**{nome: ([texto], T("Estilo"))
+                       for nome in DECLARACOES_DE_ESTILO},
+                    # fila web item 3: estado/pseudo e descendente
+                    # como regra aninhada em português
+                    "pairando": ([T("Estilo")], T("Estilo")),
+                    "com_foco": ([T("Estilo")], T("Estilo")),
+                    "antes": ([T("Estilo")], T("Estilo")),
+                    "depois": ([T("Estilo")], T("Estilo")),
+                    "dentro": ([texto, T("Estilo")], T("Estilo")),
+                    "com_declaracao_legada": ([texto, texto], T("Estilo")),
                     "para_css": ([], texto)},
          "Interação": {"para_javascript": ([], texto)},
          "Fonte": {"largura": ([texto, flut], flut),
@@ -2854,7 +3076,7 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
      ("Luz", "direcional"): ([vetor, cor, flut], T("Luz")),
      ("Material", "de"): ([cor, flut, flut, flut, flut],
                           T("Material")),
-     # fatia 19: material físico das imagens de referência
+     # fatia 19: material físico das imagens de Caio
      ("Material", "físico"): ([cor, flut, flut, flut, flut, flut,
                                flut, flut], T("Material")),
      ("Material", "vidro"): ([cor], T("Material")),
@@ -2888,7 +3110,7 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
      ("Forma", "triângulo"): ([T("Ponto3"), T("Ponto3"),
                                T("Ponto3"), T("Superfície")],
                               T("Forma")),
-     # fatia 19: malha e objeto reutilizável das imagens de referência
+     # fatia 19: malha e objeto reutilizável das imagens de Caio
      ("Forma", "malha"): ([T("Lista", T("Ponto3")),
                             T("Lista", inteiro),
                             T("Superfície")], T("Forma")),
@@ -2923,6 +3145,10 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
      ("Elemento", "parágrafo"): ([texto], T("Elemento")),
      ("Elemento", "ligação"): ([texto, texto], T("Elemento")),
      ("Elemento", "botão"): ([texto, texto], T("Elemento")),
+     ("Elemento", "botão_com_filhos"): (
+         [texto, T("Lista", T("Elemento"))], T("Elemento")),
+     ("Elemento", "ligação_com_filhos"): (
+         [texto, T("Lista", T("Elemento"))], T("Elemento")),
      ("Elemento", "imagem"): ([texto, texto], T("Elemento")),
      ("Elemento", "lista"): ([T("Lista", texto)], T("Elemento")),
      ("Elemento", "cartão"): ([texto, texto], T("Elemento")),
@@ -2942,10 +3168,16 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
      ("Elemento", "área_de_texto"): ([texto, texto], T("Elemento")),
      ("Elemento", "código"): ([texto], T("Elemento")),
      ("Elemento", "vídeo"): ([texto, texto], T("Elemento")),
+     ("Elemento", "ícone_vetorial"): (
+         [texto, T("Lista", texto)], T("Elemento")),
      ("Estilo", "vazio"): ([], T("Estilo")),
-     ("Estilo", "de"): ([T("Mapa", texto, texto)], T("Estilo")),
+     ("Estilo", "dentro_de"): (
+         [texto, texto, T("Estilo")], T("Estilo")),
+     ("Estilo", "legado"): ([T("Mapa", texto, texto)], T("Estilo")),
      ("Interação", "alternar_classe"): ([texto, texto, texto],
                                          T("Interação")),
+     ("Interação", "mostrar_e_ocultar"): ([texto, texto],
+                                          T("Interação")),
      ("Interação", "contador"): ([texto, texto, inteiro],
                                   T("Interação")),
      ("Interação", "mostrar_mensagem"): ([texto, texto, texto],
@@ -4003,47 +4235,98 @@ def _web_declaracao(propriedade, valor):
     return (prop, val)
 
 class EstiloValor:
-    __slots__ = ("declaracoes",)
-    def __init__(self, declaracoes=()):
+    # declarações da própria peça + regras aninhadas (fila web
+    # item 3): cada regra é (seletor_interno, EstiloValor), onde
+    # o seletor interno nasce só do emissor — ":hover",
+    # ":focus-visible", "::before", "::after", " .filha"
+    # (descendente relativo) ou ".pai .filha" (dentro_de).
+    # Programa nunca escreve seletor cru.
+    __slots__ = ("declaracoes", "regras")
+    def __init__(self, declaracoes=(), regras=()):
         vistas = {}
         for prop, val in declaracoes:
             d = _web_declaracao(prop, val)
             if d is not None:
                 vistas[d[0]] = d[1]
         self.declaracoes = tuple(sorted(vistas.items()))
+        self.regras = tuple(regras)
     def com(self, propriedade, valor):
-        return EstiloValor(self.declaracoes + ((propriedade, valor),))
+        return EstiloValor(self.declaracoes + ((propriedade, valor),),
+                           self.regras)
+    def com_regra(self, seletor_interno, estilo):
+        return EstiloValor(self.declaracoes,
+                           self.regras + ((seletor_interno, estilo),))
     def para_css(self):
+        # só as declarações (estilo no elemento); regra aninhada
+        # só vale em Página.com_estilo, onde há seletor base
         return "".join(f"{p}: {v}; " for p, v in self.declaracoes).strip()
+    def para_css_com_regras(self, seletor_base):
+        partes = []
+        if seletor_base and self.declaracoes:
+            partes.append(seletor_base + "{" + self.para_css() + "}")
+        for seletor, estilo in self.regras:
+            if seletor.startswith("."):
+                alvo = seletor            # dentro_de: absoluto
+            else:
+                alvo = seletor_base + seletor
+            partes.append(estilo.para_css_com_regras(alvo))
+        return "".join(partes)
     def __eq__(self, outro):
         return isinstance(outro, EstiloValor) and \
-            self.declaracoes == outro.declaracoes
+            self.declaracoes == outro.declaracoes and \
+            self.regras == outro.regras
     def __hash__(self):
-        return hash(("Estilo", self.declaracoes))
+        return hash(("Estilo", self.declaracoes, self.regras))
 
 class ElementoValor:
     # tipo fechado; texto/destino/identificador conforme o tipo,
     # filhos são Elemento, classes e estilo viajam no valor
     __slots__ = ("tipo", "texto", "extra", "filhos", "classes",
                  "estilo", "nivel", "identificador",
-                 "largura", "altura")
+                 "largura", "altura", "atributos")
     def __init__(self, tipo, texto="", extra="", filhos=(),
                  classes=(), estilo=None, nivel=0, identificador="",
-                 largura=0, altura=0):
+                 largura=0, altura=0, atributos=()):
         self.tipo, self.texto, self.extra = tipo, str(texto), str(extra)
         self.filhos = tuple(filhos)
-        self.classes = tuple(classes)
+        # fila web item 5: classe deduplicada no valor, ordem
+        # canônica = primeira declaração; repetir com_classe
+        # não muda o valor nem o atributo gerado
+        vistas = []
+        for classe in classes:
+            nome = _web_nome_seguro(classe)
+            if nome not in vistas:
+                vistas.append(nome)
+        self.classes = tuple(vistas)
         self.estilo = estilo or EstiloValor()
         self.nivel = nivel
         self.identificador = str(identificador)
         self.largura, self.altura = int(largura), int(altura)
-    def _copia(self, classes=None, estilo=None, identificador=None):
+        # atributos gerados pelo emissor (aria/hidden), nunca do
+        # programa: pares (nome, valor); valor None = atributo seco
+        self.atributos = tuple(atributos)
+    def _copia(self, classes=None, estilo=None, identificador=None,
+               filhos=None, atributos=None):
         return ElementoValor(
-            self.tipo, self.texto, self.extra, self.filhos,
+            self.tipo, self.texto, self.extra,
+            self.filhos if filhos is None else filhos,
             self.classes if classes is None else classes,
             self.estilo if estilo is None else estilo, self.nivel,
             self.identificador if identificador is None
-            else identificador, self.largura, self.altura)
+            else identificador, self.largura, self.altura,
+            self.atributos if atributos is None else atributos)
+    def identificador_html(self):
+        # onde cada construtor guarda o identificador na saída
+        if self.identificador:
+            return _web_nome_seguro(self.identificador)
+        if self.tipo == "botão_com_filhos":
+            return _web_nome_seguro(self.texto) if self.texto else ""
+        if self.tipo in ("botão", "lista"):
+            return _web_nome_seguro(self.extra) if self.extra else ""
+        if self.tipo in ("seção", "formulário", "campo",
+                         "área_de_texto", "tela"):
+            return _web_nome_seguro(self.texto) if self.texto else ""
+        return ""
     def quantidade(self):
         return 1 + sum(f.quantidade() for f in self.filhos)
     def _atributos(self, identificador=None):
@@ -4057,7 +4340,32 @@ class ElementoValor:
         css = self.estilo.para_css()
         if css:
             partes.append(f'style="{_web_escapar(css)}"')
+        for nome, valor in self.atributos:
+            if valor is None:
+                partes.append(nome)
+            else:
+                partes.append(f'{nome}="{_web_escapar(str(valor))}"')
         return (" " + " ".join(partes)) if partes else ""
+    def _filhos_interativos(self):
+        # dentro de botão/ligação só cabe conteúdo de frase:
+        # interativo aninhado e bloco viram trecho (span) com as
+        # classes, nunca <button>/<a>/<p> dentro de interativo
+        partes = []
+        for f in self.filhos:
+            if f.tipo in ("ícone_vetorial", "imagem", "texto"):
+                partes.append(f.para_html())
+            elif f.tipo in ("botão", "ligação", "botão_com_filhos",
+                            "ligação_com_filhos"):
+                interno = _web_escapar(f.texto) if f.tipo in (
+                    "botão", "ligação") else f._filhos_interativos()
+                partes.append(
+                    f"<span{f._atributos()}>{interno}</span>")
+            else:
+                interno = (_web_escapar(f.texto) if f.texto else
+                           "") + f._filhos_interativos()
+                partes.append(
+                    f"<span{f._atributos()}>{interno}</span>")
+        return "".join(partes)
     def para_html(self):
         t, filhos = self.tipo, "".join(f.para_html() for f in self.filhos)
         if t == "título":
@@ -4071,6 +4379,16 @@ class ElementoValor:
         if t == "botão":
             return (f'<button type="button"{self._atributos(self.extra)}>'
                     f"{_web_escapar(self.texto)}</button>")
+        if t == "botão_com_filhos":
+            # botão nativo: focável e acionável por teclado
+            # (Enter/Espaço) sem JS; filhos são ícone+nome
+            return (f'<button type="button"'
+                    f"{self._atributos(self.texto)}>"
+                    f"{self._filhos_interativos()}</button>")
+        if t == "ligação_com_filhos":
+            return (f'<a href="{_web_escapar(_web_destino(self.texto))}"'
+                    f"{self._atributos()}>"
+                    f"{self._filhos_interativos()}</a>")
         if t == "imagem":
             return (f'<img src="{_web_escapar(_web_destino(self.extra))}" '
                     f'alt="{_web_escapar(self.texto)}" loading="lazy"'
@@ -4078,6 +4396,28 @@ class ElementoValor:
         if t == "código":
             return (f"<pre{self._atributos()}><code>"
                     f"{_web_escapar(self.texto)}</code></pre>")
+        if t == "ícone_vetorial":
+            # caminho como dado (fila web item 3): só comando de
+            # traço e número em grade 24x24; caminho fora da
+            # forma segura é descartado, nunca marcação solta.
+            # Rótulo vazio = decorativo (aria-hidden); com
+            # rótulo, imagem nomeada para leitor de tela.
+            tracos = ""
+            for caminho in self.filhos_texto():
+                limpo = str(caminho).strip()
+                if limpo and re.fullmatch(
+                        r"[MmLlHhVvCcSsQqTtAaZz0-9\s.,\-]+", limpo):
+                    tracos += f'<path d="{_web_escapar(limpo)}"/>'
+            if self.texto.strip():
+                rotulo = (f' role="img" '
+                          f'aria-label="{_web_escapar(self.texto)}"')
+            else:
+                rotulo = ' aria-hidden="true" focusable="false"'
+            return (f'<svg viewBox="0 0 24 24" width="24" height="24" '
+                    f'fill="none" stroke="currentColor" '
+                    f'stroke-width="1.8" stroke-linecap="round" '
+                    f'stroke-linejoin="round"{rotulo}'
+                    f"{self._atributos()}>{tracos}</svg>")
         if t == "tela":
             largura = max(240, min(1280, self.largura))
             altura = max(180, min(960, self.altura))
@@ -4136,14 +4476,17 @@ class ElementoValor:
         return isinstance(outro, ElementoValor) and \
             (self.tipo, self.texto, self.extra, self.filhos,
              self.classes, self.estilo, self.nivel,
-             self.identificador, self.largura, self.altura) == \
+             self.identificador, self.largura, self.altura,
+             self.atributos) == \
             (outro.tipo, outro.texto, outro.extra, outro.filhos,
              outro.classes, outro.estilo, outro.nivel,
-             outro.identificador, outro.largura, outro.altura)
+             outro.identificador, outro.largura, outro.altura,
+             outro.atributos)
     def __hash__(self):
         return hash(("Elemento", self.tipo, self.texto, self.extra,
                      self.filhos, self.classes, self.estilo, self.nivel,
-                     self.identificador, self.largura, self.altura))
+                     self.identificador, self.largura, self.altura,
+                     self.atributos))
 
 def _web_js_texto(texto):
     return json.dumps(str(texto), ensure_ascii=False)
@@ -4164,14 +4507,28 @@ class InteracaoValor:
         a = _web_js_texto(_web_nome_seguro(self.a))
         b = _web_js_texto(_web_nome_seguro(self.b))
         if self.tipo == "alternar_classe":
+            # classe qualquer não é expansão: sem aria-expanded
+            # (semântica de visibilidade é mostrar_e_ocultar)
             classe = _web_js_texto(_web_nome_seguro(self.c))
             return ("(()=>{const botao=document.getElementById(" + a + ");"
                     "const alvo=document.getElementById(" + b + ");"
                     "if(!botao||!alvo)return;"
-                    "botao.setAttribute('aria-expanded','false');"
                     "botao.addEventListener('click',()=>{"
-                    "const aberto=alvo.classList.toggle(" + classe + ");"
-                    "botao.setAttribute('aria-expanded',String(aberto));});})();")
+                    "alvo.classList.toggle(" + classe + ");});})();")
+        if self.tipo == "mostrar_e_ocultar":
+            # visibilidade de verdade: hidden no alvo e
+            # aria-expanded = alvo visível, nos dois sentidos;
+            # estado inicial já vem certo no HTML (PaginaValor)
+            return ("(()=>{const botao=document.getElementById(" + a + ");"
+                    "const alvo=document.getElementById(" + b + ");"
+                    "if(!botao||!alvo)return;"
+                    "botao.setAttribute('aria-controls'," + b + ");"
+                    "botao.setAttribute('aria-expanded',"
+                    "String(!alvo.hidden));"
+                    "botao.addEventListener('click',()=>{"
+                    "alvo.hidden=!alvo.hidden;"
+                    "botao.setAttribute('aria-expanded',"
+                    "String(!alvo.hidden));});})();")
         if self.tipo == "contador":
             return ("(()=>{const botao=document.getElementById(" + a + ");"
                     "const alvo=document.getElementById(" + b + ");"
@@ -4232,6 +4589,48 @@ class PaginaValor:
             self.tema if tema is None else tema)
     def quantidade(self):
         return sum(e.quantidade() for e in self.corpo)
+    def avisos_de_classes(self):
+        # fila web item 5: quem manda na cascata é a ordem da
+        # folha, não a do atributo class. Duas classes da mesma
+        # peça declarando a mesma propriedade é armadilha
+        # silenciosa — vira aviso nomeado com a vencedora.
+        ordem = {}
+        declaracoes = {}
+        for indice, (classe, estilo) in enumerate(self.estilos):
+            if not classe:
+                continue
+            nome = _web_nome_seguro(classe)
+            ordem[nome] = indice
+            declaracoes.setdefault(nome, {}).update(
+                dict(estilo.declaracoes))
+        avisos = []
+        def visita(elemento):
+            por_propriedade = {}
+            for classe in elemento.classes:
+                for propriedade, valor in \
+                        declaracoes.get(classe, {}).items():
+                    por_propriedade.setdefault(
+                        propriedade, []).append((classe, valor))
+            for propriedade in sorted(por_propriedade):
+                donas = por_propriedade[propriedade]
+                if len(donas) < 2:
+                    continue
+                vencedora = max(donas,
+                                key=lambda d: ordem[d[0]])[0]
+                ident = elemento.identificador_html() or \
+                    elemento.tipo
+                avisos.append(
+                    "conflito de classe em '" + ident + "': " +
+                    ", ".join("." + c for c, _v in donas) +
+                    " declaram '" + propriedade +
+                    "'; vence ." + vencedora +
+                    " pela ordem da folha, não pela ordem do " +
+                    "atributo")
+            for filho in elemento.filhos:
+                visita(filho)
+        for elemento in self.corpo:
+            visita(elemento)
+        return tuple(avisos)
     def para_css(self):
         if self.tema is not None:
             fundo, texto, destaque = (
@@ -4277,28 +4676,77 @@ class PaginaValor:
             "display:block;margin:1rem auto;background:#000}"
             ":focus-visible{outline:3px solid var(--destaque);outline-offset:2px}"
             ".oculto{display:none}"
+            "[hidden]{display:none!important}"
             "@media (max-width:40rem){header{flex-direction:column;"
             "align-items:flex-start}nav{flex-direction:column;gap:.5rem}"
             "main{padding-inline:1rem}}"
             "@media (prefers-reduced-motion:reduce){*{transition:none!important;"
             "animation:none!important;scroll-behavior:auto!important}}")
         extras = "".join(
-            "." + _web_nome_seguro(classe) + "{" + estilo.para_css() + "}"
-            for classe, estilo in self.estilos if estilo.para_css())
+            estilo.para_css_com_regras(
+                "." + _web_nome_seguro(classe) if classe else "")
+            for classe, estilo in self.estilos)
         return base + extras
     def para_javascript(self):
         return "\n".join(i.para_javascript() for i in self.interacoes)
+    def _corpo_com_visibilidade(self):
+        # mostrar_e_ocultar: estado inicial certo desde o HTML.
+        # Alvo com classe "oculto" nasce escondido (hidden, sem a
+        # classe, para o clique poder mostrar); sem ela, visível.
+        # Botão nasce com aria-expanded conforme o alvo e
+        # aria-controls apontando para ele.
+        pares = [(i.a, i.b) for i in self.interacoes
+                 if i.tipo == "mostrar_e_ocultar"]
+        if not pares:
+            return self.corpo
+        def achar(elementos, ident):
+            for e in elementos:
+                if e.identificador_html() == ident:
+                    return e
+                achado = achar(e.filhos, ident)
+                if achado is not None:
+                    return achado
+            return None
+        visivel = {}
+        for _botao, alvo in pares:
+            elemento = achar(self.corpo, _web_nome_seguro(alvo))
+            visivel[_web_nome_seguro(alvo)] = not (
+                elemento is not None and "oculto" in elemento.classes)
+        def ajustar(e):
+            filhos = tuple(ajustar(f) for f in e.filhos)
+            classes, atributos = e.classes, e.atributos
+            ident = e.identificador_html()
+            for botao, alvo in pares:
+                if ident == _web_nome_seguro(botao):
+                    atributos = atributos + (
+                        ("aria-expanded",
+                         "true" if visivel[_web_nome_seguro(alvo)]
+                         else "false"),
+                        ("aria-controls", _web_nome_seguro(alvo)))
+                if ident == _web_nome_seguro(alvo):
+                    classes = tuple(c for c in classes
+                                    if c != "oculto")
+                    if not visivel[ident]:
+                        atributos = atributos + (("hidden", None),)
+            return e._copia(classes=classes, filhos=filhos,
+                            atributos=atributos)
+        return tuple(ajustar(e) for e in self.corpo)
     def para_html(self):
-        corpo = "".join(e.para_html() for e in self.corpo)
+        corpo = "".join(e.para_html()
+                        for e in self._corpo_com_visibilidade())
         script = self.para_javascript()
         bloco_script = ("<script>\n" + script + "\n</script>") if script else ""
+        avisos = "".join(
+            "<!-- aviso de estilo: " +
+            _web_escapar(aviso).replace("--", "—") + " -->\n"
+            for aviso in self.avisos_de_classes())
         return ("<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n"
                 "<meta charset=\"utf-8\">\n"
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
                 f"<title>{_web_escapar(self.titulo)}</title>\n"
                 f'<meta name="description" content="{_web_escapar(self.descricao)}">\n'
                 f"<style>\n{self.para_css()}\n</style>\n</head>\n<body>\n"
-                f"{corpo}\n{bloco_script}\n</body>\n</html>\n")
+                f"{avisos}{corpo}\n{bloco_script}\n</body>\n</html>\n")
     def __eq__(self, outro):
         return isinstance(outro, PaginaValor) and \
             (self.titulo, self.descricao, self.corpo, self.estilos,
@@ -6779,6 +7227,50 @@ const celula=(x,y)=>{const cx=Math.floor(x),cy=Math.floor(y);
  return mapa[cy][cx];};
 let jogador,inimigos,objetos,portas,estado,pausado,ultimo=0,tempo=0;
 let clarão=0,recuo=0,danoTela=0,quadros=0,quadrosTempo=0,fps=0;
+let marcaAcerto=0,corvoSecreto=0,sequencia='';
+// som gerado (fila Labirinto): oscilador curto, só depois de
+// gesto de quem joga; sem arquivo, sem ativo de terceiro
+let audio=null;
+function som(frequencia,duracao,tipo){
+ try{
+  const Contexto=window.AudioContext||window.webkitAudioContext;
+  if(!Contexto)return;
+  if(!audio)audio=new Contexto();
+  if(audio.state==='suspended')audio.resume();
+  const oscilador=audio.createOscillator();
+  const ganho=audio.createGain();
+  oscilador.type=tipo||'square';
+  oscilador.frequency.value=frequencia;
+  ganho.gain.setValueAtTime(0.08,audio.currentTime);
+  ganho.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+duracao);
+  oscilador.connect(ganho);ganho.connect(audio.destination);
+  oscilador.start();oscilador.stop(audio.currentTime+duracao);
+ }catch(erro){}
+}
+function objetivoAtual(){
+ // objetivo do momento: chave, depois porta, depois saída
+ let alvo=null,nome='saída';
+ if(!jogador.chave){
+  alvo=objetos.find(o=>o.tipo==='chave');nome='chave dourada';
+ }else if(portas.size>0){
+  const [px,py]=[...portas][0].split(',').map(Number);
+  alvo={x:px+0.5,y:py+0.5};nome='porta';
+ }else{
+  alvo=objetos.find(o=>o.tipo==='saida');nome='saída';
+ }
+ if(!alvo)return{nome,distancia:0,direcao:'frente',seta:'↑'};
+ const dx=alvo.x-jogador.x,dy=alvo.y-jogador.y;
+ const distancia=Math.hypot(dx,dy);
+ let dif=Math.atan2(dy,dx)-jogador.ang;
+ while(dif>Math.PI)dif-=2*Math.PI;
+ while(dif<-Math.PI)dif+=2*Math.PI;
+ const absoluto=Math.abs(dif);
+ const direcao=absoluto<Math.PI/4?'frente':
+  absoluto>3*Math.PI/4?'atrás':(dif>0?'direita':'esquerda');
+ const seta=direcao==='frente'?'↑':direcao==='atrás'?'↓':
+  direcao==='direita'?'→':'←';
+ return{nome,distancia,direcao,seta};
+}
 const teclas=new Set();
 function reinicia(){
  jogador={x:1.5,y:1.5,ang:0,vida:100,municao:24,chave:false};
@@ -6794,6 +7286,7 @@ function reinicia(){
   else if(c==='S')objetos.push({tipo:'saida',x:x+0.5,y:y+0.5});
  }
  estado='jogando';pausado=false;tempo=0;clarão=0;recuo=0;danoTela=0;
+ marcaAcerto=0;corvoSecreto=0;sequencia='';
  if(mensagem)mensagem.textContent='Ache a chave dourada, abra a porta e alcance a saída. Cuidado com os guardiões.';
  atualiza();
 }
@@ -6823,14 +7316,21 @@ function atualiza(){
  tela.dataset.inimigos=String(inimigos.filter(i=>i.vida>0).length);
  tela.dataset.quadrosPorSegundo=String(fps);
  tela.dataset.posicao=jogador.x.toFixed(2)+','+jogador.y.toFixed(2);
+ const objetivo=objetivoAtual();
+ tela.dataset.objetivo=objetivo.nome;
+ tela.dataset.distanciaObjetivo=objetivo.distancia.toFixed(1);
+ tela.dataset.direcaoObjetivo=objetivo.direcao;
  if(placar)placar.textContent='Vida: '+Math.max(0,Math.ceil(jogador.vida))+
   ' · Munição: '+jogador.municao+
   ' · Chave: '+(jogador.chave?'na mão':'não achou')+
   ' · Guardiões: '+inimigos.filter(i=>i.vida>0).length+
+  ' · Objetivo: '+objetivo.seta+' '+objetivo.nome+' a '+
+  objetivo.distancia.toFixed(0)+' ('+objetivo.direcao+')'+
   ' · Tempo: '+Math.floor(tempo)+' s';
 }
 function termina(venceu){
  estado=venceu?'venceu':'perdeu';
+ som(venceu?880:160,venceu?0.35:0.5,venceu?'triangle':'sawtooth');
  if(mensagem)mensagem.textContent=venceu?
   'Você escapou do labirinto em '+Math.floor(tempo)+' s. Aperte R para jogar de novo.':
   'Você caiu no labirinto. Aperte R para tentar de novo.';
@@ -6842,7 +7342,7 @@ function atira(){
   if(mensagem)mensagem.textContent='Sem munição! Ache uma caixa de munição.';
   return;
  }
- jogador.municao--;clarão=0.09;recuo=1;
+ jogador.municao--;clarão=0.09;recuo=1;som(180,0.08,'square');
  let melhor=null,melhorDist=1e9;
  for(const i of inimigos){
   if(i.vida<=0)continue;
@@ -6854,11 +7354,13 @@ function atira(){
      visivel(jogador.x,jogador.y,i.x,i.y)){melhor=i;melhorDist=d;}
  }
  if(melhor){
+  marcaAcerto=0.28;som(660,0.09,'triangle');
+  tela.dataset.ultimoAcerto='sim';
   melhor.vida-=50;
   if(melhor.vida<=0){melhor.morto=0.6;
    if(mensagem)mensagem.textContent='Guardião derrubado!';}
   else if(mensagem)mensagem.textContent='Acertou o guardião!';
- }
+ }else tela.dataset.ultimoAcerto='não';
  atualiza();
 }
 function usa(){
@@ -6868,9 +7370,10 @@ function usa(){
  if(celula(fx,fy)==='P'){
   const chavePorta=Math.floor(fx)+','+Math.floor(fy);
   if(!portas.has(chavePorta))return;
-  if(jogador.chave){portas.delete(chavePorta);
+  if(jogador.chave){portas.delete(chavePorta);som(520,0.18,'triangle');
    if(mensagem)mensagem.textContent='A chave girou. A porta abriu!';}
-  else if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';
+  else{som(140,0.15,'square');
+   if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';}
  }
 }
 function passo(dt){
@@ -6900,11 +7403,11 @@ function passo(dt){
  objetos=objetos.filter(o=>{
   if(o.tipo==='saida')return true;
   if(Math.hypot(o.x-jogador.x,o.y-jogador.y)>0.55)return true;
-  if(o.tipo==='chave'){jogador.chave=true;
+  if(o.tipo==='chave'){jogador.chave=true;som(990,0.2,'triangle');
    if(mensagem)mensagem.textContent='Chave dourada na mão! Vá até a porta.';}
-  else if(o.tipo==='municao'){jogador.municao+=12;
+  else if(o.tipo==='municao'){jogador.municao+=12;som(440,0.1,'square');
    if(mensagem)mensagem.textContent='Munição +12.';}
-  else if(o.tipo==='vida'){jogador.vida=Math.min(100,jogador.vida+40);
+  else if(o.tipo==='vida'){jogador.vida=Math.min(100,jogador.vida+40);som(740,0.14,'sine');
    if(mensagem)mensagem.textContent='Vida +40.';}
   return false;
  });
@@ -6918,13 +7421,15 @@ function passo(dt){
     if(livre(i.x+vx,i.y))i.x+=vx;
     if(livre(i.x,i.y+vy))i.y+=vy;
    }else if(i.ataque<=0){
-    i.ataque=1.1;jogador.vida-=8;danoTela=0.35;
+    i.ataque=1.1;jogador.vida-=8;danoTela=0.35;som(110,0.2,'sawtooth');
     if(mensagem)mensagem.textContent='O guardião te acertou!';
    }
   }
  }
  if(celula(jogador.x,jogador.y)==='S'){termina(true);return;}
  if(jogador.vida<=0){termina(false);return;}
+ marcaAcerto=Math.max(0,marcaAcerto-dt);
+ corvoSecreto=Math.max(0,corvoSecreto-dt);
  clarão=Math.max(0,clarão-dt);
  recuo=Math.max(0,recuo-dt*7);
  danoTela=Math.max(0,danoTela-dt);
@@ -7382,6 +7887,35 @@ function desenha(){
  ctx.moveTo(L/2,horizonteTela-14);ctx.lineTo(L/2,horizonteTela-5);
  ctx.moveTo(L/2,horizonteTela+5);ctx.lineTo(L/2,horizonteTela+14);
  ctx.stroke();
+ // marca de acerto: X curto sobre a mira (fila Labirinto)
+ if(marcaAcerto>0){
+  ctx.strokeStyle='rgba(232,200,74,0.98)';ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(L/2-18,horizonteTela-18);ctx.lineTo(L/2-7,horizonteTela-7);
+  ctx.moveTo(L/2+18,horizonteTela-18);ctx.lineTo(L/2+7,horizonteTela-7);
+  ctx.moveTo(L/2-18,horizonteTela+18);ctx.lineTo(L/2-7,horizonteTela+7);
+  ctx.moveTo(L/2+18,horizonteTela+18);ctx.lineTo(L/2+7,horizonteTela+7);
+  ctx.stroke();
+ }
+ // objetivo no topo: seta, nome e distância em células
+ const objetivoHud=objetivoAtual();
+ ctx.fillStyle='rgba(8,7,6,0.62)';
+ ctx.fillRect(L/2-190,10,380,38);
+ ctx.strokeStyle='rgba(212,175,55,0.75)';ctx.lineWidth=1;
+ ctx.strokeRect(L/2-190,10,380,38);
+ ctx.fillStyle='#f3ede3';ctx.font='bold 19px sans-serif';
+ ctx.textAlign='center';
+ ctx.fillText('Objetivo: '+objetivoHud.seta+' '+objetivoHud.nome+
+  ' · '+objetivoHud.distancia.toFixed(0)+' · '+objetivoHud.direcao,
+  L/2,35);
+ // easter egg curto: digitar corvo chama o corvo dourado
+ if(corvoSecreto>0){
+  ctx.fillStyle='rgba(212,175,55,0.95)';
+  ctx.font='bold 54px sans-serif';ctx.textAlign='center';
+  ctx.fillText('🐦‍⬛',L/2,110);
+  ctx.font='bold 20px sans-serif';
+  ctx.fillText('O corvo viu você.',L/2,140);
+ }
  // barra de estado com material
  const barra=ctx.createLinearGradient(0,A-50,0,A);
  barra.addColorStop(0,'#2c241b');barra.addColorStop(0.12,'#17120d');
@@ -7427,6 +7961,10 @@ tela.addEventListener('keydown',evento=>{
  if(tecla==='r'||(tecla==='enter'&&estado!=='jogando'))reinicia();
  if(tecla===' '||tecla==='f')atira();
  if(tecla==='e')usa();
+ sequencia=(sequencia+tecla).slice(-5);
+ if(sequencia==='corvo'){corvoSecreto=2.5;som(1180,0.25,'triangle');
+  tela.dataset.corvoSecreto='sim';
+  if(mensagem)mensagem.textContent='O corvo viu você. Continue: ache a chave, abra a porta, alcance a saída.';}
  teclas.add(tecla);
 });
 tela.addEventListener('keyup',evento=>{
@@ -7501,7 +8039,7 @@ def _labirinto_javascript(jogo, tela, placar, mensagem):
                      _web_js_texto(_web_nome_seguro(mensagem))))
 
 # ---------------- vídeo rápido (fatia vídeo-rápido, 7.13) ----
-# Hipótese do autor: princípio do MontadorDeImagem/congelar()
+# Hipótese de Caio: princípio do MontadorDeImagem/congelar()
 # aplicado ao vídeo — fundo congelado, só a diferença entre
 # quadros guardada, renderização dos quadros em paralelo nos
 # núcleos. Vídeo guarda partes (primeiro quadro inteiro, os
@@ -8117,7 +8655,7 @@ def _forma_intersecao_primitiva(forma, origem, direcao):
     return (t, _normaliza3(normal_bruta), (u, v, 0.0))
 
 # fatia 19: malha, grupo e objeto transformável — o dado que
-# sustenta celular, personagem e cena nas imagens de referência,
+# sustenta celular, personagem e cena nas imagens de Caio,
 # explícito na nossa língua em vez de latente nos pesos.
 def _malha_normais(vertices, indices):
     """Normal suave por vértice: média das normais de face
@@ -11051,18 +11589,26 @@ class Interpretador:
             cx = (valor.largura - 1) / 2.0
             cy = (valor.altura - 1) / 2.0
             maximo = math.hypot(cx, cy) or 1.0
-            def escurecer(x, y, cor):
-                d = math.hypot(x - cx, y - cy) / maximo
-                t = min(1.0, max(0.0, (d - (1.0 - suavidade)) /
-                                 suavidade))
-                suave = t * t * (3.0 - 2.0 * t)
-                fator = 1.0 - forca * suave
-                return CorValor(
-                    _canal_de_flutuante(cor.vermelho / 255.0 * fator),
-                    _canal_de_flutuante(cor.verde / 255.0 * fator),
-                    _canal_de_flutuante(cor.azul / 255.0 * fator),
-                    cor.alfa)
-            return _imagem_transformar(valor, escurecer)
+            # mesma fórmula, sem objeto de cor por pixel
+            # (fila web item 7: vinheta era metade do herói)
+            dados = bytearray(valor.dados)
+            piso = math.floor
+            for y in range(valor.altura):
+                dy = y - cy
+                for x in range(valor.largura):
+                    d = math.hypot(x - cx, dy) / maximo
+                    t = (d - (1.0 - suavidade)) / suavidade
+                    t = 0.0 if t < 0.0 else 1.0 if t > 1.0 else t
+                    fator = 1.0 - forca * t * t * (3.0 - 2.0 * t)
+                    if fator >= 1.0:
+                        continue
+                    i = (y * valor.largura + x) * 4
+                    dados[i] = int(piso(dados[i] * fator + 0.5))
+                    dados[i + 1] = int(piso(dados[i + 1] * fator
+                                            + 0.5))
+                    dados[i + 2] = int(piso(dados[i + 2] * fator
+                                            + 0.5))
+            return _imagem_de_dados(valor, dados)
         if nome == "reduzir":
             fator = max(1, min(16, a[0]))
             if fator == 1 or valor.largura == 0:
@@ -11601,10 +12147,17 @@ class Interpretador:
         if isinstance(valor, PaginaValor):
             if nome == "com_estilo":
                 return valor._copia(estilos=valor.estilos + ((a[0], a[1]),))
+            if nome == "com_estilo_dentro_de":
+                regra = EstiloValor(regras=((
+                    "." + _web_nome_seguro(a[0]) + " ." +
+                    _web_nome_seguro(a[1]), a[2]),))
+                return valor._copia(estilos=valor.estilos + (("", regra),))
             if nome == "com_interação":
                 return valor._copia(interacoes=valor.interacoes + (a[0],))
             if nome == "com_tema":
                 return valor._copia(tema=(a[0], a[1], a[2]))
+            if nome == "avisos_de_classes":
+                return valor.avisos_de_classes()
             if nome == "para_html": return valor.para_html()
             if nome == "para_css": return valor.para_css()
             if nome == "para_javascript": return valor.para_javascript()
@@ -11613,15 +12166,35 @@ class Interpretador:
         if isinstance(valor, ElementoValor):
             if nome == "com_classe":
                 return valor._copia(classes=valor.classes + (a[0],))
+            if nome == "classes": return valor.classes
             if nome == "com_identificador":
                 return valor._copia(identificador=a[0])
             if nome == "com_estilo":
                 return valor._copia(estilo=EstiloValor(
-                    valor.estilo.declaracoes + a[0].declaracoes))
+                    valor.estilo.declaracoes + a[0].declaracoes,
+                    valor.estilo.regras + a[0].regras))
             if nome == "para_html": return valor.para_html()
             if nome == "quantidade_elementos": return valor.quantidade()
         if isinstance(valor, EstiloValor):
-            if nome == "com_declaracao": return valor.com(a[0], a[1])
+            if nome in DECLARACOES_DE_ESTILO:
+                propriedade = DECLARACOES_DE_ESTILO[nome]
+                return valor.com(propriedade,
+                                 _valor_de_estilo(propriedade, a[0]))
+            # fila web item 3: estado/pseudo/descendente em
+            # português; seletor interno nasce do emissor
+            if nome == "pairando":
+                return valor.com_regra(":hover", a[0])
+            if nome == "com_foco":
+                return valor.com_regra(":focus-visible", a[0])
+            if nome == "antes":
+                return valor.com_regra("::before", a[0])
+            if nome == "depois":
+                return valor.com_regra("::after", a[0])
+            if nome == "dentro":
+                return valor.com_regra(
+                    " ." + _web_nome_seguro(a[0]), a[1])
+            if nome == "com_declaracao_legada":
+                return valor.com(a[0], a[1])
             if nome == "para_css": return valor.para_css()
         if isinstance(valor, InteracaoValor):
             if nome == "para_javascript": return valor.para_javascript()
@@ -12226,6 +12799,12 @@ class Interpretador:
                 return ElementoValor("ligação", a[0], a[1])
             if nome == "botão":
                 return ElementoValor("botão", a[0], a[1])
+            if nome == "botão_com_filhos":
+                return ElementoValor("botão_com_filhos", a[0],
+                                     filhos=a[1])
+            if nome == "ligação_com_filhos":
+                return ElementoValor("ligação_com_filhos", a[0],
+                                     filhos=a[1])
             if nome == "imagem":
                 return ElementoValor("imagem", a[0], a[1])
             if nome == "lista":
@@ -12252,12 +12831,23 @@ class Interpretador:
                 return ElementoValor("código", a[0])
             if nome == "vídeo":
                 return ElementoValor("vídeo", a[0], a[1])
+            if nome == "ícone_vetorial":
+                return ElementoValor(
+                    "ícone_vetorial", a[0],
+                    filhos=tuple(ElementoValor("texto", caminho)
+                                 for caminho in a[1]))
         if tipo_nome == "Estilo":
             if nome == "vazio": return EstiloValor()
-            if nome == "de": return EstiloValor(tuple(a[0].items()))
+            if nome == "dentro_de":
+                return EstiloValor(regras=((
+                    "." + _web_nome_seguro(a[0]) + " ." +
+                    _web_nome_seguro(a[1]), a[2]),))
+            if nome == "legado": return EstiloValor(tuple(a[0].items()))
         if tipo_nome == "Interação":
             if nome == "alternar_classe":
                 return InteracaoValor(nome, a[0], a[1], a[2])
+            if nome == "mostrar_e_ocultar":
+                return InteracaoValor(nome, a[0], a[1])
             if nome == "contador":
                 return InteracaoValor(nome, a[0], a[1], numero=a[2])
             if nome == "mostrar_mensagem":
@@ -13453,7 +14043,7 @@ def gerar_contexto_das_fontes(raiz=None):
            "  CSG/textura externa/path tracing completo/",
            "  cáustica/volume/animação/BVH fora nomeados.",
            "- Camadas das imagens (fatia 19, dados das",
-           "  imagens de referência, cobertura simples de todas):",
+           "  imagens de Caio, cobertura simples de todas):",
            "  Forma.malha(vértices, triângulos por índice de",
            "  três em três anti-horário de fora, superfície)",
            "  com normal suave por vértice calculada da",
@@ -13532,18 +14122,46 @@ def gerar_contexto_das_fontes(raiz=None):
            "- Página web (fatia web, 7.16): página é dado —",
            "  Página.de(título, descrição, [Elemento...]) com",
            "  Elemento.título(nível,texto)/parágrafo/ligação/",
-           "  botão(texto,id)/imagem(alternativo,origem)/lista/",
+           "  botão(texto,id)/botão_com_filhos(id,[ícone,nome])/",
+           "  ligação_com_filhos(destino,[ícone,nome]) — botão/",
+           "  ligação nativos focáveis por teclado, sem",
+           "  interativo aninhado (emissor vira trecho);",
+           "  imagem(alternativo,origem)/lista/",
            "  cartão/cabeçalho/navegação/conteúdo_principal/",
            "  seção(id,filhos)/rodapé/formulário(id,filhos)/",
            "  campo(id,rótulo,tipo)/área_de_texto/código(texto)/",
            "  vídeo(rótulo,origem); com_classe/",
-           "  com_estilo devolvem Elemento novo. Estilo.de(mapa)",
-           "  e estilo.com_declaracao(propriedade,valor); página.",
+           "  com_estilo devolvem Elemento novo. Estilo é",
+           "  declaração tipada em português encadeada:",
+           "  Estilo.vazio().tamanho_da_fonte(\"1.25rem\")",
+           "  .cor(\"var(--destaque)\").largura_máxima(\"44rem\")",
+           "  .margem(\"0 automático\").exibição(\"bloco\");",
+           "  valor enumerado também em português (bloco/",
+           "  flexível/grade/centro/sólida/automático), o",
+           "  emissor traduz. Mapa cru com chave da folha é",
+           "  só emergência nomeada: Estilo.legado(mapa) e",
+           "  com_declaracao_legada(propriedade,valor).",
+           "  Descendente/estado/pseudo sem seletor cru:",
+           "  estilo.dentro(filha,estilo)/pairando(estilo)/",
+           "  com_foco(estilo)/antes(estilo)/depois(estilo)",
+           "  (conteúdo(texto) no pseudo), Estilo.dentro_de",
+           "  (pai,filha,estilo) e Página.com_estilo_dentro",
+           "  _de(pai,filha,estilo); regra aninhada só em",
+           "  com_estilo. Ícone é Elemento.ícone_vetorial",
+           "  (rótulo,[caminhos]) traço 24x24, rótulo vazio",
+           "  decorativo. Página.",
            "  com_estilo(classe,estilo)/com_tema(fundo,texto,",
            "  destaque)/com_interação(Interação...). Interação",
-           "  fechada: alternar_classe/contador/mostrar_",
-           "  mensagem/filtrar_lista/alternar_tema — sem JS",
-           "  livre nem HTML solto; texto escapado, destino",
+           "  fechada: mostrar_e_ocultar(botão,alvo)/",
+           "  alternar_classe/contador/mostrar_mensagem/",
+           "  filtrar_lista/alternar_tema — sem JS",
+           "  livre nem HTML solto; com_classe repetido",
+           "  deduplica no valor (ordem da primeira",
+           "  declaração, elemento.classes()); conflito de",
+           "  propriedade entre classes da mesma peça vira",
+           "  aviso nomeado em pagina.avisos_de_classes() e",
+           "  comentário no HTML, vencedora pela ordem da",
+           "  folha. Texto escapado, destino",
            "  perigoso vira #. Saída: pagina.para_html() (HTML",
            "  semântico pt-BR + CSS responsivo + JS embutidos),",
            "  para_css()/para_javascript() separados; escrever",
@@ -13580,11 +14198,16 @@ def gerar_contexto_das_fontes(raiz=None):
            "  altura, mapa: Lista<Texto>) — primeira pessoa",
            "  por raios, mapa como dado (# parede, J jogador,",
            "  I inimigo, C chave, P porta, S saída, M munição,",
-           "  V vida), vida/munição/chave no placar, teclado,",
-           "  ponteiro e toque; com_cores/com_velocidade e",
+           "  V vida), vida/munição/chave no placar, HUD de",
+           "  objetivo (seta/distância/direção da chave,",
+           "  porta e saída), marca de acerto, som gerado",
+           "  curto, teclado, ponteiro e toque;",
+           "  com_cores/com_velocidade e",
            "  Interação.jogo(jogo, tela, placar, mensagem).",
            "  JS é saída gerada, nunca escrita à mão; lógica",
-           "  Aprumo no navegador espera WASM",
+           "  FPS no navegador é runtime gerado fechado, não",
+           "  Aprumo executando — Aprumo no navegador",
+           "  espera WASM",
            "- se é expressão e senão é obrigatório. Repetição é para",
            "  cada nome[, índice] em Lista/Intervalo/Grade (linha a",
            "  linha), com pare/continue só dentro do laço; Intervalo.de/",
@@ -13601,6 +14224,170 @@ def gerar_contexto_das_fontes(raiz=None):
            "- Comandos: aprumo verificar|formatar|testar|executar|contexto|api",
            "  [--json]. Diagnóstico tem código APR estável e correção.",
            ""]
+    # Fatia 3 (01/01/2027): arte/3D/vídeo fora do núcleo.
+    # As regras dessas fatias saem de "Regras" para seção de domínio;
+    # núcleo = tipos, capacidades, conta conferida, erros. O completo
+    # mantém todas as linhas, só muda a ordem/seção.
+    _dominio_prefixos = ("- Potência e realismo (fatia 16)",
+                         "- O construtor nosso (fatia 18)",
+                         "- Camadas das imagens (fatia 19",
+                         "- Vídeo nosso (fatia 20)",
+                         "- Tipografia e movimento (fatia 21)",
+                         "- Fonte verdadeira (fatia 22")
+    _nucleo, _dominio, _coletando = [], [], False
+    for _linha in out:
+        if _linha.startswith(_dominio_prefixos):
+            _coletando = True
+        elif _linha.startswith("- "):
+            _coletando = False
+        (_dominio if _coletando else _nucleo).append(_linha)
+    out = _nucleo + ["", "## Domínio arte/3D/vídeo (biblioteca de domínio,",
+                     "fora do núcleo; manifesto em dominios/arte/)"] + _dominio
+    out += ["", "## Exemplos canônicos mínimos (um por construção;",
+            "copie a forma, não o domínio; código válido e testado)",
+            "Não existe: se sem senão, tipo X registro sem =, último",
+            "valor solto como retorno, método inventado (dividir/tamanho),",
+            "se como comando no laço, ErroDeArquivo(\"…\") como construtor.",
+            "Método só o que a biblioteca assina; na dúvida, caso/se.",
+            '// função: retorne é obrigatório; última expressão sozinha não devolve',
+            'função dobro(n: Inteiro) -> Inteiro {',
+            '  retorne n * 2',
+            '}',
+            '',
+            '// se é expressão, senão sempre; ramo é valor, não comando solto',
+            'função sinal(n: Inteiro) -> Texto {',
+            '  retorne se n >= 0 {',
+            '    "não negativo"',
+            '  } senão {',
+            '    "negativo"',
+            '  }',
+            '}',
+            '',
+            '// registro: tipo Nome = registro { ... }; construir Nome { campo: valor }',
+            'tipo Livro = registro { título: Texto, páginas: Inteiro }',
+            '',
+            'função longo(livro: Livro) -> Lógico {',
+            '  retorne livro.páginas > 300',
+            '}',
+            '',
+            '// variante + caso exaustivo: braço é Padrão => valor (sem verifique dentro)',
+            'tipo Tinta = variantes { Vermelha, Verde, Azul }',
+            '',
+            'função nome_da_tinta(tinta: Tinta) -> Texto {',
+            '  retorne caso tinta {',
+            '    Vermelha => "vermelha"',
+            '    Verde => "verde"',
+            '    Azul => "azul"',
+            '  }',
+            '}',
+            '',
+            '// Resultado: Certo/Erro são valores; caso abre, tente propaga',
+            'função metade(n: Inteiro) -> Resultado<Inteiro, Texto> {',
+            '  retorne se n % 2 == 0 {',
+            '    Certo(n / 2)',
+            '  } senão {',
+            '    Erro("ímpar")',
+            '  }',
+            '}',
+            '',
+            'função quarto(n: Inteiro) -> Resultado<Inteiro, Texto> {',
+            '  seja meia = tente metade(n)',
+            '  retorne metade(meia)',
+            '}',
+            '',
+            '// conta conferida: resultado(conta) devolve Resultado',
+            'função taxa_conferida(base: Decimal) -> Resultado<Decimal, ErroDeConta> {',
+            '  retorne resultado(base * 5%)',
+            '}',
+            '',
+            '// lista: variável local muda, para cada percorre, seja é constante',
+            'função somar_todos(valores: Lista<Inteiro>) -> Inteiro {',
+            '  variável total = 0',
+            '  para cada valor em valores {',
+            '    total = total + valor',
+            '  }',
+            '  retorne total',
+            '}',
+            '',
+            '// laço com condição: se segue expressão, nunca comando solto;',
+            '// atribua o valor dos dois ramos (senão devolve o acumulado)',
+            'função contar_grandes(pesos: Lista<Inteiro>) -> Inteiro {',
+            '  variável total = 0',
+            '  para cada peso em pesos {',
+            '    total = se peso > 100 {',
+            '      total + 1',
+            '    } senão {',
+            '      total',
+            '    }',
+            '  }',
+            '  retorne total',
+            '}',
+            '',
+            '// texto: separar devolve Lista<Texto>, quantidade conta, aparar apara pontas',
+            'função quantas_partes(texto: Texto) -> Inteiro {',
+            '  retorne se texto.aparar().está_vazio() {',
+            '    0',
+            '  } senão {',
+            '    texto.aparar().separar(",").quantidade()',
+            '  }',
+            '}',
+            '',
+            '// capacidade é parâmetro; em teste, falsa com mapa literal ["nome" => valor]',
+            'função ler_titulo(arquivos: LeituraDeArquivos)',
+            '    -> Resultado<Texto, ErroDeArquivo> {',
+            '  seja conteúdo = tente arquivos.ler_texto("titulo.txt")',
+            '  retorne Certo(conteúdo.aparar())',
+            '}',
+            '',
+            '// erro nomeado é variante qualificada do tipo, nunca o tipo',
+            '// como construtor: nada de ErroDeArquivo("...") nem Erro("...")',
+            '// onde o tipo do erro é ErroDeArquivo. Variantes dele, todas',
+            '// carregando o caminho (Texto): NãoEncontrado, SemPermissão,',
+            '// ForaDoAlcance, NãoÉTexto, FalhaDoSistema. ErroDeConta:',
+            '// Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio,',
+            '// NãoÉDecimal — sem valor carregado. Construir e abrir:',
+            'função ler_obrigatório(arquivos: LeituraDeArquivos, caminho: Texto)',
+            '    -> Resultado<Texto, ErroDeArquivo> {',
+            '  seja conteúdo = tente arquivos.ler_texto(caminho)',
+            '  retorne se conteúdo.aparar().está_vazio() {',
+            '    Erro(ErroDeArquivo.NãoÉTexto(caminho))',
+            '  } senão {',
+            '    Certo(conteúdo.aparar())',
+            '  }',
+            '}',
+            '',
+            'função caminho_do_erro(erro: ErroDeArquivo) -> Texto {',
+            '  retorne caso erro {',
+            '    ErroDeArquivo.NãoEncontrado(caminho) => caminho',
+            '    ErroDeArquivo.SemPermissão(caminho) => caminho',
+            '    ErroDeArquivo.ForaDoAlcance(caminho) => caminho',
+            '    ErroDeArquivo.NãoÉTexto(caminho) => caminho',
+            '    ErroDeArquivo.FalhaDoSistema(caminho) => caminho',
+            '  }',
+            '}',
+            '',
+            'teste "exemplos canônicos" {',
+            '  verifique dobro(3) == 6',
+            '  verifique sinal(-1) == "negativo"',
+            '  seja livro = Livro { título: "Dom Casmurro", páginas: 256 }',
+            '  verifique longo(livro) == falso',
+            '  verifique nome_da_tinta(Verde) == "verde"',
+            '  verifique quarto(8) == Certo(2)',
+            '  verifique quarto(6) == Erro("ímpar")',
+            '  verifique taxa_conferida(100_00) == Certo(5_00)',
+            '  verifique somar_todos([1, 2, 3]) == 6',
+            '  verifique quantas_partes("a, b") == 2',
+            '  verifique contar_grandes([50, 101, 200]) == 2',
+            '  verifique contar_grandes([]) == 0',
+            '  verifique ler_titulo(LeituraDeArquivos.falsa(',
+            '    ["titulo.txt" => "  Aprumo  "])) == Certo("Aprumo")',
+            '  verifique ler_obrigatório(LeituraDeArquivos.falsa(',
+            '    ["a.txt" => "  "]), "a.txt") ==',
+            '    Erro(ErroDeArquivo.NãoÉTexto("a.txt"))',
+            '  verifique caminho_do_erro(',
+            '    ErroDeArquivo.NãoEncontrado("x.txt")) == "x.txt"',
+            '}',
+            ]
     out.append("## Gramática (EBNF)")
     out += _blocos_codigo(_secao(spec, "3. Gramática"), "ebnf")
     out += ["", "## Palavras-chave (forma canônica; entrada sem acento é",
@@ -13617,10 +14404,22 @@ def gerar_contexto_das_fontes(raiz=None):
         if celulas[1] in TIPOS_NUCLEO or celulas[1].startswith("Lista<") \
                 or celulas[1].startswith("Mapa<"):
             out.append(f"- {celulas[0]} : {celulas[1]} — {celulas[2]}")
+    _tipos_arte = {"Cor", "Gradiente", "Parada", "Ponto", "Vetor",
+                   "Transformação", "Imagem", "Ruído", "Mistura", "Luz",
+                   "Material", "MontadorDeImagem", "Ponto3", "Vetor3",
+                   "Textura", "Superfície", "Forma", "Luz3", "Câmera",
+                   "Cena", "Vídeo", "Fonte", "MontadorDeVídeo"}
     out += ["", "## Tipos do núcleo"]
+    _linhas_arte = []
     for celulas in _linhas_tabela(_secao(spec, "4. Sistema de tipos")):
         if celulas[0].split("<")[0] in TIPOS_NUCLEO:
-            out.append(f"- {celulas[0]} — {celulas[1]}; {celulas[2]}")
+            linha = f"- {celulas[0]} — {celulas[1]}; {celulas[2]}"
+            if celulas[0].split("<")[0] in _tipos_arte:
+                _linhas_arte.append(linha)
+            else:
+                out.append(linha)
+    out += ["", "## Domínio arte/3D/vídeo — tipos (fora do núcleo)"]
+    out += _linhas_arte
     out += ["- Capacidades: " + ", ".join(sorted(CAPACIDADES))]
     out += ["", "## Assinaturas da biblioteca núcleo"]
     for bloco in _blocos_codigo(_secao(spec, "7. Biblioteca"), "apr"):
@@ -13642,14 +14441,324 @@ def gerar_contexto_das_fontes(raiz=None):
     return "\n".join(out) + "\n", selo
 
 # --- contexto embutido (gerado por aprumo/gerar_contexto.py; não editar) ---
-CONTEXTO_SELO = '7af405c4f0d8916d'
-CONTEXTO_EMBUTIDO = '# Aprumo v0.1 — contexto para IA\nLinguagem em português inteiro, feita para IA escrever sem\nadivinhar. Fluência embutida na ferramenta, gerada de\nESPECIFICACAO-v0.1.md e da correspondência; divergência com\na especificação é bug da ferramenta.\nSelo das fontes: 7af405c4f0d8916d\n\n## Regras que não se adivinha\n- Capacidade é parâmetro: disco, rede, relógio, aleatório,\n  ambiente, diário e argumentos só existem se entrarem na\n  assinatura. Argumentos.lista() devolve Lista<Texto>;\n  restritos_ao_vocabulario(mapa) canonicaliza o digitado\n  (sem acento, abreviação, sinônimo do sentido ancorado)\n  ou recusa nomeando sugestão/ambiguidade.\n  Função sem capacidade é pura. Só o hospedeiro cria capacidade\n  real para principal; teste cria falsa (LeituraDeArquivos.falsa).\n- Erro esperado é valor: Resultado<T, E> (Certo/Erro) e\n  Opcional<T> (Algum/Nenhum), caso exaustivo, tente propaga.\n  Sem nulo, sem tipo qualquer, sem exceção de fluxo, sem\n  conversão implícita, sem sombreamento, nome não usado é erro.\n- Conta devolve número direto; resultado(conta) confere e\n  devolve Resultado. Decimal é 19_90 (sublinhado = vírgula),\n  milhar com ponto: 1.000_00. Magnitude é número com escala\n  em português: 64 milhões, 1_5 bilhões (concordância\n  conferida, APR006). Percentual é razão exata: 10% é\n  10/100; Decimal.analisar aceita 10%, R$ 1.500 e\n  64 milhões; para_percentual escreve escala quando\n  grande (64 milhões por cento). Dinheiro é Decimal.\n- Conta de verdade (fatia 15A): constante é função do tipo\n  Flutuante.pi()/tau()/e()/proporção_áurea()/infinito()/\n  não_número(), sem capacidade e sem aproximação digitada.\n  Método do valor: x.seno(), x.raiz_quadrada(), x.piso(),\n  x.limitar(mínimo, máximo); sem dono: Flutuante.interpolar\n  (a, b, parte) e Flutuante.passo_suave(borda0, borda1, x).\n  Domínio inválido de Flutuante devolve não-número direto\n  (raiz de negativo, log de negativo; log(0) é -infinito);\n  conversão para Inteiro/Decimal devolve Resultado.\n  Ângulo é radiano. Último bit pode mudar entre motores:\n  conformidade compara com tolerância.\n- Potência e realismo (fatia 16): Mistura é modo fechado\n  por construtor (Mistura.tela()), nunca texto; Luz.\n  direcional(direção p/ a luz, cor, intensidade) e\n  Material.de(base, rugosidade, metalicidade, relevo,\n  iridescência); Cor.sombrear(normal, vista, luz,\n  material) tem difusa/especular/Fresnel/iridescência.\n  Desenho em lote é MontadorDeImagem: img.montador(),\n  desenhar pinta no lugar e devolve Unidade (comando,\n  sem atribuição), congelar() entrega Imagem. Camada:\n  Imagem.misturar(camada, modo, opacidade), desfocar,\n  brilho, mapear_tom, vinheta, reduzir (supersampling),\n  textura_ruído, iluminar_relevo, névoa.\n- A intérprete (fatia 17): negociar produto pronto\n  estrangeiro e trazer o sentido — exceção/estado vira\n  Resultado, nulo vira Nenhum (como_ponteiro), mutação\n  mora em célula/memória e a leitura devolve versão\n  nova, recurso só pela capacidade Estrangeiras\n  (restritas_a nomes exatos, compõe interseção).\n  Assinatura declarada em português como texto:\n  "inteiro32(ponteiro,texto)"; argumento que não\n  traduz não chama. fechar() vence o bilhete de função/\n  ponteiro/célula. chamar mora na intérprete legível em\n  Aprumo por cliente; assinatura/planta mentida pode\n  quebrar o processo e não vira Resultado — fronteira\n  insegura nomeada. Callback/variádica/struct por valor/\n  C++ mangled/Python embutido fora nomeados.\n- O construtor nosso (fatia 18): cena é dado —\n  Forma.esfera/elipsoide/caixa/plano/cilindro/\n  triângulo com Superfície.de(material, textura);\n  Textura é procedural (lisa/xadrez/listras/ruído/\n  pontos) e albedo é textura × cor_base (textura\n  como declarada pede cor_base branca). Luz3.\n  pontual/direcional/ambiente, Câmera.de(posição,\n  olhar_para, cima, campo_visão) e Cena.de(fundo)\n  .com_forma/.com_luz (cena nova, antiga válida).\n  renderizar(câmera, largura, altura, amostras)\n  traça raio primário, sombra projetada por raio e\n  rebote de reflexo até dois saltos; amostras é\n  grade determinística 1–4, mesmo pixel nos dois\n  motores/perfis. Forma inválida nunca é acertada.\n  CSG/textura externa/path tracing completo/\n  cáustica/volume/animação/BVH fora nomeados.\n- Camadas das imagens (fatia 19, dados das\n  imagens de referência, cobertura simples de todas):\n  Forma.malha(vértices, triângulos por índice de\n  três em três anti-horário de fora, superfície)\n  com normal suave por vértice calculada da\n  malha; índice inválido/degenerado é ignorado.\n  Forma.grupo([formas]) é objeto reutilizável\n  definido uma vez; forma.transformada(posição,\n  rotação radianos x→y→z, escala por eixo) é\n  instância consistente dele; escala zero ou\n  não-finita nunca acerta. Material.físico(cor,\n  rugosidade, metalicidade, relevo, iridescência,\n  transmissão, subsuperfície, anisotropia) e\n  receitas Material.vidro/pele/cabelo/tecido/\n  metal_gasto(cor): vidro atravessa por Snell,\n  pele espalha e vaza, cabelo estica o brilho.\n  Luz3.área(posição, cor, intensidade, raio) é\n  janela com sombra suave por fração visível.\n  Câmera.fotográfica(posição, olhar, cima, campo,\n  abertura, foco) borra fora do plano de foco\n  (amostras > 1). Imagem.sobrepor(camada, x, y,\n  opacidade) e Imagem.texto(texto, x, y, tamanho,\n  cor) com fonte 5x7 embutida compõem o quadro.\n  Subdivisão/UV/luz global completa/interface em\n  perspectiva fora nomeados.\n- Vídeo nosso (fatia 20): quadro é função do tempo\n  escrita pelo programa, parte.suavizar() suaviza\n  entrada/saída; Vídeo.de(quadros, quadros_por_\n  segundo 1-60) guarda quadros+ritmo como valor,\n  quantidade_quadros/largura/altura/duração/\n  quadro(i); video.para_gif() codifica GIF89a na\n  casa (pontilhamento, LZW próprio, diferença\n  entre quadros com transparente e recorte na\n  caixa do que mudou, mesmo byte nos motores).\n  Vídeo rápido (7.13): Vídeo.montador(fundo, ritmo)\n  congela fundo, acrescentar(camada)/\n  acrescentar_quadro guardam só a diferença,\n  congelar() entrega; Vídeo guarda partes, não\n  quadros inteiros acumulando. Vídeo.renderizar(\n  quantidade, ritmo, função(quadro) -> Imagem)\n  paraleliza nos núcleos, resultado idêntico.\n  MP4/som/borrão de movimento/GPU fora nomeados.\n- Tipografia e movimento (fatia 21): título e\n  interface usam img.texto_vetorial(texto, x, y,\n  tamanho, peso, espaçamento, cor) — fonte de\n  traços da casa com acento pt-BR desenhado, y é\n  o topo da caixa alta, tamanho é a altura dela,\n  peso 0,13 normal/0,20 pesado; medir antes com\n  Imagem.largura_texto_vetorial(texto, tamanho,\n  espaçamento). texto 5x7 é só ficha miúda.\n  Curvas: parte.suavizar_entrada()/suavizar_\n  saída()/suavizar_entrada_saída() cúbicas presas\n  em 0-1. Fundo e cartão: gradiente_vertical/\n  gradiente_retângulo, retângulo_arredondado e\n  cartão(x, y, largura, altura, raio, cor,\n  sombra) com sombra suave; montador tem os\n  mesmos comandos devolvendo Unidade. Cena troca\n  com img.transicionar(outra, parte). GIF agora\n  tem paleta adaptativa de 255 cores por corte\n  mediano determinístico + índice 255 transparente\n  da diferença entre quadros, sem cubo 3-3-2.\n- Fonte verdadeira (fatia 22, 7.15): arquivo TTF\n  entra como dado — octetos lidos pela capacidade\n  LeituraDeArquivos, fonte = Fonte.de(octetos)\n  com erro nomeado ErroDeFonte; peso é o arquivo\n  (400/700/900 são três valores). Desenhar:\n  img.texto_fonte(fonte, texto, x, y, tamanho,\n  cor) com (x, y) na linha de base e tamanho o\n  corpo (em) em pontos; medir antes com\n  fonte.largura(texto, tamanho) e métricas\n  fonte.ascendente/descendente/altura_linha(\n  tamanho). Contorno quadrático preenchido\n  nonzero, superamostragem 4x4, mesmo pixel nos\n  motores/perfis; montador tem texto_fonte igual\n  devolvendo Unidade. CFF/OTTO, ttcf, cmap sem\n  formato 4, kerning, hinting e shaping fora\n  nomeados; sem glifo usa o .notdef da fonte.\n- Página web (fatia web, 7.16): página é dado —\n  Página.de(título, descrição, [Elemento...]) com\n  Elemento.título(nível,texto)/parágrafo/ligação/\n  botão(texto,id)/imagem(alternativo,origem)/lista/\n  cartão/cabeçalho/navegação/conteúdo_principal/\n  seção(id,filhos)/rodapé/formulário(id,filhos)/\n  campo(id,rótulo,tipo)/área_de_texto/código(texto)/\n  vídeo(rótulo,origem); com_classe/\n  com_estilo devolvem Elemento novo. Estilo.de(mapa)\n  e estilo.com_declaracao(propriedade,valor); página.\n  com_estilo(classe,estilo)/com_tema(fundo,texto,\n  destaque)/com_interação(Interação...). Interação\n  fechada: alternar_classe/contador/mostrar_\n  mensagem/filtrar_lista/alternar_tema — sem JS\n  livre nem HTML solto; texto escapado, destino\n  perigoso vira #. Saída: pagina.para_html() (HTML\n  semântico pt-BR + CSS responsivo + JS embutidos),\n  para_css()/para_javascript() separados; escrever\n  é EscritaDeArquivos. Banco fora nomeado.\n- Dado tipado e consulta (fatia dados, 7.17): quem\n  manda é o tipo declarado — valor.para_json/xml/yaml()\n  e Tipo.de_json/xml/yaml(texto) devolvem Resultado com\n  ErroDeDado nomeado e caminho ($.campo), nunca mapa\n  solto. Registro é objeto de campos, variante é\n  {construtor,valores}, Opcional é ausência, Resultado\n  é certo/erro; Decimal exato, Inteiro 64 bits sem perda\n  silenciosa, YAML subconjunto seguro (on não vira\n  lógico), XML sem DOCTYPE. Consulta estilo GraphQL:\n  registro.consultar_texto("{ nome endereço { cidade } }")\n  ou Consulta.campo/campo_com/quando + consultar;\n  seleção conferida contra o tipo, resposta JSON só com\n  o pedido, apelido/limite/$variável/... quando\n  Construtor entram; campo desconhecido é ErroDeConsulta.\n- ServiçoDeRede e API (fatia serviço, 7.18): rota/pedido/\n  resposta são dado — ServiçoDeRede.de([RotaDoServiço.obter("/itens", f),\n  RotaDoServiço.enviar("/consulta", g)]); servico.atender(pedido)\n  roteia puro e testável (404/405/500 JSON da casa),\n  parâmetro é segmento :nome, método é verbo português\n  (obter/enviar/substituir/apagar/corrigir). RespostaDoServiço.\n  json/texto/página/erro(estado, corpo). Abrir porta é\n  capacidade Servidor na assinatura de principal:\n  servidor.servir(porta, servico) ou servir_uma;\n  Servidor.falso() só em teste. Hospedeiro liga só em\n  127.0.0.1, sem TLS nesta fatia, corpo até 1 MiB.\n- Jogo jogável (fatias jogo 7.19 e labirinto 7.20):\n  Elemento.tela (canvas acessível com rótulo) +\n  Jogo.coleta(título, largura, altura, alvos,\n  segundos) ou Jogo.labirinto(título, largura,\n  altura, mapa: Lista<Texto>) — primeira pessoa\n  por raios, mapa como dado (# parede, J jogador,\n  I inimigo, C chave, P porta, S saída, M munição,\n  V vida), vida/munição/chave no placar, teclado,\n  ponteiro e toque; com_cores/com_velocidade e\n  Interação.jogo(jogo, tela, placar, mensagem).\n  JS é saída gerada, nunca escrita à mão; lógica\n  Aprumo no navegador espera WASM\n- se é expressão e senão é obrigatório. Repetição é para\n  cada nome[, índice] em Lista/Intervalo/Grade (linha a\n  linha), com pare/continue só dentro do laço; Intervalo.de/\n  com_passo tem fim exclusivo e vazio sem erro; Grade<T> é\n  largura × altura em ordem de leitura. seja é constante,\n  variável só\n  local, coleção alterada devolve coleção nova.\n- distinto separa identidade de texto. Tipo no singular,\n  coleção no plural regular. Um nome por operação.\n- Linha é unidade de sentido: quebra por estrutura, não por\n  largura de tela. Nome pelo contexto: função declarada com\n  nome maiúsculo é função e só gera aviso APR901; convenção\n  avisa, contexto decide.\n- Comandos: aprumo verificar|formatar|testar|executar|contexto|api\n  [--json]. Diagnóstico tem código APR estável e correção.\n\n## Gramática (EBNF)\narquivo        = [ modulo ] { item } ;\nmodulo         = "módulo" nome ;\nitem           = importe | declaracao_tipo | constante | funcao | teste ;\nconstante      = [ "público" ] "seja" NOME [ ":" tipo_ref ] "=" expressao ;\nimporte        = "importe" texto_literal "{" nome_importado\n                 { "," nome_importado } "}" ;\nnome_importado = nome | Nome ;\n\ndeclaracao_tipo = [ "público" ] "tipo" Nome "=" corpo_tipo ;\ncorpo_tipo     = "registro" "{" campo { "," campo } [ "," ] "}"\n               | "variantes" "{" variante { "," variante } [ "," ] "}"\n               | "distinto" tipo_ref ;\ncampo          = nome ":" tipo_ref ;\nvariante       = Nome [ "(" tipo_ref { "," tipo_ref } ")" ] ;\n\nfuncao         = [ "público" ] "função" nome_funcao "(" [ parametros ] ")"\n                 "->" tipo_ref bloco ;\nparametros     = parametro { "," parametro } ;\nparametro      = nome ":" tipo_ref ;\n\nteste          = "teste" texto_literal bloco ;\n\nbloco          = "{" { comando } [ expressao ] "}" ;\ncomando        = "seja" nome [ ":" tipo_ref ] "=" expressao\n               | "variável" nome [ ":" tipo_ref ] "=" expressao\n               | nome "=" expressao\n               | "retorne" expressao\n               | "verifique" expressao\n               | "para" "cada" nome [ "," nome ] "em" expressao bloco\n               | "pare"\n               | "continue"\n               | expressao ;\n\nexpressao      = expressao_ou ;\nexpressao_ou   = expressao_e { "ou" expressao_e } ;\nexpressao_e    = comparacao { "e" comparacao } ;\ncomparacao     = soma [ op_comparacao soma ] ;\nsoma           = produto { ( "+" | "-" ) produto } ;\nproduto        = unario { ( "*" | "/" | "%" ) unario } ;\nunario         = [ "não" | "-" ] posfixo ;\nposfixo        = primario { "." nome [ "(" [ argumentos ] ")" ]\n                          | "com" "{" nome ":" expressao\n                              { "," nome ":" expressao } "}" } ;\nprimario       = literal\n               | nome_funcao [ "(" [ argumentos ] ")" ]\n               | Nome "{" nome ":" expressao { "," nome ":" expressao } "}"\n               | "se" expressao bloco "senão" bloco\n               | "caso" expressao "{" braco { braco } "}"\n               | "tente" expressao\n               | "resultado" "(" expressao ")"\n               | "função" "(" [ parametros ] ")" "->" tipo_ref bloco\n               | "[" [ expressao { "," expressao } ] "]"\n               | "[" expressao "=>" expressao\n                     { "," expressao "=>" expressao } "]"\n               | "(" expressao ")" ;\nbraco          = padrao "=>" ( expressao | bloco ) ;\npadrao         = literal\n               | Nome [ "(" [ padrao { "," padrao } ] ")" ]\n               | nome\n               | "_" ;\nargumentos     = expressao { "," expressao } ;\n\ntipo_ref       = Nome [ "<" tipo_ref { "," tipo_ref } ">" ]\n               | "(" [ tipo_ref { "," tipo_ref } ] ")" "->" tipo_ref ;\nnome           = identificador minusculo ;\nNome           = identificador Maiusculo ;\nnome_funcao    = nome | Nome ;\nliteral        = texto_literal | numero [ escala ] [ "%" ]\n               | "verdadeiro"\n               | "falso" | "unidade" ;\nnumero         = inteiro_literal | decimal_literal\n               | flutuante_literal ;\nescala         = "mil" | "milhão" | "milhões" | "bilhão"\n               | "bilhões" | "trilhão" | "trilhões" ;\n\n## Palavras-chave (forma canônica; entrada sem acento é\naceita e o formatador corrige)\n- módulo (entrada: modulo) — declara o módulo do arquivo\n- importe — importa nomes de outro módulo\n- tipo — declara registro, variantes ou distinto\n- registro — tipo com campos nomeados\n- variantes — tipo com alternativas fechadas\n- distinto — tipo novo sobre um tipo existente\n- função (entrada: funcao) — declara função ou função anônima\n- público (entrada: publico) — torna item visível fora do módulo\n- seja — constante local\n- variável (entrada: variavel) — variável local mutável\n- retorne — devolve valor da função\n- se — expressão condicional\n- senão (entrada: senao) — ramo obrigatório do `se\n- caso — escolha exaustiva por padrão\n- tente — propaga `Erro`/`Nenhum` para quem chamou\n- teste — bloco de teste\n- verifique — afirmação, só dentro de `teste\n- verdadeiro — literal `Lógico\n- falso — literal `Lógico\n- e — conjunção lógica, com curto-circuito\n- ou — disjunção lógica, com curto-circuito\n- não (entrada: nao) — negação lógica\n- com — cópia de registro com campo trocado\n- resultado — conta conferida: devolve `Resultado` (seção 6.3)\n- para — repetição `para cada` (fatia 15B)\n- cada — repetição `para cada` (fatia 15B)\n- em — coleção do `para cada` (fatia 15B)\n- pare — sai do `para cada` mais interno (fatia 15B)\n- continue — pula para a próxima volta do `para cada` (fatia 15B)\n- reservadas para o futuro, proibidas como nome: escopo, dispare, aguarde\n\n## Literais\n- "Olá, Caio" : Texto — aspas duplas; escapes `\\"`, `\\\\`, `\\n`, `\\t`, `\\r`, `\\u{...}\n- 42`, `-7`, `1.000.000 : Inteiro — decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal\n- 19_90`, `1.000_00`, `-0_5 : Decimal — _` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo)\n- 10%`, `19_90%`, `64 milhões% : Decimal — percentual exato: dividido por 100 (ver abaixo)\n- 1.5e3`, `2.0` com sufixo : Flutuante — exige expoente ou sufixo `f`: `2.0f\n- verdadeiro`, `falso : Lógico — palavras-chave\n- unidade : Unidade — constante do núcleo, único valor do tipo\n- [1, 2, 3] : Lista<Inteiro> — lista literal; `[]` exige tipo pelo contexto\n- ["nome" => "Caio"] : Mapa<Texto, Texto> — mapa literal, ao menos um par\n\n## Tipos do núcleo\n- Lógico — verdadeiro`, `falso; sem verdade implícita de outro tipo\n- Inteiro — inteiro de 64 bits com sinal; estouro nunca volta silencioso (seção 6.3)\n- Decimal — decimal exato, até 38 dígitos; dinheiro é `Decimal`, nunca `Flutuante\n- Flutuante — ponto flutuante binário de 64 bits; medida aproximada; não usar para dinheiro\n- Texto — sequência imutável de pontos de código Unicode; sempre UTF-8 válido por construção\n- Octetos — sequência imutável de octetos; dado binário sem interpretação\n- Data — instante em UTC, precisão de segundo; texto é ISO 8601 com `Z\n- Duração — intervalo de tempo em segundos inteiros; pode ser negativa\n- Unidade — só `unidade; ausência de valor útil, explícita\n- Lista<T> — sequência imutável ordenada; alterar devolve lista nova\n- Mapa<C, V> — associação imutável chave → valor; chave: `Texto`, `Inteiro` ou distinto deles\n- Conjunto<T> — coleção imutável sem repetição; elemento com igualdade definida\n- Opcional<T> — Algum(valor)` ou `Nenhum; ausência explícita; não há nulo\n- Resultado<T, E> — Certo(valor)` ou `Erro(erro); falha esperada como valor\n- Intervalo — faixa de `Inteiro` com início, fim exclusivo e passo; vazio sem erro quando o passo não anda para o fim (fatia 15B)\n- Grade<T> — grade imutável largura × altura, ordem de leitura; alterar devolve grade nova (fatia 15B)\n- Cor — cor RGBA, canal `Inteiro` 0–255; alfa reto, não pré-multiplicado (fatia 15C)\n- Parada — posição `Flutuante` + `Cor; parada de gradiente (fatia 15C)\n- Gradiente — paradas ordenadas, linear ou radial; cor_em(parte)` (fatia 15C)\n- Ponto — x`, `y` em `Flutuante; posição; `y` cresce para baixo na tela (fatia 15C)\n- Vetor — x`, `y` em `Flutuante; deslocamento, distinto de `Ponto` (fatia 15C)\n- Transformação — transformação afim 2D; compor, aplicar, inverter (fatia 15C)\n- Imagem — grade de `Cor` desenhável; desenho devolve imagem nova; `para_png()` (fatia 15C)\n- Ruído — ruído de valor 2D com semente; determinístico entre motores (fatia 15C)\n- Mistura — modo de mistura fechado por construtor; normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença (fatia 16)\n- Luz — luz direcional: direção, cor, intensidade; direção aponta da superfície para a luz (fatia 16)\n- Material — cor base, rugosidade, metalicidade, relevo, iridescência; parâmetros em [0,1] presos (fatia 16)\n- MontadorDeImagem — montador mutável local de desenho em lote; pinta no lugar; `congelar()` entrega `Imagem` (fatia 16)\n- Ponto3 — x`, `y`, `z` em `Flutuante; posição no espaço, mão direita, `y` para cima (fatia 18)\n- Vetor3 — x`, `y`, `z` em `Flutuante; deslocamento no espaço, distinto de `Ponto3` (fatia 18)\n- Textura — textura procedural fechada por construtor; lisa/xadrez/listras/ruído/pontos (fatia 18)\n- Superfície — material + textura; albedo é textura × `cor_base` (fatia 18)\n- Forma — sólido fechado por construtor; esfera/elipsoide/caixa/plano/cilindro/triângulo (fatia 18)\n- Luz3 — luz no espaço; pontual/direcional/ambiente (fatia 18)\n- Câmera — posição, olhar, cima, campo de visão; campo vertical em radianos (fatia 18)\n- Cena — cena imutável: fundo, formas, luzes; renderizar` traça raios e devolve `Imagem` (fatia 18)\n- Vídeo — quadros + ritmo como dado; para_gif()` codifica na casa (fatia 20)\n- Fonte — fonte tipográfica TTF validada, octetos como dado; Fonte.de(octetos)`, seção 7.15 (fatia 22)\n- Página — página web como dado: título, descrição, corpo, estilos, interações, tema; para_html()` gera HTML/CSS/JS (fatia web, 7.16)\n- Elemento — elemento semântico fechado por construtor; cabeçalho/navegação/principal/seção/formulário (fatia web)\n- Estilo — declarações de estilo como dado seguro; Estilo.de(mapa)`, `com_declaracao(propriedade, valor)` (fatia web)\n- Interação — comportamento fechado por construtor, sem JS livre; alternar/contador/mensagem/filtro/tema (fatia web)\n- Consulta — seleção de consulta tipada como dado fechado; campo/campo_com/quando; consultar confere contra o tipo (fatia dados, 7.17)\n- PedidoDoServiço — pedido de serviço como dado: método, caminho, corpo, consulta, cabeçalho, parâmetro; tratador recebe, teste constrói à mão (fatia serviço, 7.18)\n- RespostaDoServiço — resposta como dado: estado, corpo, tipo de conteúdo; construtores json/texto/página/erro (fatia serviço)\n- RotaDoServiço — método + modelo de caminho + tratador; segmento `:nome` captura parâmetro (fatia serviço)\n- ServiçoDeRede — lista de rotas roteável sem soquete; atender(pedido)` puro (fatia serviço)\n- Jogo — jogo como dado: coleta (título, tamanho, alvos, segundos) ou labirinto em primeira pessoa (título, tamanho, mapa); Interação.jogo` gera o comportamento na tela (fatias jogo 7.19 e labirinto 7.20)\n- Capacidades: Aleatório, Ambiente, Argumentos, Diário, EscritaDeArquivos, Estrangeiras, LeituraDeArquivos, Rede, Relógio, Servidor\n\n## Assinaturas da biblioteca núcleo\nfunção Texto.quantidade() -> Inteiro\nfunção Texto.está_vazio() -> Lógico\nfunção Texto.aparar() -> Texto\nfunção Texto.separar(separador: Texto) -> Lista<Texto>\nfunção Texto.conter(trecho: Texto) -> Lógico\nfunção Texto.para_octetos() -> Octetos\nfunção Octetos.quantidade() -> Inteiro\nfunção Octetos.para_texto() -> Resultado<Texto, ErroDeTexto>\nfunção Octetos.de(números: Lista<Inteiro>) -> Resultado<Octetos, ErroDeTexto>\nfunção Texto.selo() -> Inteiro\nfunção Octetos.está_vazio() -> Lógico\nfunção Octetos.obter(índice: Inteiro) -> Opcional<Inteiro>\nfunção Octetos.fatiar(início: Inteiro, fim: Inteiro) -> Octetos\nfunção Octetos.concatenar(outro: Octetos) -> Octetos\nfunção Octetos.acrescentar(octeto: Inteiro) -> Resultado<Octetos, ErroDeTexto>\nfunção Octetos.repetir(quantidade: Inteiro) -> Octetos\nfunção Octetos.para_lista() -> Lista<Inteiro>\nfunção Octetos.para_hexadecimal() -> Texto\nfunção Octetos.de_hexadecimal(texto: Texto) -> Resultado<Octetos, ErroDeAnálise>\nfunção Octetos.de_inteiro16(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro32(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro64(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.para_inteiro16(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro32(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro64(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.crc32() -> Inteiro\nfunção Octetos.adler32() -> Inteiro\nfunção Octetos.comprimir() -> Octetos\nfunção Octetos.descomprimir() -> Resultado<Octetos, ErroDeCompressão>\nfunção Octetos.selo() -> Inteiro\ntipo ErroDeTexto = variantes { NãoÉUtf8, ForaDoIntervalo(Inteiro) }\ntipo ErroDeCompressão = variantes { DadosInválidos }\nfunção Lista<T>.quantidade() -> Inteiro\nfunção Lista<T>.está_vazio() -> Lógico\nfunção Lista<T>.primeiro() -> Opcional<T>\nfunção Lista<T>.último() -> Opcional<T>\nfunção Lista<T>.obter(índice: Inteiro) -> Opcional<T>\nfunção Lista<T>.conter(valor: T) -> Lógico\nfunção Lista<T>.acrescentar(valor: T) -> Lista<T>\nfunção Lista<T>.remover(valor: T) -> Lista<T>\nfunção Lista<T>.transformar<U>(f: (T) -> U) -> Lista<U>\nfunção Lista<T>.filtrar(f: (T) -> Lógico) -> Lista<T>\nfunção Lista<T>.buscar(f: (T) -> Lógico) -> Opcional<T>\nfunção Lista<T>.reduzir<U>(inicial: U, f: (U, T) -> U) -> U\nfunção Lista<T>.ordenar() -> Lista<T>\nfunção Lista<Texto>.juntar(separador: Texto) -> Texto\nfunção Lista<T>.vazia() -> Lista<T>\nfunção Lista.gerar<T>(quantidade: Inteiro, f: (Inteiro) -> T) -> Lista<T>\nfunção Lista.repetir<T>(valor: T, quantidade: Inteiro) -> Lista<T>\nfunção Lista<T>.fatiar(início: Inteiro, fim: Inteiro) -> Lista<T>\nfunção Lista<T>.inverter() -> Lista<T>\nfunção Lista<T>.concatenar(outra: Lista<T>) -> Lista<T>\nfunção Lista<T>.definir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.inserir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.remover_em(índice: Inteiro) -> Opcional<Lista<T>>\n\nfunção Intervalo.de(início: Inteiro, fim: Inteiro) -> Intervalo\nfunção Intervalo.com_passo(início: Inteiro, fim: Inteiro, passo: Inteiro) -> Intervalo\nfunção Intervalo.início() -> Inteiro\nfunção Intervalo.fim() -> Inteiro\nfunção Intervalo.passo() -> Inteiro\nfunção Intervalo.quantidade() -> Inteiro\nfunção Intervalo.está_vazio() -> Lógico\nfunção Intervalo.conter(valor: Inteiro) -> Lógico\nfunção Intervalo.primeiro() -> Opcional<Inteiro>\nfunção Intervalo.último() -> Opcional<Inteiro>\nfunção Intervalo.para_lista() -> Lista<Inteiro>\nfunção Intervalo.transformar<U>(f: (Inteiro) -> U) -> Lista<U>\nfunção Intervalo.filtrar(f: (Inteiro) -> Lógico) -> Lista<Inteiro>\nfunção Intervalo.reduzir<U>(inicial: U, f: (U, Inteiro) -> U) -> U\n\nfunção Grade.criar<T>(largura: Inteiro, altura: Inteiro, valor: T) -> Grade<T>\nfunção Grade.gerar<T>(largura: Inteiro, altura: Inteiro, f: (Inteiro, Inteiro) -> T) -> Grade<T>\nfunção Grade<T>.largura() -> Inteiro\nfunção Grade<T>.altura() -> Inteiro\nfunção Grade<T>.quantidade() -> Inteiro\nfunção Grade<T>.está_vazio() -> Lógico\nfunção Grade<T>.obter(x: Inteiro, y: Inteiro) -> Opcional<T>\nfunção Grade<T>.definir(x: Inteiro, y: Inteiro, valor: T) -> Opcional<Grade<T>>\nfunção Grade<T>.transformar<U>(f: (T) -> U) -> Grade<U>\nfunção Grade<T>.vizinhos(x: Inteiro, y: Inteiro) -> Lista<T>\nfunção Grade<T>.para_lista() -> Lista<T>\n\nfunção Mapa<C, V>.quantidade() -> Inteiro\nfunção Mapa<C, V>.está_vazio() -> Lógico\nfunção Mapa<C, V>.obter(chave: C) -> Opcional<V>\nfunção Mapa<C, V>.conter(chave: C) -> Lógico\nfunção Mapa<C, V>.definir(chave: C, valor: V) -> Mapa<C, V>\nfunção Mapa<C, V>.remover(chave: C) -> Mapa<C, V>\nfunção Mapa<C, V>.chaves() -> Lista<C>\nfunção Mapa<C, V>.valores() -> Lista<V>\nfunção Mapa<C, V>.vazio() -> Mapa<C, V>\n\nfunção Conjunto<T>.quantidade() -> Inteiro\nfunção Conjunto<T>.está_vazio() -> Lógico\nfunção Conjunto<T>.conter(valor: T) -> Lógico\nfunção Conjunto<T>.acrescentar(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.remover(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.para_lista() -> Lista<T>\nfunção Conjunto.de<T>(valores: Lista<T>) -> Conjunto<T>\nfunção Conjunto<T>.vazio() -> Conjunto<T>\nfunção Inteiro.para_texto() -> Texto\nfunção Decimal.para_texto() -> Texto\nfunção Decimal.para_percentual() -> Texto\nfunção Flutuante.para_texto() -> Texto\nfunção Lógico.para_texto() -> Texto\nfunção Data.para_texto() -> Texto\nfunção Inteiro.para_decimal() -> Decimal\nfunção Inteiro.para_flutuante() -> Flutuante\nfunção Decimal.para_flutuante() -> Flutuante\nfunção Decimal.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_decimal() -> Resultado<Decimal, ErroDeConta>\nfunção Inteiro.analisar(texto: Texto) -> Resultado<Inteiro, ErroDeAnálise>\nfunção Decimal.analisar(texto: Texto) -> Resultado<Decimal, ErroDeAnálise>\nfunção Flutuante.analisar(texto: Texto) -> Resultado<Flutuante, ErroDeAnálise>\nfunção Flutuante.pi() -> Flutuante\nfunção Flutuante.tau() -> Flutuante\nfunção Flutuante.e() -> Flutuante\nfunção Flutuante.proporção_áurea() -> Flutuante\nfunção Flutuante.infinito() -> Flutuante\nfunção Flutuante.não_número() -> Flutuante\nfunção Flutuante.interpolar(a: Flutuante, b: Flutuante, parte: Flutuante) -> Flutuante\nfunção Flutuante.passo_suave(borda0: Flutuante, borda1: Flutuante, x: Flutuante) -> Flutuante\nfunção Flutuante.seno() -> Flutuante\nfunção Flutuante.cosseno() -> Flutuante\nfunção Flutuante.tangente() -> Flutuante\nfunção Flutuante.arco_seno() -> Flutuante\nfunção Flutuante.arco_cosseno() -> Flutuante\nfunção Flutuante.arco_tangente() -> Flutuante\nfunção Flutuante.arco_tangente2(x: Flutuante) -> Flutuante\nfunção Flutuante.exponencial() -> Flutuante\nfunção Flutuante.logaritmo() -> Flutuante\nfunção Flutuante.logaritmo10() -> Flutuante\nfunção Flutuante.logaritmo2() -> Flutuante\nfunção Flutuante.potência(expoente: Flutuante) -> Flutuante\nfunção Flutuante.raiz_quadrada() -> Flutuante\nfunção Flutuante.raiz_cúbica() -> Flutuante\nfunção Flutuante.hipotenusa(outro: Flutuante) -> Flutuante\nfunção Flutuante.absoluto() -> Flutuante\nfunção Flutuante.sinal() -> Flutuante\nfunção Flutuante.mínimo(outro: Flutuante) -> Flutuante\nfunção Flutuante.máximo(outro: Flutuante) -> Flutuante\nfunção Flutuante.limitar(mínimo: Flutuante, máximo: Flutuante) -> Flutuante\nfunção Flutuante.piso() -> Flutuante\nfunção Flutuante.teto() -> Flutuante\nfunção Flutuante.arredondar() -> Flutuante\nfunção Flutuante.truncar() -> Flutuante\nfunção Flutuante.fração() -> Flutuante\nfunção Flutuante.módulo_euclidiano(divisor: Flutuante) -> Flutuante\nfunção Flutuante.é_finito() -> Lógico\nfunção Flutuante.é_infinito() -> Lógico\nfunção Flutuante.é_não_número() -> Lógico\nfunção Inteiro.absoluto() -> Inteiro\nfunção Inteiro.sinal() -> Inteiro\nfunção Inteiro.mínimo(outro: Inteiro) -> Inteiro\nfunção Inteiro.máximo(outro: Inteiro) -> Inteiro\nfunção Inteiro.limitar(mínimo: Inteiro, máximo: Inteiro) -> Inteiro\nfunção Inteiro.módulo_euclidiano(divisor: Inteiro) -> Inteiro\nfunção Inteiro.e_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_exclusivo(outro: Inteiro) -> Inteiro\nfunção Inteiro.inverter_bits() -> Inteiro\nfunção Inteiro.deslocar_esquerda(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.deslocar_direita(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.selo() -> Inteiro\ntipo ErroDeConta = variantes { Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio, NãoÉDecimal }\ntipo ErroDeAnálise = variantes { FormatoInválido(Texto), ForaDoIntervalo(Texto) }\nfunção Data.analisar(texto: Texto) -> Resultado<Data, ErroDeAnálise>\nfunção Data.somar(duração: Duração) -> Data\nfunção Data.diferença(outra: Data) -> Duração\nfunção Duração.de_segundos(segundos: Inteiro) -> Duração\nfunção Duração.de_minutos(minutos: Inteiro) -> Duração\nfunção Duração.de_horas(horas: Inteiro) -> Duração\nfunção Duração.em_segundos() -> Inteiro\nfunção Relógio.agora() -> Data\nfunção Relógio.hoje() -> Data\nfunção Relógio.falso(instante: Data) -> Relógio\n\nfunção Aleatório.flutuante() -> Flutuante\nfunção Aleatório.inteiro_entre(mínimo: Inteiro, máximo: Inteiro)\n    -> Resultado<Inteiro, ErroDeConta>\nfunção Aleatório.escolher<T>(valores: Lista<T>) -> Opcional<T>\nfunção Aleatório.embaralhar<T>(valores: Lista<T>) -> Lista<T>\nfunção Aleatório.falso(semente: Inteiro) -> Aleatório\nfunção LeituraDeArquivos.ler_texto(caminho: Texto)\n    -> Resultado<Texto, ErroDeArquivo>\nfunção LeituraDeArquivos.ler_octetos(caminho: Texto)\n    -> Resultado<Octetos, ErroDeArquivo>\nfunção LeituraDeArquivos.existe(caminho: Texto) -> Lógico\nfunção LeituraDeArquivos.listar(pasta: Texto)\n    -> Resultado<Lista<Texto>, ErroDeArquivo>\nfunção LeituraDeArquivos.restrita_a(pasta: Texto) -> LeituraDeArquivos\nfunção LeituraDeArquivos.falsa(arquivos: Mapa<Texto, Texto>)\n    -> LeituraDeArquivos\n\nfunção EscritaDeArquivos.escrever_texto(caminho: Texto, conteúdo: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.escrever_octetos(caminho: Texto, conteúdo: Octetos)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.apagar(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.criar_pasta(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.mudar_nome(origem: Texto, destino: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.restrita_a(pasta: Texto) -> EscritaDeArquivos\nfunção EscritaDeArquivos.falsa() -> EscritaDeArquivos\ntipo ErroDeArquivo = variantes {\n  NãoEncontrado(Texto),\n  SemPermissão(Texto),\n  ForaDoAlcance(Texto),\n  NãoÉTexto(Texto),\n  FalhaDoSistema(Texto)\n}\nfunção Rede.buscar_texto(endereço: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.enviar_texto(endereço: Texto, conteúdo: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.restrita_a(domínio: Texto) -> Rede\nfunção Rede.falsa(respostas: Mapa<Texto, Texto>) -> Rede\n\nfunção Ambiente.obter(nome: Texto) -> Opcional<Texto>\nfunção Ambiente.restrita_a(nomes: Lista<Texto>) -> Ambiente\nfunção Ambiente.falso(valores: Mapa<Texto, Texto>) -> Ambiente\n\nfunção Diário.registrar(mensagem: Texto) -> Unidade\nfunção Diário.avisar(mensagem: Texto) -> Unidade\nfunção Diário.falso() -> Diário\n\nfunção Argumentos.lista() -> Lista<Texto>\nfunção Argumentos.restritos_ao_vocabulario(vocabulario: Mapa<Texto, Lista<Texto>>)\n    -> Resultado<Lista<Texto>, ErroDeArgumento>\nfunção Argumentos.falsos(valores: Lista<Texto>) -> Argumentos\n\ntipo ErroDeArgumento = variantes {\n  ForaDoVocabulário(Texto, Texto),\n  Ambíguo(Texto, Texto)\n}\ntipo ErroDeRede = variantes {\n  EndereçoInválido(Texto),\n  ForaDoAlcance(Texto),\n  SemResposta(Texto),\n  RespostaDoServiço(Inteiro, Texto)\n}\nfunção Cor.rgba(vermelho: Inteiro, verde: Inteiro, azul: Inteiro, alfa: Inteiro) -> Cor\nfunção Cor.rgb(vermelho: Inteiro, verde: Inteiro, azul: Inteiro) -> Cor\nfunção Cor.de_hexadecimal(texto: Texto) -> Resultado<Cor, ErroDeAnálise>\nfunção Cor.sobre(fundo: Cor) -> Cor\nfunção Cor.com_alfa(alfa: Inteiro) -> Cor\nfunção Cor.interpolar(outra: Cor, parte: Flutuante) -> Cor\nfunção Cor.para_hexadecimal() -> Texto\nfunção Parada.de(posição: Flutuante, cor: Cor) -> Parada\nfunção Gradiente.linear(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.radial(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.de_paradas(paradas: Lista<Parada>) -> Gradiente\nfunção Gradiente.cor_em(parte: Flutuante) -> Cor\nfunção Gradiente.é_radial() -> Lógico\nfunção Ponto.de(x: Flutuante, y: Flutuante) -> Ponto\nfunção Ponto.origem() -> Ponto\nfunção Ponto.somar(vetor: Vetor) -> Ponto\nfunção Ponto.diferença(outro: Ponto) -> Vetor\nfunção Ponto.distância(outro: Ponto) -> Flutuante\nfunção Ponto.interpolar(outro: Ponto, parte: Flutuante) -> Ponto\nfunção Vetor.de(x: Flutuante, y: Flutuante) -> Vetor\nfunção Vetor.zero() -> Vetor\nfunção Vetor.somar(outro: Vetor) -> Vetor\nfunção Vetor.subtrair(outro: Vetor) -> Vetor\nfunção Vetor.escalar(fator: Flutuante) -> Vetor\nfunção Vetor.produto_escalar(outro: Vetor) -> Flutuante\nfunção Vetor.comprimento() -> Flutuante\nfunção Vetor.normalizar() -> Vetor\nfunção Vetor.girar(ângulo: Flutuante) -> Vetor\nfunção Vetor.ângulo() -> Flutuante\nfunção Transformação.identidade() -> Transformação\nfunção Transformação.transladar(dx: Flutuante, dy: Flutuante) -> Transformação\nfunção Transformação.girar(ângulo: Flutuante) -> Transformação\nfunção Transformação.escalar(sx: Flutuante, sy: Flutuante) -> Transformação\nfunção Transformação.cisalhar(kx: Flutuante, ky: Flutuante) -> Transformação\nfunção Transformação.compor(outra: Transformação) -> Transformação\nfunção Transformação.aplicar(ponto: Ponto) -> Ponto\nfunção Transformação.aplicar_vetor(vetor: Vetor) -> Vetor\nfunção Transformação.inverter() -> Opcional<Transformação>\nfunção Imagem.criar(largura: Inteiro, altura: Inteiro, fundo: Cor) -> Imagem\nfunção Imagem.de_grade(grade: Grade<Cor>) -> Imagem\nfunção Imagem.largura() -> Inteiro\nfunção Imagem.altura() -> Inteiro\nfunção Imagem.quantidade() -> Inteiro\nfunção Imagem.está_vazio() -> Lógico\nfunção Imagem.obter(x: Inteiro, y: Inteiro) -> Opcional<Cor>\nfunção Imagem.preencher(cor: Cor) -> Imagem\nfunção Imagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Imagem\nfunção Imagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Imagem\nfunção Imagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Imagem\nfunção Imagem.para_grade() -> Grade<Cor>\nfunção Imagem.para_png() -> Octetos\nfunção Ruído.com_semente(semente: Inteiro) -> Ruído\nfunção Ruído.valor2d(x: Flutuante, y: Flutuante) -> Flutuante\nfunção Ruído.fbm(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.semente() -> Inteiro\nfunção Mistura.normal() -> Mistura\nfunção Mistura.multiplicar() -> Mistura\nfunção Mistura.tela() -> Mistura\nfunção Mistura.sobrepor() -> Mistura\nfunção Mistura.luz_suave() -> Mistura\nfunção Mistura.adicionar() -> Mistura\nfunção Mistura.escurecer() -> Mistura\nfunção Mistura.clarear() -> Mistura\nfunção Mistura.diferença() -> Mistura\nfunção Mistura.nome() -> Texto\nfunção Luz.direcional(direção: Vetor, cor: Cor, intensidade: Flutuante) -> Luz\nfunção Material.de(cor_base: Cor, rugosidade: Flutuante, metalicidade: Flutuante, relevo: Flutuante, iridescência: Flutuante) -> Material\nfunção Cor.misturar(fundo: Cor, modo: Mistura, força: Flutuante) -> Cor\nfunção Cor.luminância() -> Flutuante\nfunção Cor.iridescente(parte: Flutuante, força: Flutuante) -> Cor\nfunção Cor.sombrear(normal: Vetor, vista: Vetor, luz: Luz, material: Material) -> Cor\nfunção Cor.para_linear() -> Cor\nfunção Cor.de_linear() -> Cor\nfunção Vetor.refletir(normal: Vetor) -> Vetor\nfunção Vetor.perpendicular() -> Vetor\nfunção Vetor.produto_cruzado(outro: Vetor) -> Flutuante\nfunção Ruído.gradiente(x: Flutuante, y: Flutuante, escala: Flutuante) -> Vetor\nfunção Ruído.crista(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.turbulência(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.fbm_torcido(x: Flutuante, y: Flutuante, oitavas: Inteiro, torção: Flutuante) -> Flutuante\nfunção Imagem.montador() -> MontadorDeImagem\nfunção Imagem.misturar(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Imagem\nfunção Imagem.desfocar(raio: Flutuante) -> Imagem\nfunção Imagem.brilho(raio: Flutuante, força: Flutuante) -> Imagem\nfunção Imagem.mapear_tom(exposição: Flutuante, contraste: Flutuante, saturação: Flutuante) -> Imagem\nfunção Imagem.vinheta(força: Flutuante, suavidade: Flutuante) -> Imagem\nfunção Imagem.reduzir(fator: Inteiro) -> Imagem\nfunção Imagem.textura_ruído(ruído: Ruído, escala: Flutuante, cor1: Cor, cor2: Cor, força: Flutuante, modo: Mistura) -> Imagem\nfunção Imagem.iluminar_relevo(ruído: Ruído, escala: Flutuante, força: Flutuante, luz: Luz) -> Imagem\nfunção Imagem.névoa(cor: Cor, força: Flutuante, base: Flutuante) -> Imagem\nfunção MontadorDeImagem.largura() -> Inteiro\nfunção MontadorDeImagem.altura() -> Inteiro\nfunção MontadorDeImagem.preencher(cor: Cor) -> Unidade\nfunção MontadorDeImagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Unidade\nfunção MontadorDeImagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Unidade\nfunção MontadorDeImagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Unidade\nfunção MontadorDeImagem.camada(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Unidade\nfunção MontadorDeImagem.congelar() -> Imagem\nfunção Estrangeiras.abrir(nome: Texto) -> Resultado<BibliotecaEstrangeira, ErroEstrangeiro>\nfunção Estrangeiras.restritas_a(nomes: Lista<Texto>) -> Estrangeiras\nfunção Estrangeiras.falsas(nomes: Lista<Texto>) -> Estrangeiras\nfunção BibliotecaEstrangeira.declarar(nome: Texto, assinatura: Texto) -> Resultado<FunçãoEstrangeira, ErroEstrangeiro>\nfunção BibliotecaEstrangeira.fechar() -> Unidade\nfunção BibliotecaEstrangeira.nome() -> Texto\nfunção BibliotecaEstrangeira.está_aberta() -> Lógico\nfunção FunçãoEstrangeira.chamar(argumentos: Lista<ValorEstrangeiro>) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção FunçãoEstrangeira.nome() -> Texto\nfunção FunçãoEstrangeira.assinatura() -> Texto\nfunção ValorEstrangeiro.de_inteiro(valor: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_flutuante(valor: Flutuante) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_texto(valor: Texto) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_octetos(valor: Octetos) -> ValorEstrangeiro\nfunção ValorEstrangeiro.nulo() -> ValorEstrangeiro\nfunção ValorEstrangeiro.unidade() -> ValorEstrangeiro\nfunção ValorEstrangeiro.célula() -> ValorEstrangeiro\nfunção ValorEstrangeiro.memória(quantidade: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.como_inteiro() -> Opcional<Inteiro>\nfunção ValorEstrangeiro.como_flutuante() -> Opcional<Flutuante>\nfunção ValorEstrangeiro.como_texto() -> Opcional<Texto>\nfunção ValorEstrangeiro.como_octetos() -> Opcional<Octetos>\nfunção ValorEstrangeiro.como_ponteiro() -> Opcional<ValorEstrangeiro>\nfunção ValorEstrangeiro.é_nulo() -> Lógico\nfunção ValorEstrangeiro.é_ponteiro() -> Lógico\nfunção ValorEstrangeiro.selo() -> Inteiro\nfunção ValorEstrangeiro.ler_inteiro(deslocamento: Inteiro, tamanho: Inteiro) -> Resultado<Inteiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_flutuante(deslocamento: Inteiro) -> Resultado<Flutuante, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_texto(deslocamento: Inteiro) -> Resultado<Texto, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_octetos(deslocamento: Inteiro, quantidade: Inteiro) -> Resultado<Octetos, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_inteiro(deslocamento: Inteiro, tamanho: Inteiro, valor: Inteiro) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_octetos(deslocamento: Inteiro, valor: Octetos) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.avançar(deslocamento: Inteiro) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção Ponto3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Ponto3\nfunção Ponto3.origem() -> Ponto3\nfunção Ponto3.somar(vetor: Vetor3) -> Ponto3\nfunção Ponto3.diferença(outro: Ponto3) -> Vetor3\nfunção Ponto3.distância(outro: Ponto3) -> Flutuante\nfunção Ponto3.interpolar(outro: Ponto3, parte: Flutuante) -> Ponto3\nfunção Vetor3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Vetor3\nfunção Vetor3.zero() -> Vetor3\nfunção Vetor3.somar(outro: Vetor3) -> Vetor3\nfunção Vetor3.subtrair(outro: Vetor3) -> Vetor3\nfunção Vetor3.escalar(fator: Flutuante) -> Vetor3\nfunção Vetor3.produto_escalar(outro: Vetor3) -> Flutuante\nfunção Vetor3.produto_vetorial(outro: Vetor3) -> Vetor3\nfunção Vetor3.comprimento() -> Flutuante\nfunção Vetor3.normalizar() -> Vetor3\nfunção Vetor3.refletir(normal: Vetor3) -> Vetor3\nfunção Textura.lisa(cor: Cor) -> Textura\nfunção Textura.xadrez(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.listras(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.ruído(ruído: Ruído, cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.pontos(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Superfície.de(material: Material, textura: Textura) -> Superfície\nfunção Forma.esfera(centro: Ponto3, raio: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.elipsoide(centro: Ponto3, raios: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.caixa(centro: Ponto3, meias: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.plano(ponto: Ponto3, normal: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.cilindro(base: Ponto3, eixo: Vetor3, raio: Flutuante, altura: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.triângulo(a: Ponto3, b: Ponto3, c: Ponto3, superfície: Superfície) -> Forma\nfunção Luz3.pontual(posição: Ponto3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.direcional(direção: Vetor3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.ambiente(cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Câmera.de(posição: Ponto3, olhar_para: Ponto3, cima: Vetor3, campo_visão: Flutuante) -> Câmera\nfunção Cena.de(fundo: Cor) -> Cena\nfunção Cena.com_forma(forma: Forma) -> Cena\nfunção Cena.com_luz(luz: Luz3) -> Cena\nfunção Cena.quantidade_formas() -> Inteiro\nfunção Cena.quantidade_luzes() -> Inteiro\nfunção Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, amostras: Inteiro) -> Imagem\nfunção Forma.malha(vértices: Lista<Ponto3>, triângulos: Lista<Inteiro>, superfície: Superfície) -> Forma\nfunção Forma.grupo(formas: Lista<Forma>) -> Forma\nfunção Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3) -> Forma\nfunção Material.físico(cor, rugosidade, metalicidade, relevo,\n  iridescência, transmissão, subsuperfície, anisotropia) -> Material\nfunção Material.vidro(cor) -> Material\nfunção Material.pele(cor) -> Material\nfunção Material.cabelo(cor) -> Material\nfunção Material.tecido(cor) -> Material\nfunção Material.metal_gasto(cor) -> Material\nfunção Luz3.área(posição: Ponto3, cor: Cor, intensidade: Flutuante,\n  raio: Flutuante) -> Luz3\nfunção Câmera.fotográfica(posição, olhar_para, cima, campo,\n  abertura, foco) -> Câmera\nfunção Imagem.sobrepor(camada: Imagem, x: Inteiro, y: Inteiro,\n  opacidade: Flutuante) -> Imagem\nfunção Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,\n  tamanho: Inteiro, cor: Cor) -> Imagem\nfunção Vídeo.de(quadros: Lista<Imagem>, quadros_por_segundo: Inteiro) -> Vídeo\nfunção Vídeo.quantidade_quadros() -> Inteiro\nfunção Vídeo.largura() -> Inteiro\nfunção Vídeo.altura() -> Inteiro\nfunção Vídeo.duração() -> Flutuante\nfunção Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>\nfunção Vídeo.para_gif() -> Octetos\nfunção Vídeo.montador(fundo: Imagem, quadros_por_segundo: Inteiro) -> MontadorDeVídeo\nfunção MontadorDeVídeo.acrescentar(camada: Imagem) -> Unidade\nfunção MontadorDeVídeo.acrescentar_quadro(quadro: Imagem) -> Unidade\nfunção MontadorDeVídeo.quantidade_quadros() -> Inteiro\nfunção MontadorDeVídeo.largura() -> Inteiro\nfunção MontadorDeVídeo.altura() -> Inteiro\nfunção MontadorDeVídeo.congelar() -> Vídeo\nfunção Vídeo.renderizar(quantidade: Inteiro, quadros_por_segundo: Inteiro,\n    quadro: (Inteiro) -> Imagem) -> Vídeo\nfunção Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()\nfunção Imagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.largura_texto_vetorial(texto: Texto, tamanho: Flutuante, espaçamento: Flutuante) -> Flutuante\nfunção MontadorDeImagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Unidade\nfunção Flutuante.suavizar_entrada() -> Flutuante\nfunção Flutuante.suavizar_saída() -> Flutuante\nfunção Flutuante.suavizar_entrada_saída() -> Flutuante\nfunção Imagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Imagem\nfunção Imagem.transicionar(outra: Imagem, parte: Flutuante) -> Imagem\nfunção MontadorDeImagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Unidade\nfunção MontadorDeImagem.transicionar(outra: Imagem, parte: Flutuante) -> Unidade\nfunção Fonte.de(octetos: Octetos) -> Resultado<Fonte, ErroDeFonte>\nfunção Fonte.largura(texto: Texto, tamanho: Flutuante) -> Flutuante\nfunção Fonte.ascendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.descendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.altura_linha(tamanho: Flutuante) -> Flutuante\nfunção Fonte.quantidade_glifos() -> Inteiro\nfunção Fonte.unidades_por_em() -> Inteiro\nfunção Fonte.selo() -> Inteiro\nfunção Imagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Imagem\nfunção MontadorDeImagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Unidade\nfunção Página.de(título: Texto, descrição: Texto, corpo: Lista<Elemento>) -> Página\nfunção Página.com_estilo(classe: Texto, estilo: Estilo) -> Página\nfunção Página.com_interação(interação: Interação) -> Página\nfunção Página.com_tema(fundo: Cor, texto: Cor, destaque: Cor) -> Página\nfunção Página.para_html() -> Texto\nfunção Página.para_css() -> Texto\nfunção Página.para_javascript() -> Texto\nfunção Página.título() -> Texto\nfunção Página.quantidade_elementos() -> Inteiro\nfunção Elemento.título(nível: Inteiro, texto: Texto) -> Elemento\nfunção Elemento.parágrafo(texto: Texto) -> Elemento\nfunção Elemento.ligação(texto: Texto, destino: Texto) -> Elemento\nfunção Elemento.botão(texto: Texto, identificador: Texto) -> Elemento\nfunção Elemento.imagem(alternativo: Texto, origem: Texto) -> Elemento\nfunção Elemento.lista(itens: Lista<Texto>) -> Elemento\nfunção Elemento.cartão(título: Texto, texto: Texto) -> Elemento\nfunção Elemento.cabeçalho(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.navegação(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.conteúdo_principal(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.seção(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.rodapé(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.formulário(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.campo(identificador: Texto, rótulo: Texto, tipo: Texto) -> Elemento\nfunção Elemento.área_de_texto(identificador: Texto, rótulo: Texto) -> Elemento\nfunção Elemento.código(texto: Texto) -> Elemento\nfunção Elemento.vídeo(rótulo: Texto, origem: Texto) -> Elemento\nfunção Elemento.com_classe(classe: Texto) -> Elemento\nfunção Elemento.com_estilo(estilo: Estilo) -> Elemento\nfunção Elemento.com_identificador(identificador: Texto) -> Elemento\nfunção Elemento.para_html() -> Texto\nfunção Elemento.quantidade_elementos() -> Inteiro\nfunção Estilo.vazio() -> Estilo\nfunção Estilo.de(declarações: Mapa<Texto, Texto>) -> Estilo\nfunção Estilo.com_declaracao(propriedade: Texto, valor: Texto) -> Estilo\nfunção Estilo.para_css() -> Texto\nfunção Interação.alternar_classe(botão: Texto, alvo: Texto, classe: Texto) -> Interação\nfunção Interação.contador(botão: Texto, alvo: Texto, inicial: Inteiro) -> Interação\nfunção Interação.mostrar_mensagem(formulário: Texto, alvo: Texto, mensagem: Texto) -> Interação\nfunção Interação.filtrar_lista(campo: Texto, lista: Texto) -> Interação\nfunção Interação.alternar_tema(botão: Texto) -> Interação\nfunção Interação.para_javascript() -> Texto\nfunção valor.para_json() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_xml() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_yaml() -> Resultado<Texto, ErroDeDado>\nfunção Tipo.de_json(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_xml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_yaml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Consulta.campo(nome: Texto) -> Consulta\nfunção Consulta.campo_com(nome: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.quando(construtor: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.analisar(texto: Texto)\n    -> Resultado<Lista<Consulta>, ErroDeConsulta>\nfunção Consulta.para_texto() -> Texto\nfunção Consulta.nome() -> Texto\nfunção registro_ou_variante.consultar(seleções: Lista<Consulta>)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_texto(consulta: Texto)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_com_variáveis(\n    seleções: Lista<Consulta>, variáveis: Mapa<Texto, Inteiro>)\n    -> Resultado<Texto, ErroDeConsulta>\ntipo ErroDeDado = variantes {\n  FormatoInválido(Texto), CampoAusente(Texto),\n  CampoDesconhecido(Texto), TipoDiferente(Texto),\n  ForaDoIntervalo(Texto), Duplicado(Texto),\n  NãoRepresentável(Texto)\n}\ntipo ErroDeConsulta = variantes {\n  FormatoInválido(Texto), CampoDesconhecido(Texto),\n  SeleçãoAusente(Texto), SeleçãoIndevida(Texto),\n  ArgumentoDesconhecido(Texto), ArgumentoInválido(Texto),\n  ConstrutorDesconhecido(Texto)\n}\nfunção PedidoDoServiço.de(método: Texto, caminho: Texto, corpo: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.com_consulta(consulta: Mapa<Texto, Texto>) -> PedidoDoServiço\nfunção PedidoDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.método() -> Texto\nfunção PedidoDoServiço.caminho() -> Texto\nfunção PedidoDoServiço.corpo() -> Texto\nfunção PedidoDoServiço.consulta(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.parâmetro(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.cabeçalho(nome: Texto) -> Opcional<Texto>\nfunção RespostaDoServiço.json(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.texto(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.página(página: Página) -> RespostaDoServiço\nfunção RespostaDoServiço.erro(estado: Inteiro, mensagem: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.estado() -> Inteiro\nfunção RespostaDoServiço.corpo() -> Texto\nfunção RespostaDoServiço.tipo_de_conteúdo() -> Texto\nfunção RotaDoServiço.obter(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.enviar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.substituir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.apagar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.corrigir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.método() -> Texto\nfunção RotaDoServiço.caminho() -> Texto\nfunção ServiçoDeRede.de(rotas: Lista<RotaDoServiço>) -> ServiçoDeRede\nfunção ServiçoDeRede.atender(pedido: PedidoDoServiço) -> RespostaDoServiço\nfunção ServiçoDeRede.quantidade_rotas() -> Inteiro\nfunção Servidor.servir(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.servir_uma(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.falso() -> Servidor\ntipo ErroDeServidor = variantes {\n  PortaEmUso(Inteiro), PortaInválida(Inteiro),\n  FalhaDoSistema(Texto)\n}\nfunção Elemento.tela(identificador: Texto, rótulo: Texto,\n    largura: Inteiro, altura: Inteiro) -> Elemento\nfunção Jogo.coleta(título: Texto, largura: Inteiro,\n    altura: Inteiro, alvos: Inteiro, segundos: Inteiro) -> Jogo\nfunção Jogo.com_cores(fundo: Cor, jogador: Cor, alvo: Cor) -> Jogo\nfunção Jogo.com_velocidade(velocidade: Inteiro) -> Jogo\nfunção Jogo.título() -> Texto\nfunção Jogo.largura() -> Inteiro\nfunção Jogo.altura() -> Inteiro\nfunção Jogo.alvos() -> Inteiro\nfunção Jogo.segundos() -> Inteiro\nfunção Interação.jogo(jogo: Jogo, tela: Texto, placar: Texto,\n    mensagem: Texto) -> Interação\nfunção Jogo.labirinto(título: Texto, largura: Inteiro,\n    altura: Inteiro, mapa: Lista<Texto>) -> Jogo\nfunção Jogo.gênero() -> Texto\nfunção Jogo.mapa() -> Lista<Texto>\n\n## Catálogo de erros e avisos\n- APR001 arquivo não é UTF-8 válido ou tem BOM\n- APR002 caractere de controle cru em literal `Texto\n- APR003 literal `Inteiro` fora do intervalo de 64 bits\n- APR004 literal `Decimal` além de 38 dígitos significativos\n- APR005 literal numérico mal formado (ponto decimal inglês, agrupamento torto), com correção\n- APR006 concordância da escala errada (`1 milhões`, `2 milhão`), com correção\n- APR007 argumento de linha de comando não é UTF-8 válido, recusado pelo hospedeiro\n- APR101 ponto e vírgula ou símbolo que a linguagem não tem\n- APR102 palavra-chave usada como identificador\n- APR103 comparação encadeada\n- APR104 construção fora da gramática, com o esperado nomeado\n- APR201 importe` de nome não declarado `público\n- APR202 módulo importado não encontrado\n- APR203 ciclo de importação\n- APR204 nome repetido ou sombreamento no mesmo escopo\n- APR205 redeclaração de nome reservado do núcleo\n- APR206 importação não usada\n- APR207 nome não declarado, com sugestão quando houver próximo\n- APR301 registro literal sem campo obrigatório\n- APR302 registro literal com campo repetido ou desconhecido\n- APR303 construtor de variante sem tipo conhecido nem qualificação\n- APR304 tipo` sem `registro`, `variantes` ou `distinto\n- APR305 anotação de tipo diferente do valor inicial\n- APR306 condição que não é `Lógico\n- APR307 igualdade ou comparação entre tipos diferentes ou sem igualdade\n- APR308 operador sobre tipo que não o aceita\n- APR309 operação do tipo interno sobre `distinto\n- APR310 função guardada onde a v0.1 não permite\n- APR311 tente` com tipo de erro diferente do retorno da função\n- APR312 tente` sobre valor que não é `Resultado` nem `Opcional\n- APR313 tente` fora de função\n- APR314 ramos de `se` ou braços de `caso` com tipos diferentes\n- APR315 chave repetida em mapa literal\n- APR316 método inexistente, com sugestão do nome mais próximo\n- APR317 ordenar` sobre elemento não comparável\n- APR318 argumento com tipo diferente do parâmetro\n- APR319 quantidade de argumentos diferente da assinatura\n- APR320 resultado(...)` sobre expressão não numérica ou aninhado\n- APR321 para cada` sobre tipo não iterável (só `Lista`, `Intervalo` e `Grade`)\n- APR401 capacidade guardada, devolvida, posta em coleção ou forjada\n- APR402 efeito sem capacidade declarada como parâmetro\n- APR403 capacidade falsa fora de bloco `teste\n- APR404 principal` ausente no `executar`, repetida ou com parâmetro que não é capacidade\n- APR501 caminho de função sem `retorne\n- APR502 valor descartado, incluindo `Resultado` e `Opcional` ignorados\n- APR503 verifique` fora de `teste` ou com expressão que não é `Lógico\n- APR504 atribuição a quem não é `variável` local\n- APR505 seja`, `variável` ou parâmetro não usado\n- APR506 caso` não exaustivo, listando o que falta\n- APR507 função anônima capturando `variável\n- APR508 braço de `caso` inalcançável\n- APR509 pare` ou `continue` fora de `para cada\n- APR601 conta fora de `resultado(...)` estourou ou dividiu por zero\n- APR602 pilha esgotada por recursão sem fim\n- APR603 construção fora do subconjunto do gerador nativo, com o limite nomeado (seção 9.6)\n- APR901 nome fora da convenção da seção 2.3\n- APR902 coleção com nome no singular ou item com nome no plural\n\n## Correspondência inglês -> Aprumo por contexto\nSinônimo em inglês cai no mesmo equivalente; mesma palavra\nem outro contexto pode ter outro equivalente.\n- fn / function / def -> função\n- let / const -> seja — constante; imutável por padrão\n- var / mut -> variável — só local, nunca global\n- return -> retorne\n- if -> se\n- else -> senão — obrigatório: se é expressão\n- match / switch -> caso — exaustivo, conferido pelo compilador\n- try -> tente — propagate, ? operator; propaga Resultado/Opcional, não é exceção\n- module -> módulo\n- import / use -> importe — sempre nomeado, sem curinga\n- type -> tipo\n- struct / record / class -> registro — data only; sem herança, sem método escondido\n- enum / union / sum type -> variantes\n- newtype / distinct type -> distinto\n- public / export -> público\n- private -> (padrão, sem palavra) — o que não é público já é privado\n- test -> teste\n- assert -> verifique\n- main -> principal — declara as capacidades que o hospedeiro entrega\n- true -> verdadeiro\n- false -> falso\n- and -> e\n- or -> ou\n- not -> não\n- scope -> escopo — concorrência estruturada, fase 2\n- spawn -> dispare — só dentro de escopo, nada solto\n- await -> aguarde\n- async -> (sem palavra) — sem coloração assíncrona: tarefa mora no escopo\n- string / str -> Texto\n- int / integer -> Inteiro\n- float / double -> Flutuante — nunca para dinheiro\n- decimal / money -> Decimal\n- bool / boolean -> Lógico\n- bytes / bytearray -> Octetos\n- date / datetime -> Data\n- duration -> Duração\n- unit / void / NoneType -> Unidade\n- list / array / vec -> Lista\n- map / dict / hashmap -> Mapa\n- set -> Conjunto\n- option / maybe / optional -> Opcional\n- result / either -> Resultado\n- some -> Algum\n- none / null / nil / undefined -> Nenhum — só dentro de Opcional; nulo solto não existe\n- ok -> Certo\n- err / error value -> Erro\n- exception / throw / raise -> (não existe) — tradução literal: exceção; conceito recusado, erro esperado é Resultado\n- exception / exemption -> exceção — tipo variantes com ExceçãoPara(Admin), tratada no caso\n- exception / unless -> se / caso — em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção\n- any / dynamic -> (não existe) — tipo sempre declarado ou inferido com nome; dado de intercâmbio é tipado pelo registro, mapa solto não entra (7.17)\n- filesystem read / fs read -> LeituraDeArquivos\n- filesystem write / fs write -> EscritaDeArquivos\n- network / http client -> Rede\n- clock / time source -> Relógio\n- random / rng -> Aleatório\n- environment variables / env -> Ambiente\n- logger / log -> Diário — registrar/avisar no diário de eventos\n- command line arguments / argv / args -> Argumentos — Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste\n- fake / mock / stub -> falsa — capability; ex.: LeituraDeArquivos.falsa([...]) em teste\n- capability narrowing / restrict -> restrita_a\n- read_text / read_file -> ler_texto\n- write_text / write_file -> escrever_texto\n- trim / strip -> aparar\n- length / size / count / len -> quantidade — um nome só para os quatro sinônimos\n- split -> separar\n- join -> juntar\n- contains / includes -> conter\n- keys -> chaves\n- values -> valores\n- get -> obter — map; devolve Opcional, nunca nulo\n- parse -> analisar — devolve Resultado\n- format -> para_texto — value to text\n- map -> transformar — transform each\n- filter -> filtrar\n- reduce / fold -> reduzir\n- find / search -> buscar — devolve Opcional\n- sort -> ordenar\n- first / head -> primeiro — devolve Opcional\n- last -> último — devolve Opcional\n- is_empty -> está_vazio\n- push / append / add -> acrescentar — devolve coleção nova, não muta\n- remove / delete -> remover — devolve coleção nova\n- now -> agora — clock\n- today -> hoje\n- choose / pick -> escolher — random\n- shuffle -> embaralhar\n- seed -> semente — random\n- rename -> mudar_nome — file; renomear não está no dicionário; composto verbo_objeto\n- exists -> existe — file\n- path -> caminho\n- folder / directory -> pasta\n- file -> arquivo\n- check -> aprumo verificar — command\n- format -> aprumo formatar — command\n- test -> aprumo testar — command\n- run -> aprumo executar — command\n- context pack for AI -> aprumo contexto — gramática + assinaturas + esta correspondência, num arquivo só\n- api listing -> aprumo api\n- checked arithmetic -> resultado(...) — dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto\n- decimal literal -> 19_90 — sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00\n- scientific notation / exponent notation -> número com escala (64 milhões, 1_5 bilhões) — mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7\n- percent / percentage -> 10% — literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)\n- vocabulary restriction / allowlist arguments -> restritos_ao_vocabulario — canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado\n- synonym -> sinônimo — do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação\n- acronym / abbreviation -> abreviação — forma declarada ou prefixo único de pelo menos três letras\n- build profile / release mode -> --perfil rapido / --perfil arvore — bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica\n- generational handle / version stamp -> bilhete — geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada\n- sin -> seno — Flutuante, ângulo em radiano: x.seno()\n- cos -> cosseno — Flutuante, ângulo em radiano: x.cosseno()\n- tan -> tangente — Flutuante, ângulo em radiano: x.tangente()\n- asin -> arco_seno — fora de [-1, 1] devolve não-número\n- acos -> arco_cosseno — fora de [-1, 1] devolve não-número\n- atan -> arco_tangente\n- atan2 -> arco_tangente2 — y.arco_tangente2(x), quadrante pelos sinais\n- exp -> exponencial — grande demais devolve infinito\n- log / ln -> logaritmo — natural; log(0) é -infinito, negativo é não-número\n- log10 -> logaritmo10\n- log2 -> logaritmo2\n- pow -> potência — base.potência(expoente); inválida devolve não-número\n- sqrt -> raiz_quadrada — negativo devolve não-número\n- cbrt -> raiz_cúbica — aceita negativo\n- hypot -> hipotenusa — a.hipotenusa(b), sem estouro intermediário\n- abs -> absoluto — Flutuante e Inteiro; Inteiro no menor valor é estouro definido\n- sign / signum -> sinal — mesmo tipo: -1, zero ou 1\n- min -> mínimo — dois valores; Flutuante propaga não-número\n- max -> máximo — dois valores; Flutuante propaga não-número\n- clamp -> limitar — x.limitar(mínimo, máximo)\n- floor -> piso — devolve Flutuante\n- ceil -> teto — devolve Flutuante\n- round -> arredondar — meio-para-par, documentado; devolve Flutuante\n- trunc -> truncar — em direção a zero; devolve Flutuante\n- fract -> fração — parte fracionária com o sinal do valor\n- euclidean modulo / rem_euclid -> módulo_euclidiano — resto nunca negativo; Inteiro e Flutuante\n- lerp -> interpolar — Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola\n- smoothstep -> passo_suave — Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]\n- pi -> Flutuante.pi() — constante nomeada sem capacidade; nunca aproximação digitada\n- tau -> Flutuante.tau() — exatamente o dobro de pi em double\n- Euler\'s number -> Flutuante.e() — constante nomeada; e sozinho é a conjunção da língua\n- golden ratio -> Flutuante.proporção_áurea() — (1 + raiz(5)) / 2 em double\n- infinity -> Flutuante.infinito() — valor especial de Flutuante, sem capacidade\n- NaN -> Flutuante.não_número() — diferente de si mesmo; domínio inválido devolve direto\n- is_finite -> é_finito\n- is_infinite -> é_infinito\n- is_nan -> é_não_número\n- to_float / as f64 -> para_flutuante — Inteiro/Decimal para Flutuante: double mais próximo, escrito no código\n- float to int conversion -> para_inteiro — Flutuante para Inteiro: trunca e devolve Resultado\n- float to decimal conversion -> para_decimal — Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado\n- for each / for loop -> para cada — uma forma só; com índice: para cada nome, índice em coleção\n- break -> pare — só dentro de para cada; fora é APR509\n- continue -> continue — só dentro de para cada; fora é APR509\n- range -> Intervalo — Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro\n- enumerate -> para cada nome, índice em — enumerar é a forma com índice do para cada, sem método concorrente\n- zip -> (sem método) — parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par\n- grid / matrix -> Grade — Grade<T> largura × altura, ordem de leitura; para cada entrega linha\n- slice -> fatiar — índices presos ao intervalo da lista (clamp), nunca quebra\n- reverse -> inverter — devolve lista nova\n- concat -> concatenar — devolve lista nova\n- generate -> gerar — Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)\n- repeat -> repetir — Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia\n- insert -> inserir — fora de 0 até a quantidade devolve Nenhum\n- neighbors -> vizinhos — 4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo\n- width -> largura — Grade.largura()\n- height -> altura — Grade.altura()\n- step -> passo — Intervalo.com_passo(início, fim, passo); passo zero é vazio\n- color -> Cor — canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa\n- alpha -> alfa — alfa reto 0-255; sobre(fundo) compõe, com_alfa troca\n- gradient -> Gradiente — linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)\n- gradient stop / color stop -> Parada — Parada.de(posição, cor)\n- point -> Ponto — posição x/y Flutuante; y para baixo na tela\n- vector -> Vetor — deslocamento x/y; comprimento, normalizar, girar\n- transform / affine transform -> Transformação — identidade, transladar, girar, escalar, cisalhar, compor, aplicar\n- image / canvas / bitmap -> Imagem; na página, Elemento.tela (canvas do jogo, 7.19) — grade de Cor desenhável; desenho devolve imagem nova em lote\n- draw / paint / render -> desenhar — métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono\n- line / stroke -> linha — Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas\n- rectangle / rect -> retângulo — preenchido; retângulo_contorno é a moldura\n- circle -> círculo — preenchido; círculo_contorno é o anel\n- ellipse -> elipse — centro, raio_x, raio_y, rotação em radiano\n- polygon -> polígono — preenchido pela regra par-ímpar; triângulo é o caso de três pontos\n- antialiasing / coverage / supersampling -> cobertura — superamostragem fixa 4x4, alfa efetivo = alfa × cobertura\n- fill -> preencher — compõe alfa sobre o já pintado, não substitui\n- outline / stroke (shape) -> contorno — retângulo_contorno e círculo_contorno\n- noise / value noise / fbm -> Ruído — Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico\n- hash / hashCode -> selo — hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico\n- crc / crc32 / checksum -> crc32 — Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem\n- deflate / compress / zlib -> comprimir — formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão\n- inflate / decompress / unzip -> descomprimir — teto de 256 MiB contra bomba de descompressão\n- png / encode png / save png -> para_png — Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos\n- read file / readFile -> ler_texto — LeituraDeArquivos.ler_texto, caminho relativo restrito\n- write file / writeFile -> escrever_texto — EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG\n- random float / random() -> flutuante — Aleatório.flutuante() em [0,1) determinístico da semente\n- bitwise and / & -> e_bits — bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits\n- shift left / << -> deslocar_esquerda — deslocar_direita é aritmético; fora de 0-63 é definido\n- hex / to hex -> para_hexadecimal — Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo\n- big-endian / byte order -> maior_primeiro — maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian\n- length / magnitude / norm (vector) -> comprimento — Vetor.comprimento(); quantidade continua sendo o tamanho de coleção\n- angle / radians -> ângulo — ângulo sempre em radiano; grau não tem forma canônica\n- blend mode -> Mistura — modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto\n- blend -> misturar — Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)\n- light / directional light -> Luz — Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz\n- material / PBR material -> Material — Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)\n- shade / lighting -> sombrear — Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência\n- canvas builder / batch drawing -> MontadorDeImagem; jogo de coleta: Jogo.coleta + Interação.jogo (7.19) — montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade\n- freeze / build -> congelar — MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável\n- blur -> desfocar — Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa\n- glow / bloom -> brilho — Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância\n- tone mapping -> mapear_tom — Imagem.mapear_tom(exposição, contraste, saturação) fílmico\n- vignette -> vinheta — Imagem.vinheta(força, suavidade) por distância ao centro\n- fog / atmospheric perspective -> névoa — Imagem.névoa(cor, força, base): véu em passo suave até o chão\n- bump mapping -> iluminar_relevo — Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído\n- noise texture -> textura_ruído — Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo\n- luminance -> luminância — Cor.luminância() Rec. 709 sobre canal normalizado\n- iridescence -> iridescente — Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel\n- domain warping -> fbm_torcido — Ruído.fbm_torcido(x, y, oitavas, torção) determinístico\n- ridged noise -> crista — Ruído.crista em [-1,1]; turbulência é |fbm| mapeado\n- foreign function interface / FFI -> a intérprete — categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)\n- dynamic library / shared library -> BibliotecaEstrangeira — aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção\n- symbol / exported function -> declarar — biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado\n- function signature / prototype -> assinatura — declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos\n- handle -> bilhete — posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada\n- null pointer -> Nenhum — retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo\n- out parameter -> célula — ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação\n- buffer -> memória — ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa\n- struct layout / field offset -> planta estrangeira — deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado\n- calling convention / ABI -> assinatura declarada — a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada\n- callback -> fora nomeado — callback estrangeiro não entrou na fatia 17; contorção é cliente extern "C" sem callback\n- variadic function -> fora nomeado — variádica não entrou; declare a forma fixa que a negociação usa\n- exception (foreign) -> Resultado — estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado\n- wrapper / binding -> intérprete — módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele\n- enhance / sharpen / blur (image filter) -> efeito pronto — produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo\n- scene -> Cena — cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova\n- render / ray tracing -> Cena.renderizar — traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas\n- camera / field of view -> Câmera.de — posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]\n- geometry / solid -> Forma — sólido fechado por construtor; forma inválida nunca é acertada pelo raio\n- sphere -> Forma.esfera — centro, raio e superfície\n- ellipsoid -> Forma.elipsoide — centro, raios por eixo e superfície; copa e corpo nascem daqui\n- box -> Forma.caixa — caixa alinhada aos eixos: centro e meias-medidas\n- plane / ground plane -> Forma.plano — plano infinito por ponto e normal; chão da cena\n- cylinder -> Forma.cilindro — cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore\n- triangle / mesh face -> Forma.triângulo — triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado\n- texture (procedural) -> Textura — textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa\n- surface / shader -> Superfície — material + textura; albedo é cor da textura multiplicada pela cor_base do material\n- bump mapping / normal perturbation -> Material.relevo — gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore\n- point light -> Luz3.pontual — atenua com intensidade/(1+0,05·d²)\n- directional light (3D) -> Luz3.direcional — direção da superfície para a luz, sem atenuação\n- ambient light -> Luz3.ambiente — soma sem direção, além da base fixa de 5% do albedo\n- shadow ray / cast shadow -> sombra projetada — raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz\n- reflection bounce -> rebote de reflexo — raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade\n- albedo / diffuse color -> albedo — cor da textura × cor_base do material, canal a canal\n- vector3 / point3 -> Vetor3 / Ponto3 — deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor\n- mesh -> Forma.malha — vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado\n- vertex / index buffer -> vértices / triângulos — dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia\n- smooth normal / vertex normal -> normal suave — calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo\n- winding order -> ordem anti-horária de fora — é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa\n- group / object / prefab -> Forma.grupo — objeto reutilizável definido uma vez: várias formas e malhas como um valor só\n- instance / transform (position rotation scale) -> Forma.transformada — instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta\n- latent space / weights (generative model) -> saber latente nos pesos — o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo\n- transmission / refraction (glass) -> Material.vidro / transmissão — o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel\n- subsurface scattering (skin) -> Material.pele / subsuperfície — difusa abraça além do terminador e luz de trás vaza pela borda\n- anisotropy (hair, brushed metal) -> Material.cabelo / anisotropia — brilho estica ao longo da tangente, não ponto redondo\n- fabric / cloth material -> Material.tecido — fosco, relevo alto, subsuperfície leve\n- worn metal / roughness map look -> Material.metal_gasto — metal com rugosidade e relevo de desgaste\n- physical material / PBR material -> Material.físico — rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado\n- area light / soft shadow -> Luz3.área — janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos\n- depth of field / aperture / focal distance -> Câmera.fotográfica — abertura e foco: amostras no disco da lente convergem no plano de foco\n- overlay / composite layer -> Imagem.sobrepor — camada com deslocamento e opacidade sobre o render\n- text rendering / bitmap font -> Imagem.texto — fonte 5x7 embutida como dado para ficha miúda; título com arquivo usa Imagem.texto_fonte (fatia 22), sem arquivo Imagem.texto_vetorial (fatia 21)\n- bounding sphere (acceleration) -> esfera envolvente — malha, grupo e transformada cortam o raio antes de testar cada triângulo\n- video / movie -> Vídeo — quadros + ritmo como dado, ritmo preso em 1-60\n- frame -> quadro — imagem de um instante; cena é função do tempo\n- frame rate / fps -> quadros_por_segundo — ritmo do vídeo como dado declarado\n- animation / animate -> animação por tempo — quadro calculado de t: posição, rotação, escala, luz e câmera\n- easing / ease in-out -> suavizar — parte.suavizar() é suavização cúbica presa em 0-1\n- GIF encoding -> Vídeo.para_gif — GIF89a nosso: paleta adaptativa de 255 cores + índice transparente, diferença entre quadros recortada na caixa do que mudou, pontilhamento, LZW próprio\n- dithering (Floyd-Steinberg) -> pontilhamento — erro de cor distribuído aos vizinhos, determinístico\n- loop (video) -> laço infinito — GIF repete sem fim pelo bloco NETSCAPE\n- motion blur -> borrão de movimento — fora nomeado: contorno é subquadros misturados\n- keyframe / timeline -> quadro-chave / linha do tempo — fora nomeado nesta fatia; tempo é número do programa\n- vector font / stroke font -> Imagem.texto_vetorial — fonte de traços como dado da linguagem, acento pt-BR desenhado; (texto, x, y, tamanho, peso, espaçamento, cor), y é o topo da caixa alta\n- measure text / text width -> Imagem.largura_texto_vetorial — método do tipo: largura total com espaçamento, para centrar antes de desenhar\n- font weight / bold -> peso — em texto_vetorial é espessura do traço como fração do tamanho (0,13 normal, 0,20 pesado); em Fonte o peso é o arquivo (Archivo 400/700/900 são três valores)\n- letter-spacing / tracking -> espaçamento — acréscimo entre glifos em pontos em texto_vetorial, pode ser negativo\n- antialiasing / coverage -> cobertura suave — texto vetorial, arredondado e cartão por distância; texto_fonte por superamostragem 4x4 com máscara de subamostras\n- ease-in -> suavizar_entrada — parte ao cubo, presa em 0-1: começa devagar\n- ease-out -> suavizar_saída — 1-(1-parte) ao cubo, presa em 0-1: termina devagar\n- ease-in-out (cubic) -> suavizar_entrada_saída — cúbica dos dois lados, presa em 0-1\n- linear gradient (vertical) -> Imagem.gradiente_vertical — preenche a imagem de cima para baixo compondo sobre o fundo; gradiente_retângulo faz num retângulo\n- rounded rectangle / border-radius -> Imagem.retângulo_arredondado — forma pela distância com sinal, raio preso à metade do menor lado\n- card / drop shadow / box-shadow -> Imagem.cartão — arredondado com sombra suave deslocada para baixo; alfa da cor da sombra manda\n- crossfade / dissolve transition -> Imagem.transicionar — mistura cruzada ponto a ponto com parte presa em 0-1; fora da outra vale transparente\n- adaptive palette / median cut quantization -> paleta adaptativa — 255 cores por corte mediano determinístico sobre amostra dos quadros no para_gif, índice 255 reservado ao transparente, substituindo o cubo fixo 3-3-2\n- frame differencing / disposal method -> diferença entre quadros (partes do Vídeo e recorte do GIF, 7.13) — só o recorte do que mudou fica guardado; fundo parado não acumula\n- font / typeface -> Fonte — fonte TTF validada como valor; octetos como dado, arquivo lido pela capacidade (fatia 22, seção 7.15)\n- load font / font file / TrueType / TTF -> Fonte.de — Fonte.de(octetos) -> Resultado<Fonte, ErroDeFonte>; parser nosso cmap formato 4 e glyf simples/composto, validação inteira na carga\n- outline font / filled glyph / text with font -> Imagem.texto_fonte — (fonte, texto, x, y, tamanho, cor); (x, y) é a origem da linha de base, tamanho é o corpo (em) em pontos; montador tem o mesmo comando devolvendo Unidade\n- measure text with font / advance width -> Fonte.largura — fonte.largura(texto, tamanho) soma avanços de hmtx vezes a escala, para centrar antes de desenhar\n- baseline -> linha de base — y de texto_fonte é a linha de base, não o topo da caixa alta como em texto_vetorial\n- ascender / descender / line height -> Fonte.ascendente / Fonte.descendente / Fonte.altura_linha — métricas do hhea em pontos no tamanho dado; descendente é profundidade positiva abaixo da base\n- units per em / em size / font size -> Fonte.unidades_por_em / tamanho — escala do desenho é tamanho dividido por unidades_por_em\n- glyph / composite glyph -> glifo / glifo composto — composto monta componente com escala, matriz 2x2, encaixe por ponto e métrica emprestada; quantidade em fonte.quantidade_glifos()\n- .notdef / missing glyph / tofu -> glifo 0 — código sem mapa usa o .notdef da própria fonte com o avanço dele; na Archivo é vazio, avança e não pinta\n- kerning / hinting / shaping / ligature -> fora nomeado (7.15) — avanço é só o de hmtx; sem ajuste de par, sem ajuste à grade e sem modelagem de texto; acento pré-composto é glifo do arquivo\n- CFF / OpenType OTTO / variable font / font collection -> ErroDeFonte.FormatoNãoAceito — contorno cúbico, coleção ttcf e cmap sem formato 4 são erro nomeado na carga, nunca quebra\n- web page / page -> Página — página web como dado imutável; HTML/CSS/JS são saída gerada (7.16)\n- element / DOM node -> Elemento — construtor fechado: cabeçalho, navegação, seção, cartão, formulário; sem HTML solto\n- stylesheet / style declarations -> Estilo — declarações como dado seguro; fora da forma segura é descartada na geração\n- event listener / click handler -> Interação — comportamento fechado por construtor; sem JavaScript livre\n- header -> Elemento.cabeçalho\n- nav / navigation -> Elemento.navegação — com aria-label gerado\n- main -> Elemento.conteúdo_principal — um por página, por desenho do programa\n- section -> Elemento.seção — identificador + filhos\n- footer -> Elemento.rodapé\n- heading / h1-h6 -> Elemento.título — nível preso em 1-6\n- paragraph -> Elemento.parágrafo — texto escapado na geração\n- link / anchor / href -> Elemento.ligação — destino perigoso vira #\n- button -> Elemento.botão — texto + identificador para a Interação\n- image / img / alt text -> Elemento.imagem — alternativo obrigatório por assinatura\n- list / ul / li -> Elemento.lista\n- card / article -> Elemento.cartão — article com título e texto\n- form -> Elemento.formulário\n- input / form field / label -> Elemento.campo — rótulo ligado por for/id; tipo em português (correio, senha, número)\n- textarea -> Elemento.área_de_texto\n- class / className -> com_classe — devolve Elemento novo; classe só com letra, dígito, hífen, sublinhado\n- id / identifier -> com_identificador\n- inline style -> Elemento.com_estilo — estilo como dado no elemento\n- CSS rule / selector -> Página.com_estilo — classe + Estilo viram regra na folha gerada\n- theme / color scheme / dark mode -> Página.com_tema / Interação.alternar_tema — tema é Cor da casa; alternar troca data-tema claro/escuro\n- responsive design / media query -> folha gerada responsiva — grade auto-fit, clamp e @media de tela estreita nascem na para_css; consulta nomeada pelo programa é fatia futura\n- flexbox / grid layout -> cabeçalho flexível / classe grade — layout da folha gerada; eixo nomeado em português é fatia futura\n- toggle class -> Interação.alternar_classe — com aria-expanded\n- counter -> Interação.contador\n- submit handler / preventDefault -> Interação.mostrar_mensagem — mensagem sem recarregar, role=status\n- live filter / search filter -> Interação.filtrar_lista — filtra li ao digitar\n- render to HTML / innerHTML -> para_html — gera documento inteiro escapado; innerHTML solto não existe\n- fetch / HTTP request -> fora nomeado (7.16) — rede no navegador não entrou; Rede é capacidade do hospedeiro, servidor é Servidor/ServiçoDeRede (7.18)\n- server / routes -> Servidor (capacidade) + ServiçoDeRede/RotaDoServiço — rota/pedido/resposta como dado; rotear puro, soquete só pela capacidade (7.18)\n- JSON -> para_json / Tipo.de_json(texto) — dado tipado pelo registro/variante declarado; analisar devolve o tipo ou ErroDeDado com caminho, nunca mapa solto (7.17)\n- XML -> para_xml / Tipo.de_xml(texto) — árvore tipada pelo esquema; DOCTYPE recusado, lógico verdadeiro/falso (7.17)\n- YAML / config file -> para_yaml / Tipo.de_yaml(texto) — subconjunto seguro; esquema decide o escalar, on/sim não viram lógico; âncora/etiqueta fora nomeados (7.17)\n- GraphQL query / schema -> Consulta + consultar/consultar_texto — seleção conferida contra registro/variante; esquema é o tipo declarado, resposta JSON só com o pedido (7.17)\n- goroutine / channel / actor / process -> escopo/dispare (reservado) — concorrência estruturada já reservada; canal/processo nomeado em português é a fatia\n- ownership / borrowing / lifetime -> posse (proposto) — Aprumo é imutável por padrão; posse explícita só onde houver recurso/mutação local\n- trait / interface / protocol -> capacidade declarada (proposto) — contrato nomeado sem herança; registro continua só dado\n- async / await / promise / future -> aguarde (reservado) — sem coloração assíncrona: tarefa mora no escopo\n- stream / observable -> fluxo (proposto) — sequência no tempo com cancelamento dentro do escopo\n- generics / type parameters -> fora nomeado (seção 13) — genérico do usuário além do núcleo continua fora por decisão\n- macro / metaprogramming -> (não existe) — recusado pelo desenho; gerador de código é ferramenta, não macro\n- exception -> (não existe) — já traduzido: erro esperado é Resultado\n- code block / pre -> Elemento.código — bloco de código escapado como dado (7.16)\n- video element -> Elemento.vídeo — vídeo com controles, origem conferida (7.16)\n- serialize / encode / marshal -> para_json/para_xml/para_yaml — codifica pelo tipo declarado; Flutuante não finito é ErroDeDado.NãoRepresentável\n- deserialize / decode / unmarshal / parse JSON -> Tipo.de_json/de_xml/de_yaml — devolve Resultado<Tipo, ErroDeDado>; campo ausente/desconhecido/repetido nomeado com caminho\n- field selection / selection set -> Consulta.campo/campo_com — seleção como dado fechado; subseleção obrigatória em campo composto\n- alias (GraphQL) -> apelido: campo — na sintaxe da consulta; campo repetido sem apelido recusa\n- inline fragment / union fragment -> ... quando Construtor { ... } — fragmento sobre variante, conferido contra os construtores do tipo\n- query variables -> consultar_com_variáveis — variável $nome só Inteiro (limite/deslocamento), entregue como Mapa<Texto, Inteiro>\n- __typename / introspection -> __tipo — nome do tipo registro/variante; introspecção além disso fora nomeada\n- request / HTTP request object -> PedidoDoServiço — método em português (obter/enviar/...), caminho, corpo, consulta, cabeçalho, parâmetro\n- response / HTTP response -> RespostaDoServiço — estado/corpo/tipo de conteúdo como dado; construtores json/texto/página/erro\n- route / endpoint / handler registration -> RotaDoServiço.obter/enviar/substituir/apagar/corrigir — GET/POST/PUT/DELETE/PATCH viram verbo português; :nome captura parâmetro\n- router / dispatch -> ServiçoDeRede.atender — roteamento puro e testável sem soquete; 404/405/500 JSON da casa\n- listen / serve / bind port -> Servidor.servir/servir_uma — capacidade: só hospedeiro entrega a real; falso só em teste; 127.0.0.1 nesta fatia\n- session / cookie -> fora nomeado (7.18) — sessão como valor com dono é fatia futura; nada de global\n- path parameter / route param -> pedido.parâmetro(nome) — segmento :nome do modelo de caminho\n- query string parameter -> pedido.consulta(nome) — consulta ?nome=valor como Mapa<Texto, Texto>\n- game (playable) -> Jogo.coleta e Jogo.labirinto (gêneros fechados, 7.19/7.20) — jogo é dado sobre a página; JS gerado, nunca escrito à mão\n- game loop / requestAnimationFrame -> laço gerado por Interação.jogo — passo de tempo limitado; lógica Aprumo no navegador espera WASM\n- keyboard input -> controles gerados do jogo (setas/WASD, P pausa, R reinicia) — sem ouvinte solto fora de Interação\n- score / timer (game) -> placar e mensagem nomeados em Interação.jogo — estado também em dataset da tela\n- pause / restart (game) -> P pausa, R reinicia, gerado por Interação.jogo — partida reproduzível: primeiro alvo fixo, demais de semente fixa\n- sprite / physics engine -> figura pré-desenhada gerada no labirinto (7.20), recortada pela profundidade; física fora nomeada — inimigo e objeto são desenho gerado ordenado por distância; sem motor de física\n- video builder / frame accumulator -> MontadorDeVídeo (Vídeo.montador + acrescentar + congelar) — fundo congelado, camada móvel compõe, só a diferença guarda\n- parallel rendering / multicore -> Vídeo.renderizar(quantidade, ritmo, quadro) — quadro é função pura do índice; hospedeiro paraleliza nos núcleos, resultado idêntico\n- static background / cached layer -> fundo congelado do MontadorDeVídeo — princípio do MontadorDeImagem/congelar() aplicado ao vídeo\n- first-person shooter / FPS -> Jogo.labirinto (primeira pessoa como dado, 7.20) — mapa em português linha a linha; raio por coluna gerado, fase e arte de quem escreve\n- raycasting -> raio por coluna gerado por Interação.jogo — DDA sobre a grade do mapa, textura procedural 64x64 amostrada por coluna, chão/teto projetados, névoa\n- level map / tile map (game) -> mapa: Lista<Texto> de Jogo.labirinto — # pedra, % metal, & pedra escura, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida\n- health / ammo / key / door (game) -> vida, munição, chave e porta no estado gerado — placar nomeado e dataset da tela; porta só abre com a chave\n- touch controls (game) -> botões de toque gerados sobre a tela — mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação\n'
+CONTEXTO_SELO = '15a8698b9e59f15f'
+CONTEXTO_EMBUTIDO = '# Aprumo v0.1 — contexto para IA\nLinguagem em português inteiro, feita para IA escrever sem\nadivinhar. Fluência embutida na ferramenta, gerada de\nESPECIFICACAO-v0.1.md e da correspondência; divergência com\na especificação é bug da ferramenta.\nSelo das fontes: 15a8698b9e59f15f\n\n## Regras que não se adivinha\n- Capacidade é parâmetro: disco, rede, relógio, aleatório,\n  ambiente, diário e argumentos só existem se entrarem na\n  assinatura. Argumentos.lista() devolve Lista<Texto>;\n  restritos_ao_vocabulario(mapa) canonicaliza o digitado\n  (sem acento, abreviação, sinônimo do sentido ancorado)\n  ou recusa nomeando sugestão/ambiguidade.\n  Função sem capacidade é pura. Só o hospedeiro cria capacidade\n  real para principal; teste cria falsa (LeituraDeArquivos.falsa).\n- Erro esperado é valor: Resultado<T, E> (Certo/Erro) e\n  Opcional<T> (Algum/Nenhum), caso exaustivo, tente propaga.\n  Sem nulo, sem tipo qualquer, sem exceção de fluxo, sem\n  conversão implícita, sem sombreamento, nome não usado é erro.\n- Conta devolve número direto; resultado(conta) confere e\n  devolve Resultado. Decimal é 19_90 (sublinhado = vírgula),\n  milhar com ponto: 1.000_00. Magnitude é número com escala\n  em português: 64 milhões, 1_5 bilhões (concordância\n  conferida, APR006). Percentual é razão exata: 10% é\n  10/100; Decimal.analisar aceita 10%, R$ 1.500 e\n  64 milhões; para_percentual escreve escala quando\n  grande (64 milhões por cento). Dinheiro é Decimal.\n- Conta de verdade (fatia 15A): constante é função do tipo\n  Flutuante.pi()/tau()/e()/proporção_áurea()/infinito()/\n  não_número(), sem capacidade e sem aproximação digitada.\n  Método do valor: x.seno(), x.raiz_quadrada(), x.piso(),\n  x.limitar(mínimo, máximo); sem dono: Flutuante.interpolar\n  (a, b, parte) e Flutuante.passo_suave(borda0, borda1, x).\n  Domínio inválido de Flutuante devolve não-número direto\n  (raiz de negativo, log de negativo; log(0) é -infinito);\n  conversão para Inteiro/Decimal devolve Resultado.\n  Ângulo é radiano. Último bit pode mudar entre motores:\n  conformidade compara com tolerância.\n- A intérprete (fatia 17): negociar produto pronto\n  estrangeiro e trazer o sentido — exceção/estado vira\n  Resultado, nulo vira Nenhum (como_ponteiro), mutação\n  mora em célula/memória e a leitura devolve versão\n  nova, recurso só pela capacidade Estrangeiras\n  (restritas_a nomes exatos, compõe interseção).\n  Assinatura declarada em português como texto:\n  "inteiro32(ponteiro,texto)"; argumento que não\n  traduz não chama. fechar() vence o bilhete de função/\n  ponteiro/célula. chamar mora na intérprete legível em\n  Aprumo por cliente; assinatura/planta mentida pode\n  quebrar o processo e não vira Resultado — fronteira\n  insegura nomeada. Callback/variádica/struct por valor/\n  C++ mangled/Python embutido fora nomeados.\n- Página web (fatia web, 7.16): página é dado —\n  Página.de(título, descrição, [Elemento...]) com\n  Elemento.título(nível,texto)/parágrafo/ligação/\n  botão(texto,id)/botão_com_filhos(id,[ícone,nome])/\n  ligação_com_filhos(destino,[ícone,nome]) — botão/\n  ligação nativos focáveis por teclado, sem\n  interativo aninhado (emissor vira trecho);\n  imagem(alternativo,origem)/lista/\n  cartão/cabeçalho/navegação/conteúdo_principal/\n  seção(id,filhos)/rodapé/formulário(id,filhos)/\n  campo(id,rótulo,tipo)/área_de_texto/código(texto)/\n  vídeo(rótulo,origem); com_classe/\n  com_estilo devolvem Elemento novo. Estilo é\n  declaração tipada em português encadeada:\n  Estilo.vazio().tamanho_da_fonte("1.25rem")\n  .cor("var(--destaque)").largura_máxima("44rem")\n  .margem("0 automático").exibição("bloco");\n  valor enumerado também em português (bloco/\n  flexível/grade/centro/sólida/automático), o\n  emissor traduz. Mapa cru com chave da folha é\n  só emergência nomeada: Estilo.legado(mapa) e\n  com_declaracao_legada(propriedade,valor).\n  Descendente/estado/pseudo sem seletor cru:\n  estilo.dentro(filha,estilo)/pairando(estilo)/\n  com_foco(estilo)/antes(estilo)/depois(estilo)\n  (conteúdo(texto) no pseudo), Estilo.dentro_de\n  (pai,filha,estilo) e Página.com_estilo_dentro\n  _de(pai,filha,estilo); regra aninhada só em\n  com_estilo. Ícone é Elemento.ícone_vetorial\n  (rótulo,[caminhos]) traço 24x24, rótulo vazio\n  decorativo. Página.\n  com_estilo(classe,estilo)/com_tema(fundo,texto,\n  destaque)/com_interação(Interação...). Interação\n  fechada: mostrar_e_ocultar(botão,alvo)/\n  alternar_classe/contador/mostrar_mensagem/\n  filtrar_lista/alternar_tema — sem JS\n  livre nem HTML solto; com_classe repetido\n  deduplica no valor (ordem da primeira\n  declaração, elemento.classes()); conflito de\n  propriedade entre classes da mesma peça vira\n  aviso nomeado em pagina.avisos_de_classes() e\n  comentário no HTML, vencedora pela ordem da\n  folha. Texto escapado, destino\n  perigoso vira #. Saída: pagina.para_html() (HTML\n  semântico pt-BR + CSS responsivo + JS embutidos),\n  para_css()/para_javascript() separados; escrever\n  é EscritaDeArquivos. Banco fora nomeado.\n- Dado tipado e consulta (fatia dados, 7.17): quem\n  manda é o tipo declarado — valor.para_json/xml/yaml()\n  e Tipo.de_json/xml/yaml(texto) devolvem Resultado com\n  ErroDeDado nomeado e caminho ($.campo), nunca mapa\n  solto. Registro é objeto de campos, variante é\n  {construtor,valores}, Opcional é ausência, Resultado\n  é certo/erro; Decimal exato, Inteiro 64 bits sem perda\n  silenciosa, YAML subconjunto seguro (on não vira\n  lógico), XML sem DOCTYPE. Consulta estilo GraphQL:\n  registro.consultar_texto("{ nome endereço { cidade } }")\n  ou Consulta.campo/campo_com/quando + consultar;\n  seleção conferida contra o tipo, resposta JSON só com\n  o pedido, apelido/limite/$variável/... quando\n  Construtor entram; campo desconhecido é ErroDeConsulta.\n- ServiçoDeRede e API (fatia serviço, 7.18): rota/pedido/\n  resposta são dado — ServiçoDeRede.de([RotaDoServiço.obter("/itens", f),\n  RotaDoServiço.enviar("/consulta", g)]); servico.atender(pedido)\n  roteia puro e testável (404/405/500 JSON da casa),\n  parâmetro é segmento :nome, método é verbo português\n  (obter/enviar/substituir/apagar/corrigir). RespostaDoServiço.\n  json/texto/página/erro(estado, corpo). Abrir porta é\n  capacidade Servidor na assinatura de principal:\n  servidor.servir(porta, servico) ou servir_uma;\n  Servidor.falso() só em teste. Hospedeiro liga só em\n  127.0.0.1, sem TLS nesta fatia, corpo até 1 MiB.\n- Jogo jogável (fatias jogo 7.19 e labirinto 7.20):\n  Elemento.tela (canvas acessível com rótulo) +\n  Jogo.coleta(título, largura, altura, alvos,\n  segundos) ou Jogo.labirinto(título, largura,\n  altura, mapa: Lista<Texto>) — primeira pessoa\n  por raios, mapa como dado (# parede, J jogador,\n  I inimigo, C chave, P porta, S saída, M munição,\n  V vida), vida/munição/chave no placar, HUD de\n  objetivo (seta/distância/direção da chave,\n  porta e saída), marca de acerto, som gerado\n  curto, teclado, ponteiro e toque;\n  com_cores/com_velocidade e\n  Interação.jogo(jogo, tela, placar, mensagem).\n  JS é saída gerada, nunca escrita à mão; lógica\n  FPS no navegador é runtime gerado fechado, não\n  Aprumo executando — Aprumo no navegador\n  espera WASM\n- se é expressão e senão é obrigatório. Repetição é para\n  cada nome[, índice] em Lista/Intervalo/Grade (linha a\n  linha), com pare/continue só dentro do laço; Intervalo.de/\n  com_passo tem fim exclusivo e vazio sem erro; Grade<T> é\n  largura × altura em ordem de leitura. seja é constante,\n  variável só\n  local, coleção alterada devolve coleção nova.\n- distinto separa identidade de texto. Tipo no singular,\n  coleção no plural regular. Um nome por operação.\n- Linha é unidade de sentido: quebra por estrutura, não por\n  largura de tela. Nome pelo contexto: função declarada com\n  nome maiúsculo é função e só gera aviso APR901; convenção\n  avisa, contexto decide.\n- Comandos: aprumo verificar|formatar|testar|executar|contexto|api\n  [--json]. Diagnóstico tem código APR estável e correção.\n\n\n## Domínio arte/3D/vídeo (biblioteca de domínio,\nfora do núcleo; manifesto em dominios/arte/)\n- Potência e realismo (fatia 16): Mistura é modo fechado\n  por construtor (Mistura.tela()), nunca texto; Luz.\n  direcional(direção p/ a luz, cor, intensidade) e\n  Material.de(base, rugosidade, metalicidade, relevo,\n  iridescência); Cor.sombrear(normal, vista, luz,\n  material) tem difusa/especular/Fresnel/iridescência.\n  Desenho em lote é MontadorDeImagem: img.montador(),\n  desenhar pinta no lugar e devolve Unidade (comando,\n  sem atribuição), congelar() entrega Imagem. Camada:\n  Imagem.misturar(camada, modo, opacidade), desfocar,\n  brilho, mapear_tom, vinheta, reduzir (supersampling),\n  textura_ruído, iluminar_relevo, névoa.\n- O construtor nosso (fatia 18): cena é dado —\n  Forma.esfera/elipsoide/caixa/plano/cilindro/\n  triângulo com Superfície.de(material, textura);\n  Textura é procedural (lisa/xadrez/listras/ruído/\n  pontos) e albedo é textura × cor_base (textura\n  como declarada pede cor_base branca). Luz3.\n  pontual/direcional/ambiente, Câmera.de(posição,\n  olhar_para, cima, campo_visão) e Cena.de(fundo)\n  .com_forma/.com_luz (cena nova, antiga válida).\n  renderizar(câmera, largura, altura, amostras)\n  traça raio primário, sombra projetada por raio e\n  rebote de reflexo até dois saltos; amostras é\n  grade determinística 1–4, mesmo pixel nos dois\n  motores/perfis. Forma inválida nunca é acertada.\n  CSG/textura externa/path tracing completo/\n  cáustica/volume/animação/BVH fora nomeados.\n- Camadas das imagens (fatia 19, dados das\n  imagens de Caio, cobertura simples de todas):\n  Forma.malha(vértices, triângulos por índice de\n  três em três anti-horário de fora, superfície)\n  com normal suave por vértice calculada da\n  malha; índice inválido/degenerado é ignorado.\n  Forma.grupo([formas]) é objeto reutilizável\n  definido uma vez; forma.transformada(posição,\n  rotação radianos x→y→z, escala por eixo) é\n  instância consistente dele; escala zero ou\n  não-finita nunca acerta. Material.físico(cor,\n  rugosidade, metalicidade, relevo, iridescência,\n  transmissão, subsuperfície, anisotropia) e\n  receitas Material.vidro/pele/cabelo/tecido/\n  metal_gasto(cor): vidro atravessa por Snell,\n  pele espalha e vaza, cabelo estica o brilho.\n  Luz3.área(posição, cor, intensidade, raio) é\n  janela com sombra suave por fração visível.\n  Câmera.fotográfica(posição, olhar, cima, campo,\n  abertura, foco) borra fora do plano de foco\n  (amostras > 1). Imagem.sobrepor(camada, x, y,\n  opacidade) e Imagem.texto(texto, x, y, tamanho,\n  cor) com fonte 5x7 embutida compõem o quadro.\n  Subdivisão/UV/luz global completa/interface em\n  perspectiva fora nomeados.\n- Vídeo nosso (fatia 20): quadro é função do tempo\n  escrita pelo programa, parte.suavizar() suaviza\n  entrada/saída; Vídeo.de(quadros, quadros_por_\n  segundo 1-60) guarda quadros+ritmo como valor,\n  quantidade_quadros/largura/altura/duração/\n  quadro(i); video.para_gif() codifica GIF89a na\n  casa (pontilhamento, LZW próprio, diferença\n  entre quadros com transparente e recorte na\n  caixa do que mudou, mesmo byte nos motores).\n  Vídeo rápido (7.13): Vídeo.montador(fundo, ritmo)\n  congela fundo, acrescentar(camada)/\n  acrescentar_quadro guardam só a diferença,\n  congelar() entrega; Vídeo guarda partes, não\n  quadros inteiros acumulando. Vídeo.renderizar(\n  quantidade, ritmo, função(quadro) -> Imagem)\n  paraleliza nos núcleos, resultado idêntico.\n  MP4/som/borrão de movimento/GPU fora nomeados.\n- Tipografia e movimento (fatia 21): título e\n  interface usam img.texto_vetorial(texto, x, y,\n  tamanho, peso, espaçamento, cor) — fonte de\n  traços da casa com acento pt-BR desenhado, y é\n  o topo da caixa alta, tamanho é a altura dela,\n  peso 0,13 normal/0,20 pesado; medir antes com\n  Imagem.largura_texto_vetorial(texto, tamanho,\n  espaçamento). texto 5x7 é só ficha miúda.\n  Curvas: parte.suavizar_entrada()/suavizar_\n  saída()/suavizar_entrada_saída() cúbicas presas\n  em 0-1. Fundo e cartão: gradiente_vertical/\n  gradiente_retângulo, retângulo_arredondado e\n  cartão(x, y, largura, altura, raio, cor,\n  sombra) com sombra suave; montador tem os\n  mesmos comandos devolvendo Unidade. Cena troca\n  com img.transicionar(outra, parte). GIF agora\n  tem paleta adaptativa de 255 cores por corte\n  mediano determinístico + índice 255 transparente\n  da diferença entre quadros, sem cubo 3-3-2.\n- Fonte verdadeira (fatia 22, 7.15): arquivo TTF\n  entra como dado — octetos lidos pela capacidade\n  LeituraDeArquivos, fonte = Fonte.de(octetos)\n  com erro nomeado ErroDeFonte; peso é o arquivo\n  (400/700/900 são três valores). Desenhar:\n  img.texto_fonte(fonte, texto, x, y, tamanho,\n  cor) com (x, y) na linha de base e tamanho o\n  corpo (em) em pontos; medir antes com\n  fonte.largura(texto, tamanho) e métricas\n  fonte.ascendente/descendente/altura_linha(\n  tamanho). Contorno quadrático preenchido\n  nonzero, superamostragem 4x4, mesmo pixel nos\n  motores/perfis; montador tem texto_fonte igual\n  devolvendo Unidade. CFF/OTTO, ttcf, cmap sem\n  formato 4, kerning, hinting e shaping fora\n  nomeados; sem glifo usa o .notdef da fonte.\n\n## Exemplos canônicos mínimos (um por construção;\ncopie a forma, não o domínio; código válido e testado)\nNão existe: se sem senão, tipo X registro sem =, último\nvalor solto como retorno, método inventado (dividir/tamanho),\nse como comando no laço, ErroDeArquivo("…") como construtor.\nMétodo só o que a biblioteca assina; na dúvida, caso/se.\n// função: retorne é obrigatório; última expressão sozinha não devolve\nfunção dobro(n: Inteiro) -> Inteiro {\n  retorne n * 2\n}\n\n// se é expressão, senão sempre; ramo é valor, não comando solto\nfunção sinal(n: Inteiro) -> Texto {\n  retorne se n >= 0 {\n    "não negativo"\n  } senão {\n    "negativo"\n  }\n}\n\n// registro: tipo Nome = registro { ... }; construir Nome { campo: valor }\ntipo Livro = registro { título: Texto, páginas: Inteiro }\n\nfunção longo(livro: Livro) -> Lógico {\n  retorne livro.páginas > 300\n}\n\n// variante + caso exaustivo: braço é Padrão => valor (sem verifique dentro)\ntipo Tinta = variantes { Vermelha, Verde, Azul }\n\nfunção nome_da_tinta(tinta: Tinta) -> Texto {\n  retorne caso tinta {\n    Vermelha => "vermelha"\n    Verde => "verde"\n    Azul => "azul"\n  }\n}\n\n// Resultado: Certo/Erro são valores; caso abre, tente propaga\nfunção metade(n: Inteiro) -> Resultado<Inteiro, Texto> {\n  retorne se n % 2 == 0 {\n    Certo(n / 2)\n  } senão {\n    Erro("ímpar")\n  }\n}\n\nfunção quarto(n: Inteiro) -> Resultado<Inteiro, Texto> {\n  seja meia = tente metade(n)\n  retorne metade(meia)\n}\n\n// conta conferida: resultado(conta) devolve Resultado\nfunção taxa_conferida(base: Decimal) -> Resultado<Decimal, ErroDeConta> {\n  retorne resultado(base * 5%)\n}\n\n// lista: variável local muda, para cada percorre, seja é constante\nfunção somar_todos(valores: Lista<Inteiro>) -> Inteiro {\n  variável total = 0\n  para cada valor em valores {\n    total = total + valor\n  }\n  retorne total\n}\n\n// laço com condição: se segue expressão, nunca comando solto;\n// atribua o valor dos dois ramos (senão devolve o acumulado)\nfunção contar_grandes(pesos: Lista<Inteiro>) -> Inteiro {\n  variável total = 0\n  para cada peso em pesos {\n    total = se peso > 100 {\n      total + 1\n    } senão {\n      total\n    }\n  }\n  retorne total\n}\n\n// texto: separar devolve Lista<Texto>, quantidade conta, aparar apara pontas\nfunção quantas_partes(texto: Texto) -> Inteiro {\n  retorne se texto.aparar().está_vazio() {\n    0\n  } senão {\n    texto.aparar().separar(",").quantidade()\n  }\n}\n\n// capacidade é parâmetro; em teste, falsa com mapa literal ["nome" => valor]\nfunção ler_titulo(arquivos: LeituraDeArquivos)\n    -> Resultado<Texto, ErroDeArquivo> {\n  seja conteúdo = tente arquivos.ler_texto("titulo.txt")\n  retorne Certo(conteúdo.aparar())\n}\n\n// erro nomeado é variante qualificada do tipo, nunca o tipo\n// como construtor: nada de ErroDeArquivo("...") nem Erro("...")\n// onde o tipo do erro é ErroDeArquivo. Variantes dele, todas\n// carregando o caminho (Texto): NãoEncontrado, SemPermissão,\n// ForaDoAlcance, NãoÉTexto, FalhaDoSistema. ErroDeConta:\n// Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio,\n// NãoÉDecimal — sem valor carregado. Construir e abrir:\nfunção ler_obrigatório(arquivos: LeituraDeArquivos, caminho: Texto)\n    -> Resultado<Texto, ErroDeArquivo> {\n  seja conteúdo = tente arquivos.ler_texto(caminho)\n  retorne se conteúdo.aparar().está_vazio() {\n    Erro(ErroDeArquivo.NãoÉTexto(caminho))\n  } senão {\n    Certo(conteúdo.aparar())\n  }\n}\n\nfunção caminho_do_erro(erro: ErroDeArquivo) -> Texto {\n  retorne caso erro {\n    ErroDeArquivo.NãoEncontrado(caminho) => caminho\n    ErroDeArquivo.SemPermissão(caminho) => caminho\n    ErroDeArquivo.ForaDoAlcance(caminho) => caminho\n    ErroDeArquivo.NãoÉTexto(caminho) => caminho\n    ErroDeArquivo.FalhaDoSistema(caminho) => caminho\n  }\n}\n\nteste "exemplos canônicos" {\n  verifique dobro(3) == 6\n  verifique sinal(-1) == "negativo"\n  seja livro = Livro { título: "Dom Casmurro", páginas: 256 }\n  verifique longo(livro) == falso\n  verifique nome_da_tinta(Verde) == "verde"\n  verifique quarto(8) == Certo(2)\n  verifique quarto(6) == Erro("ímpar")\n  verifique taxa_conferida(100_00) == Certo(5_00)\n  verifique somar_todos([1, 2, 3]) == 6\n  verifique quantas_partes("a, b") == 2\n  verifique contar_grandes([50, 101, 200]) == 2\n  verifique contar_grandes([]) == 0\n  verifique ler_titulo(LeituraDeArquivos.falsa(\n    ["titulo.txt" => "  Aprumo  "])) == Certo("Aprumo")\n  verifique ler_obrigatório(LeituraDeArquivos.falsa(\n    ["a.txt" => "  "]), "a.txt") ==\n    Erro(ErroDeArquivo.NãoÉTexto("a.txt"))\n  verifique caminho_do_erro(\n    ErroDeArquivo.NãoEncontrado("x.txt")) == "x.txt"\n}\n## Gramática (EBNF)\narquivo        = [ modulo ] { item } ;\nmodulo         = "módulo" nome ;\nitem           = importe | declaracao_tipo | constante | funcao | teste ;\nconstante      = [ "público" ] "seja" NOME [ ":" tipo_ref ] "=" expressao ;\nimporte        = "importe" texto_literal "{" nome_importado\n                 { "," nome_importado } "}" ;\nnome_importado = nome | Nome ;\n\ndeclaracao_tipo = [ "público" ] "tipo" Nome "=" corpo_tipo ;\ncorpo_tipo     = "registro" "{" campo { "," campo } [ "," ] "}"\n               | "variantes" "{" variante { "," variante } [ "," ] "}"\n               | "distinto" tipo_ref ;\ncampo          = nome ":" tipo_ref ;\nvariante       = Nome [ "(" tipo_ref { "," tipo_ref } ")" ] ;\n\nfuncao         = [ "público" ] "função" nome_funcao "(" [ parametros ] ")"\n                 "->" tipo_ref bloco ;\nparametros     = parametro { "," parametro } ;\nparametro      = nome ":" tipo_ref ;\n\nteste          = "teste" texto_literal bloco ;\n\nbloco          = "{" { comando } [ expressao ] "}" ;\ncomando        = "seja" nome [ ":" tipo_ref ] "=" expressao\n               | "variável" nome [ ":" tipo_ref ] "=" expressao\n               | nome "=" expressao\n               | "retorne" expressao\n               | "verifique" expressao\n               | "para" "cada" nome [ "," nome ] "em" expressao bloco\n               | "pare"\n               | "continue"\n               | expressao ;\n\nexpressao      = expressao_ou ;\nexpressao_ou   = expressao_e { "ou" expressao_e } ;\nexpressao_e    = comparacao { "e" comparacao } ;\ncomparacao     = soma [ op_comparacao soma ] ;\nsoma           = produto { ( "+" | "-" ) produto } ;\nproduto        = unario { ( "*" | "/" | "%" ) unario } ;\nunario         = [ "não" | "-" ] posfixo ;\nposfixo        = primario { "." nome [ "(" [ argumentos ] ")" ]\n                          | "com" "{" nome ":" expressao\n                              { "," nome ":" expressao } "}" } ;\nprimario       = literal\n               | nome_funcao [ "(" [ argumentos ] ")" ]\n               | Nome "{" nome ":" expressao { "," nome ":" expressao } "}"\n               | "se" expressao bloco "senão" bloco\n               | "caso" expressao "{" braco { braco } "}"\n               | "tente" expressao\n               | "resultado" "(" expressao ")"\n               | "função" "(" [ parametros ] ")" "->" tipo_ref bloco\n               | "[" [ expressao { "," expressao } ] "]"\n               | "[" expressao "=>" expressao\n                     { "," expressao "=>" expressao } "]"\n               | "(" expressao ")" ;\nbraco          = padrao "=>" ( expressao | bloco ) ;\npadrao         = literal\n               | Nome [ "(" [ padrao { "," padrao } ] ")" ]\n               | nome\n               | "_" ;\nargumentos     = expressao { "," expressao } ;\n\ntipo_ref       = Nome [ "<" tipo_ref { "," tipo_ref } ">" ]\n               | "(" [ tipo_ref { "," tipo_ref } ] ")" "->" tipo_ref ;\nnome           = identificador minusculo ;\nNome           = identificador Maiusculo ;\nnome_funcao    = nome | Nome ;\nliteral        = texto_literal | numero [ escala ] [ "%" ]\n               | "verdadeiro"\n               | "falso" | "unidade" ;\nnumero         = inteiro_literal | decimal_literal\n               | flutuante_literal ;\nescala         = "mil" | "milhão" | "milhões" | "bilhão"\n               | "bilhões" | "trilhão" | "trilhões" ;\n\n## Palavras-chave (forma canônica; entrada sem acento é\naceita e o formatador corrige)\n- módulo (entrada: modulo) — declara o módulo do arquivo\n- importe — importa nomes de outro módulo\n- tipo — declara registro, variantes ou distinto\n- registro — tipo com campos nomeados\n- variantes — tipo com alternativas fechadas\n- distinto — tipo novo sobre um tipo existente\n- função (entrada: funcao) — declara função ou função anônima\n- público (entrada: publico) — torna item visível fora do módulo\n- seja — constante local\n- variável (entrada: variavel) — variável local mutável\n- retorne — devolve valor da função\n- se — expressão condicional\n- senão (entrada: senao) — ramo obrigatório do `se\n- caso — escolha exaustiva por padrão\n- tente — propaga `Erro`/`Nenhum` para quem chamou\n- teste — bloco de teste\n- verifique — afirmação, só dentro de `teste\n- verdadeiro — literal `Lógico\n- falso — literal `Lógico\n- e — conjunção lógica, com curto-circuito\n- ou — disjunção lógica, com curto-circuito\n- não (entrada: nao) — negação lógica\n- com — cópia de registro com campo trocado\n- resultado — conta conferida: devolve `Resultado` (seção 6.3)\n- para — repetição `para cada` (fatia 15B)\n- cada — repetição `para cada` (fatia 15B)\n- em — coleção do `para cada` (fatia 15B)\n- pare — sai do `para cada` mais interno (fatia 15B)\n- continue — pula para a próxima volta do `para cada` (fatia 15B)\n- reservadas para o futuro, proibidas como nome: escopo, dispare, aguarde\n\n## Literais\n- "Olá, Caio" : Texto — aspas duplas; escapes `\\"`, `\\\\`, `\\n`, `\\t`, `\\r`, `\\u{...}\n- 42`, `-7`, `1.000.000 : Inteiro — decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal\n- 19_90`, `1.000_00`, `-0_5 : Decimal — _` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo)\n- 10%`, `19_90%`, `64 milhões% : Decimal — percentual exato: dividido por 100 (ver abaixo)\n- 1.5e3`, `2.0` com sufixo : Flutuante — exige expoente ou sufixo `f`: `2.0f\n- verdadeiro`, `falso : Lógico — palavras-chave\n- unidade : Unidade — constante do núcleo, único valor do tipo\n- [1, 2, 3] : Lista<Inteiro> — lista literal; `[]` exige tipo pelo contexto\n- ["nome" => "Caio"] : Mapa<Texto, Texto> — mapa literal, ao menos um par\n\n## Tipos do núcleo\n- Lógico — verdadeiro`, `falso; sem verdade implícita de outro tipo\n- Inteiro — inteiro de 64 bits com sinal; estouro nunca volta silencioso (seção 6.3)\n- Decimal — decimal exato, até 38 dígitos; dinheiro é `Decimal`, nunca `Flutuante\n- Flutuante — ponto flutuante binário de 64 bits; medida aproximada; não usar para dinheiro\n- Texto — sequência imutável de pontos de código Unicode; sempre UTF-8 válido por construção\n- Octetos — sequência imutável de octetos; dado binário sem interpretação\n- Data — instante em UTC, precisão de segundo; texto é ISO 8601 com `Z\n- Duração — intervalo de tempo em segundos inteiros; pode ser negativa\n- Unidade — só `unidade; ausência de valor útil, explícita\n- Lista<T> — sequência imutável ordenada; alterar devolve lista nova\n- Mapa<C, V> — associação imutável chave → valor; chave: `Texto`, `Inteiro` ou distinto deles\n- Conjunto<T> — coleção imutável sem repetição; elemento com igualdade definida\n- Opcional<T> — Algum(valor)` ou `Nenhum; ausência explícita; não há nulo\n- Resultado<T, E> — Certo(valor)` ou `Erro(erro); falha esperada como valor\n- Intervalo — faixa de `Inteiro` com início, fim exclusivo e passo; vazio sem erro quando o passo não anda para o fim (fatia 15B)\n- Grade<T> — grade imutável largura × altura, ordem de leitura; alterar devolve grade nova (fatia 15B)\n- Página — página web como dado: título, descrição, corpo, estilos, interações, tema; para_html()` gera HTML/CSS/JS (fatia web, 7.16)\n- Elemento — elemento semântico fechado por construtor; cabeçalho/navegação/principal/seção/formulário (fatia web)\n- Estilo — declarações de estilo tipadas em português como dado seguro; Estilo.vazio().tamanho_da_fonte("1.25rem").cor(...)`; mapa cru só `Estilo.legado(mapa)` (fatia web)\n- Interação — comportamento fechado por construtor, sem JS livre; alternar/contador/mensagem/filtro/tema (fatia web)\n- Consulta — seleção de consulta tipada como dado fechado; campo/campo_com/quando; consultar confere contra o tipo (fatia dados, 7.17)\n- PedidoDoServiço — pedido de serviço como dado: método, caminho, corpo, consulta, cabeçalho, parâmetro; tratador recebe, teste constrói à mão (fatia serviço, 7.18)\n- RespostaDoServiço — resposta como dado: estado, corpo, tipo de conteúdo; construtores json/texto/página/erro (fatia serviço)\n- RotaDoServiço — método + modelo de caminho + tratador; segmento `:nome` captura parâmetro (fatia serviço)\n- ServiçoDeRede — lista de rotas roteável sem soquete; atender(pedido)` puro (fatia serviço)\n- Jogo — jogo como dado: coleta (título, tamanho, alvos, segundos) ou labirinto em primeira pessoa (título, tamanho, mapa); Interação.jogo` gera o comportamento na tela (fatias jogo 7.19 e labirinto 7.20)\n\n## Domínio arte/3D/vídeo — tipos (fora do núcleo)\n- Cor — cor RGBA, canal `Inteiro` 0–255; alfa reto, não pré-multiplicado (fatia 15C)\n- Parada — posição `Flutuante` + `Cor; parada de gradiente (fatia 15C)\n- Gradiente — paradas ordenadas, linear ou radial; cor_em(parte)` (fatia 15C)\n- Ponto — x`, `y` em `Flutuante; posição; `y` cresce para baixo na tela (fatia 15C)\n- Vetor — x`, `y` em `Flutuante; deslocamento, distinto de `Ponto` (fatia 15C)\n- Transformação — transformação afim 2D; compor, aplicar, inverter (fatia 15C)\n- Imagem — grade de `Cor` desenhável; desenho devolve imagem nova; `para_png()` (fatia 15C)\n- Ruído — ruído de valor 2D com semente; determinístico entre motores (fatia 15C)\n- Mistura — modo de mistura fechado por construtor; normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença (fatia 16)\n- Luz — luz direcional: direção, cor, intensidade; direção aponta da superfície para a luz (fatia 16)\n- Material — cor base, rugosidade, metalicidade, relevo, iridescência; parâmetros em [0,1] presos (fatia 16)\n- MontadorDeImagem — montador mutável local de desenho em lote; pinta no lugar; `congelar()` entrega `Imagem` (fatia 16)\n- Ponto3 — x`, `y`, `z` em `Flutuante; posição no espaço, mão direita, `y` para cima (fatia 18)\n- Vetor3 — x`, `y`, `z` em `Flutuante; deslocamento no espaço, distinto de `Ponto3` (fatia 18)\n- Textura — textura procedural fechada por construtor; lisa/xadrez/listras/ruído/pontos (fatia 18)\n- Superfície — material + textura; albedo é textura × `cor_base` (fatia 18)\n- Forma — sólido fechado por construtor; esfera/elipsoide/caixa/plano/cilindro/triângulo (fatia 18)\n- Luz3 — luz no espaço; pontual/direcional/ambiente (fatia 18)\n- Câmera — posição, olhar, cima, campo de visão; campo vertical em radianos (fatia 18)\n- Cena — cena imutável: fundo, formas, luzes; renderizar` traça raios e devolve `Imagem` (fatia 18)\n- Vídeo — quadros + ritmo como dado; para_gif()` codifica na casa (fatia 20)\n- Fonte — fonte tipográfica TTF validada, octetos como dado; Fonte.de(octetos)`, seção 7.15 (fatia 22)\n- Capacidades: Aleatório, Ambiente, Argumentos, Diário, EscritaDeArquivos, Estrangeiras, LeituraDeArquivos, Rede, Relógio, Servidor\n\n## Assinaturas da biblioteca núcleo\nfunção Texto.quantidade() -> Inteiro\nfunção Texto.está_vazio() -> Lógico\nfunção Texto.aparar() -> Texto\nfunção Texto.separar(separador: Texto) -> Lista<Texto>\nfunção Texto.conter(trecho: Texto) -> Lógico\nfunção Texto.para_octetos() -> Octetos\nfunção Octetos.quantidade() -> Inteiro\nfunção Octetos.para_texto() -> Resultado<Texto, ErroDeTexto>\nfunção Octetos.de(números: Lista<Inteiro>) -> Resultado<Octetos, ErroDeTexto>\nfunção Texto.selo() -> Inteiro\nfunção Octetos.está_vazio() -> Lógico\nfunção Octetos.obter(índice: Inteiro) -> Opcional<Inteiro>\nfunção Octetos.fatiar(início: Inteiro, fim: Inteiro) -> Octetos\nfunção Octetos.concatenar(outro: Octetos) -> Octetos\nfunção Octetos.acrescentar(octeto: Inteiro) -> Resultado<Octetos, ErroDeTexto>\nfunção Octetos.repetir(quantidade: Inteiro) -> Octetos\nfunção Octetos.para_lista() -> Lista<Inteiro>\nfunção Octetos.para_hexadecimal() -> Texto\nfunção Octetos.de_hexadecimal(texto: Texto) -> Resultado<Octetos, ErroDeAnálise>\nfunção Octetos.de_inteiro16(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro32(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro64(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.para_inteiro16(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro32(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro64(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.crc32() -> Inteiro\nfunção Octetos.adler32() -> Inteiro\nfunção Octetos.comprimir() -> Octetos\nfunção Octetos.descomprimir() -> Resultado<Octetos, ErroDeCompressão>\nfunção Octetos.selo() -> Inteiro\ntipo ErroDeTexto = variantes { NãoÉUtf8, ForaDoIntervalo(Inteiro) }\ntipo ErroDeCompressão = variantes { DadosInválidos }\nfunção Lista<T>.quantidade() -> Inteiro\nfunção Lista<T>.está_vazio() -> Lógico\nfunção Lista<T>.primeiro() -> Opcional<T>\nfunção Lista<T>.último() -> Opcional<T>\nfunção Lista<T>.obter(índice: Inteiro) -> Opcional<T>\nfunção Lista<T>.conter(valor: T) -> Lógico\nfunção Lista<T>.acrescentar(valor: T) -> Lista<T>\nfunção Lista<T>.remover(valor: T) -> Lista<T>\nfunção Lista<T>.transformar<U>(f: (T) -> U) -> Lista<U>\nfunção Lista<T>.filtrar(f: (T) -> Lógico) -> Lista<T>\nfunção Lista<T>.buscar(f: (T) -> Lógico) -> Opcional<T>\nfunção Lista<T>.reduzir<U>(inicial: U, f: (U, T) -> U) -> U\nfunção Lista<T>.ordenar() -> Lista<T>\nfunção Lista<Texto>.juntar(separador: Texto) -> Texto\nfunção Lista<T>.vazia() -> Lista<T>\nfunção Lista.gerar<T>(quantidade: Inteiro, f: (Inteiro) -> T) -> Lista<T>\nfunção Lista.repetir<T>(valor: T, quantidade: Inteiro) -> Lista<T>\nfunção Lista<T>.fatiar(início: Inteiro, fim: Inteiro) -> Lista<T>\nfunção Lista<T>.inverter() -> Lista<T>\nfunção Lista<T>.concatenar(outra: Lista<T>) -> Lista<T>\nfunção Lista<T>.definir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.inserir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.remover_em(índice: Inteiro) -> Opcional<Lista<T>>\n\nfunção Intervalo.de(início: Inteiro, fim: Inteiro) -> Intervalo\nfunção Intervalo.com_passo(início: Inteiro, fim: Inteiro, passo: Inteiro) -> Intervalo\nfunção Intervalo.início() -> Inteiro\nfunção Intervalo.fim() -> Inteiro\nfunção Intervalo.passo() -> Inteiro\nfunção Intervalo.quantidade() -> Inteiro\nfunção Intervalo.está_vazio() -> Lógico\nfunção Intervalo.conter(valor: Inteiro) -> Lógico\nfunção Intervalo.primeiro() -> Opcional<Inteiro>\nfunção Intervalo.último() -> Opcional<Inteiro>\nfunção Intervalo.para_lista() -> Lista<Inteiro>\nfunção Intervalo.transformar<U>(f: (Inteiro) -> U) -> Lista<U>\nfunção Intervalo.filtrar(f: (Inteiro) -> Lógico) -> Lista<Inteiro>\nfunção Intervalo.reduzir<U>(inicial: U, f: (U, Inteiro) -> U) -> U\n\nfunção Grade.criar<T>(largura: Inteiro, altura: Inteiro, valor: T) -> Grade<T>\nfunção Grade.gerar<T>(largura: Inteiro, altura: Inteiro, f: (Inteiro, Inteiro) -> T) -> Grade<T>\nfunção Grade<T>.largura() -> Inteiro\nfunção Grade<T>.altura() -> Inteiro\nfunção Grade<T>.quantidade() -> Inteiro\nfunção Grade<T>.está_vazio() -> Lógico\nfunção Grade<T>.obter(x: Inteiro, y: Inteiro) -> Opcional<T>\nfunção Grade<T>.definir(x: Inteiro, y: Inteiro, valor: T) -> Opcional<Grade<T>>\nfunção Grade<T>.transformar<U>(f: (T) -> U) -> Grade<U>\nfunção Grade<T>.vizinhos(x: Inteiro, y: Inteiro) -> Lista<T>\nfunção Grade<T>.para_lista() -> Lista<T>\n\nfunção Mapa<C, V>.quantidade() -> Inteiro\nfunção Mapa<C, V>.está_vazio() -> Lógico\nfunção Mapa<C, V>.obter(chave: C) -> Opcional<V>\nfunção Mapa<C, V>.conter(chave: C) -> Lógico\nfunção Mapa<C, V>.definir(chave: C, valor: V) -> Mapa<C, V>\nfunção Mapa<C, V>.remover(chave: C) -> Mapa<C, V>\nfunção Mapa<C, V>.chaves() -> Lista<C>\nfunção Mapa<C, V>.valores() -> Lista<V>\nfunção Mapa<C, V>.vazio() -> Mapa<C, V>\n\nfunção Conjunto<T>.quantidade() -> Inteiro\nfunção Conjunto<T>.está_vazio() -> Lógico\nfunção Conjunto<T>.conter(valor: T) -> Lógico\nfunção Conjunto<T>.acrescentar(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.remover(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.para_lista() -> Lista<T>\nfunção Conjunto.de<T>(valores: Lista<T>) -> Conjunto<T>\nfunção Conjunto<T>.vazio() -> Conjunto<T>\nfunção Inteiro.para_texto() -> Texto\nfunção Decimal.para_texto() -> Texto\nfunção Decimal.para_percentual() -> Texto\nfunção Flutuante.para_texto() -> Texto\nfunção Lógico.para_texto() -> Texto\nfunção Data.para_texto() -> Texto\nfunção Inteiro.para_decimal() -> Decimal\nfunção Inteiro.para_flutuante() -> Flutuante\nfunção Decimal.para_flutuante() -> Flutuante\nfunção Decimal.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_decimal() -> Resultado<Decimal, ErroDeConta>\nfunção Inteiro.analisar(texto: Texto) -> Resultado<Inteiro, ErroDeAnálise>\nfunção Decimal.analisar(texto: Texto) -> Resultado<Decimal, ErroDeAnálise>\nfunção Flutuante.analisar(texto: Texto) -> Resultado<Flutuante, ErroDeAnálise>\nfunção Flutuante.pi() -> Flutuante\nfunção Flutuante.tau() -> Flutuante\nfunção Flutuante.e() -> Flutuante\nfunção Flutuante.proporção_áurea() -> Flutuante\nfunção Flutuante.infinito() -> Flutuante\nfunção Flutuante.não_número() -> Flutuante\nfunção Flutuante.interpolar(a: Flutuante, b: Flutuante, parte: Flutuante) -> Flutuante\nfunção Flutuante.passo_suave(borda0: Flutuante, borda1: Flutuante, x: Flutuante) -> Flutuante\nfunção Flutuante.seno() -> Flutuante\nfunção Flutuante.cosseno() -> Flutuante\nfunção Flutuante.tangente() -> Flutuante\nfunção Flutuante.arco_seno() -> Flutuante\nfunção Flutuante.arco_cosseno() -> Flutuante\nfunção Flutuante.arco_tangente() -> Flutuante\nfunção Flutuante.arco_tangente2(x: Flutuante) -> Flutuante\nfunção Flutuante.exponencial() -> Flutuante\nfunção Flutuante.logaritmo() -> Flutuante\nfunção Flutuante.logaritmo10() -> Flutuante\nfunção Flutuante.logaritmo2() -> Flutuante\nfunção Flutuante.potência(expoente: Flutuante) -> Flutuante\nfunção Flutuante.raiz_quadrada() -> Flutuante\nfunção Flutuante.raiz_cúbica() -> Flutuante\nfunção Flutuante.hipotenusa(outro: Flutuante) -> Flutuante\nfunção Flutuante.absoluto() -> Flutuante\nfunção Flutuante.sinal() -> Flutuante\nfunção Flutuante.mínimo(outro: Flutuante) -> Flutuante\nfunção Flutuante.máximo(outro: Flutuante) -> Flutuante\nfunção Flutuante.limitar(mínimo: Flutuante, máximo: Flutuante) -> Flutuante\nfunção Flutuante.piso() -> Flutuante\nfunção Flutuante.teto() -> Flutuante\nfunção Flutuante.arredondar() -> Flutuante\nfunção Flutuante.truncar() -> Flutuante\nfunção Flutuante.fração() -> Flutuante\nfunção Flutuante.módulo_euclidiano(divisor: Flutuante) -> Flutuante\nfunção Flutuante.é_finito() -> Lógico\nfunção Flutuante.é_infinito() -> Lógico\nfunção Flutuante.é_não_número() -> Lógico\nfunção Inteiro.absoluto() -> Inteiro\nfunção Inteiro.sinal() -> Inteiro\nfunção Inteiro.mínimo(outro: Inteiro) -> Inteiro\nfunção Inteiro.máximo(outro: Inteiro) -> Inteiro\nfunção Inteiro.limitar(mínimo: Inteiro, máximo: Inteiro) -> Inteiro\nfunção Inteiro.módulo_euclidiano(divisor: Inteiro) -> Inteiro\nfunção Inteiro.e_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_exclusivo(outro: Inteiro) -> Inteiro\nfunção Inteiro.inverter_bits() -> Inteiro\nfunção Inteiro.deslocar_esquerda(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.deslocar_direita(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.selo() -> Inteiro\ntipo ErroDeConta = variantes { Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio, NãoÉDecimal }\ntipo ErroDeAnálise = variantes { FormatoInválido(Texto), ForaDoIntervalo(Texto) }\nfunção Data.analisar(texto: Texto) -> Resultado<Data, ErroDeAnálise>\nfunção Data.somar(duração: Duração) -> Data\nfunção Data.diferença(outra: Data) -> Duração\nfunção Duração.de_segundos(segundos: Inteiro) -> Duração\nfunção Duração.de_minutos(minutos: Inteiro) -> Duração\nfunção Duração.de_horas(horas: Inteiro) -> Duração\nfunção Duração.em_segundos() -> Inteiro\nfunção Relógio.agora() -> Data\nfunção Relógio.hoje() -> Data\nfunção Relógio.falso(instante: Data) -> Relógio\n\nfunção Aleatório.flutuante() -> Flutuante\nfunção Aleatório.inteiro_entre(mínimo: Inteiro, máximo: Inteiro)\n    -> Resultado<Inteiro, ErroDeConta>\nfunção Aleatório.escolher<T>(valores: Lista<T>) -> Opcional<T>\nfunção Aleatório.embaralhar<T>(valores: Lista<T>) -> Lista<T>\nfunção Aleatório.falso(semente: Inteiro) -> Aleatório\nfunção LeituraDeArquivos.ler_texto(caminho: Texto)\n    -> Resultado<Texto, ErroDeArquivo>\nfunção LeituraDeArquivos.ler_octetos(caminho: Texto)\n    -> Resultado<Octetos, ErroDeArquivo>\nfunção LeituraDeArquivos.existe(caminho: Texto) -> Lógico\nfunção LeituraDeArquivos.listar(pasta: Texto)\n    -> Resultado<Lista<Texto>, ErroDeArquivo>\nfunção LeituraDeArquivos.restrita_a(pasta: Texto) -> LeituraDeArquivos\nfunção LeituraDeArquivos.falsa(arquivos: Mapa<Texto, Texto>)\n    -> LeituraDeArquivos\n\nfunção EscritaDeArquivos.escrever_texto(caminho: Texto, conteúdo: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.escrever_octetos(caminho: Texto, conteúdo: Octetos)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.apagar(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.criar_pasta(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.mudar_nome(origem: Texto, destino: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.restrita_a(pasta: Texto) -> EscritaDeArquivos\nfunção EscritaDeArquivos.falsa() -> EscritaDeArquivos\ntipo ErroDeArquivo = variantes {\n  NãoEncontrado(Texto),\n  SemPermissão(Texto),\n  ForaDoAlcance(Texto),\n  NãoÉTexto(Texto),\n  FalhaDoSistema(Texto)\n}\nfunção Rede.buscar_texto(endereço: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.enviar_texto(endereço: Texto, conteúdo: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.restrita_a(domínio: Texto) -> Rede\nfunção Rede.falsa(respostas: Mapa<Texto, Texto>) -> Rede\n\nfunção Ambiente.obter(nome: Texto) -> Opcional<Texto>\nfunção Ambiente.restrita_a(nomes: Lista<Texto>) -> Ambiente\nfunção Ambiente.falso(valores: Mapa<Texto, Texto>) -> Ambiente\n\nfunção Diário.registrar(mensagem: Texto) -> Unidade\nfunção Diário.avisar(mensagem: Texto) -> Unidade\nfunção Diário.falso() -> Diário\n\nfunção Argumentos.lista() -> Lista<Texto>\nfunção Argumentos.restritos_ao_vocabulario(vocabulario: Mapa<Texto, Lista<Texto>>)\n    -> Resultado<Lista<Texto>, ErroDeArgumento>\nfunção Argumentos.falsos(valores: Lista<Texto>) -> Argumentos\n\ntipo ErroDeArgumento = variantes {\n  ForaDoVocabulário(Texto, Texto),\n  Ambíguo(Texto, Texto)\n}\ntipo ErroDeRede = variantes {\n  EndereçoInválido(Texto),\n  ForaDoAlcance(Texto),\n  SemResposta(Texto),\n  RespostaDoServiço(Inteiro, Texto)\n}\nfunção Cor.rgba(vermelho: Inteiro, verde: Inteiro, azul: Inteiro, alfa: Inteiro) -> Cor\nfunção Cor.rgb(vermelho: Inteiro, verde: Inteiro, azul: Inteiro) -> Cor\nfunção Cor.de_hexadecimal(texto: Texto) -> Resultado<Cor, ErroDeAnálise>\nfunção Cor.sobre(fundo: Cor) -> Cor\nfunção Cor.com_alfa(alfa: Inteiro) -> Cor\nfunção Cor.interpolar(outra: Cor, parte: Flutuante) -> Cor\nfunção Cor.para_hexadecimal() -> Texto\nfunção Parada.de(posição: Flutuante, cor: Cor) -> Parada\nfunção Gradiente.linear(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.radial(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.de_paradas(paradas: Lista<Parada>) -> Gradiente\nfunção Gradiente.cor_em(parte: Flutuante) -> Cor\nfunção Gradiente.é_radial() -> Lógico\nfunção Ponto.de(x: Flutuante, y: Flutuante) -> Ponto\nfunção Ponto.origem() -> Ponto\nfunção Ponto.somar(vetor: Vetor) -> Ponto\nfunção Ponto.diferença(outro: Ponto) -> Vetor\nfunção Ponto.distância(outro: Ponto) -> Flutuante\nfunção Ponto.interpolar(outro: Ponto, parte: Flutuante) -> Ponto\nfunção Vetor.de(x: Flutuante, y: Flutuante) -> Vetor\nfunção Vetor.zero() -> Vetor\nfunção Vetor.somar(outro: Vetor) -> Vetor\nfunção Vetor.subtrair(outro: Vetor) -> Vetor\nfunção Vetor.escalar(fator: Flutuante) -> Vetor\nfunção Vetor.produto_escalar(outro: Vetor) -> Flutuante\nfunção Vetor.comprimento() -> Flutuante\nfunção Vetor.normalizar() -> Vetor\nfunção Vetor.girar(ângulo: Flutuante) -> Vetor\nfunção Vetor.ângulo() -> Flutuante\nfunção Transformação.identidade() -> Transformação\nfunção Transformação.transladar(dx: Flutuante, dy: Flutuante) -> Transformação\nfunção Transformação.girar(ângulo: Flutuante) -> Transformação\nfunção Transformação.escalar(sx: Flutuante, sy: Flutuante) -> Transformação\nfunção Transformação.cisalhar(kx: Flutuante, ky: Flutuante) -> Transformação\nfunção Transformação.compor(outra: Transformação) -> Transformação\nfunção Transformação.aplicar(ponto: Ponto) -> Ponto\nfunção Transformação.aplicar_vetor(vetor: Vetor) -> Vetor\nfunção Transformação.inverter() -> Opcional<Transformação>\nfunção Imagem.criar(largura: Inteiro, altura: Inteiro, fundo: Cor) -> Imagem\nfunção Imagem.de_grade(grade: Grade<Cor>) -> Imagem\nfunção Imagem.largura() -> Inteiro\nfunção Imagem.altura() -> Inteiro\nfunção Imagem.quantidade() -> Inteiro\nfunção Imagem.está_vazio() -> Lógico\nfunção Imagem.obter(x: Inteiro, y: Inteiro) -> Opcional<Cor>\nfunção Imagem.preencher(cor: Cor) -> Imagem\nfunção Imagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Imagem\nfunção Imagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Imagem\nfunção Imagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Imagem\nfunção Imagem.para_grade() -> Grade<Cor>\nfunção Imagem.para_png() -> Octetos\nfunção Ruído.com_semente(semente: Inteiro) -> Ruído\nfunção Ruído.valor2d(x: Flutuante, y: Flutuante) -> Flutuante\nfunção Ruído.fbm(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.semente() -> Inteiro\nfunção Mistura.normal() -> Mistura\nfunção Mistura.multiplicar() -> Mistura\nfunção Mistura.tela() -> Mistura\nfunção Mistura.sobrepor() -> Mistura\nfunção Mistura.luz_suave() -> Mistura\nfunção Mistura.adicionar() -> Mistura\nfunção Mistura.escurecer() -> Mistura\nfunção Mistura.clarear() -> Mistura\nfunção Mistura.diferença() -> Mistura\nfunção Mistura.nome() -> Texto\nfunção Luz.direcional(direção: Vetor, cor: Cor, intensidade: Flutuante) -> Luz\nfunção Material.de(cor_base: Cor, rugosidade: Flutuante, metalicidade: Flutuante, relevo: Flutuante, iridescência: Flutuante) -> Material\nfunção Cor.misturar(fundo: Cor, modo: Mistura, força: Flutuante) -> Cor\nfunção Cor.luminância() -> Flutuante\nfunção Cor.iridescente(parte: Flutuante, força: Flutuante) -> Cor\nfunção Cor.sombrear(normal: Vetor, vista: Vetor, luz: Luz, material: Material) -> Cor\nfunção Cor.para_linear() -> Cor\nfunção Cor.de_linear() -> Cor\nfunção Vetor.refletir(normal: Vetor) -> Vetor\nfunção Vetor.perpendicular() -> Vetor\nfunção Vetor.produto_cruzado(outro: Vetor) -> Flutuante\nfunção Ruído.gradiente(x: Flutuante, y: Flutuante, escala: Flutuante) -> Vetor\nfunção Ruído.crista(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.turbulência(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.fbm_torcido(x: Flutuante, y: Flutuante, oitavas: Inteiro, torção: Flutuante) -> Flutuante\nfunção Imagem.montador() -> MontadorDeImagem\nfunção Imagem.misturar(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Imagem\nfunção Imagem.desfocar(raio: Flutuante) -> Imagem\nfunção Imagem.brilho(raio: Flutuante, força: Flutuante) -> Imagem\nfunção Imagem.mapear_tom(exposição: Flutuante, contraste: Flutuante, saturação: Flutuante) -> Imagem\nfunção Imagem.vinheta(força: Flutuante, suavidade: Flutuante) -> Imagem\nfunção Imagem.reduzir(fator: Inteiro) -> Imagem\nfunção Imagem.textura_ruído(ruído: Ruído, escala: Flutuante, cor1: Cor, cor2: Cor, força: Flutuante, modo: Mistura) -> Imagem\nfunção Imagem.iluminar_relevo(ruído: Ruído, escala: Flutuante, força: Flutuante, luz: Luz) -> Imagem\nfunção Imagem.névoa(cor: Cor, força: Flutuante, base: Flutuante) -> Imagem\nfunção MontadorDeImagem.largura() -> Inteiro\nfunção MontadorDeImagem.altura() -> Inteiro\nfunção MontadorDeImagem.preencher(cor: Cor) -> Unidade\nfunção MontadorDeImagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Unidade\nfunção MontadorDeImagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Unidade\nfunção MontadorDeImagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Unidade\nfunção MontadorDeImagem.camada(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Unidade\nfunção MontadorDeImagem.congelar() -> Imagem\nfunção Estrangeiras.abrir(nome: Texto) -> Resultado<BibliotecaEstrangeira, ErroEstrangeiro>\nfunção Estrangeiras.restritas_a(nomes: Lista<Texto>) -> Estrangeiras\nfunção Estrangeiras.falsas(nomes: Lista<Texto>) -> Estrangeiras\nfunção BibliotecaEstrangeira.declarar(nome: Texto, assinatura: Texto) -> Resultado<FunçãoEstrangeira, ErroEstrangeiro>\nfunção BibliotecaEstrangeira.fechar() -> Unidade\nfunção BibliotecaEstrangeira.nome() -> Texto\nfunção BibliotecaEstrangeira.está_aberta() -> Lógico\nfunção FunçãoEstrangeira.chamar(argumentos: Lista<ValorEstrangeiro>) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção FunçãoEstrangeira.nome() -> Texto\nfunção FunçãoEstrangeira.assinatura() -> Texto\nfunção ValorEstrangeiro.de_inteiro(valor: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_flutuante(valor: Flutuante) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_texto(valor: Texto) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_octetos(valor: Octetos) -> ValorEstrangeiro\nfunção ValorEstrangeiro.nulo() -> ValorEstrangeiro\nfunção ValorEstrangeiro.unidade() -> ValorEstrangeiro\nfunção ValorEstrangeiro.célula() -> ValorEstrangeiro\nfunção ValorEstrangeiro.memória(quantidade: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.como_inteiro() -> Opcional<Inteiro>\nfunção ValorEstrangeiro.como_flutuante() -> Opcional<Flutuante>\nfunção ValorEstrangeiro.como_texto() -> Opcional<Texto>\nfunção ValorEstrangeiro.como_octetos() -> Opcional<Octetos>\nfunção ValorEstrangeiro.como_ponteiro() -> Opcional<ValorEstrangeiro>\nfunção ValorEstrangeiro.é_nulo() -> Lógico\nfunção ValorEstrangeiro.é_ponteiro() -> Lógico\nfunção ValorEstrangeiro.selo() -> Inteiro\nfunção ValorEstrangeiro.ler_inteiro(deslocamento: Inteiro, tamanho: Inteiro) -> Resultado<Inteiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_flutuante(deslocamento: Inteiro) -> Resultado<Flutuante, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_texto(deslocamento: Inteiro) -> Resultado<Texto, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_octetos(deslocamento: Inteiro, quantidade: Inteiro) -> Resultado<Octetos, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_inteiro(deslocamento: Inteiro, tamanho: Inteiro, valor: Inteiro) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_octetos(deslocamento: Inteiro, valor: Octetos) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.avançar(deslocamento: Inteiro) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção Ponto3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Ponto3\nfunção Ponto3.origem() -> Ponto3\nfunção Ponto3.somar(vetor: Vetor3) -> Ponto3\nfunção Ponto3.diferença(outro: Ponto3) -> Vetor3\nfunção Ponto3.distância(outro: Ponto3) -> Flutuante\nfunção Ponto3.interpolar(outro: Ponto3, parte: Flutuante) -> Ponto3\nfunção Vetor3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Vetor3\nfunção Vetor3.zero() -> Vetor3\nfunção Vetor3.somar(outro: Vetor3) -> Vetor3\nfunção Vetor3.subtrair(outro: Vetor3) -> Vetor3\nfunção Vetor3.escalar(fator: Flutuante) -> Vetor3\nfunção Vetor3.produto_escalar(outro: Vetor3) -> Flutuante\nfunção Vetor3.produto_vetorial(outro: Vetor3) -> Vetor3\nfunção Vetor3.comprimento() -> Flutuante\nfunção Vetor3.normalizar() -> Vetor3\nfunção Vetor3.refletir(normal: Vetor3) -> Vetor3\nfunção Textura.lisa(cor: Cor) -> Textura\nfunção Textura.xadrez(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.listras(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.ruído(ruído: Ruído, cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.pontos(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Superfície.de(material: Material, textura: Textura) -> Superfície\nfunção Forma.esfera(centro: Ponto3, raio: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.elipsoide(centro: Ponto3, raios: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.caixa(centro: Ponto3, meias: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.plano(ponto: Ponto3, normal: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.cilindro(base: Ponto3, eixo: Vetor3, raio: Flutuante, altura: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.triângulo(a: Ponto3, b: Ponto3, c: Ponto3, superfície: Superfície) -> Forma\nfunção Luz3.pontual(posição: Ponto3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.direcional(direção: Vetor3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.ambiente(cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Câmera.de(posição: Ponto3, olhar_para: Ponto3, cima: Vetor3, campo_visão: Flutuante) -> Câmera\nfunção Cena.de(fundo: Cor) -> Cena\nfunção Cena.com_forma(forma: Forma) -> Cena\nfunção Cena.com_luz(luz: Luz3) -> Cena\nfunção Cena.quantidade_formas() -> Inteiro\nfunção Cena.quantidade_luzes() -> Inteiro\nfunção Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, amostras: Inteiro) -> Imagem\nfunção Forma.malha(vértices: Lista<Ponto3>, triângulos: Lista<Inteiro>, superfície: Superfície) -> Forma\nfunção Forma.grupo(formas: Lista<Forma>) -> Forma\nfunção Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3) -> Forma\nfunção Material.físico(cor, rugosidade, metalicidade, relevo,\n  iridescência, transmissão, subsuperfície, anisotropia) -> Material\nfunção Material.vidro(cor) -> Material\nfunção Material.pele(cor) -> Material\nfunção Material.cabelo(cor) -> Material\nfunção Material.tecido(cor) -> Material\nfunção Material.metal_gasto(cor) -> Material\nfunção Luz3.área(posição: Ponto3, cor: Cor, intensidade: Flutuante,\n  raio: Flutuante) -> Luz3\nfunção Câmera.fotográfica(posição, olhar_para, cima, campo,\n  abertura, foco) -> Câmera\nfunção Imagem.sobrepor(camada: Imagem, x: Inteiro, y: Inteiro,\n  opacidade: Flutuante) -> Imagem\nfunção Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,\n  tamanho: Inteiro, cor: Cor) -> Imagem\nfunção Vídeo.de(quadros: Lista<Imagem>, quadros_por_segundo: Inteiro) -> Vídeo\nfunção Vídeo.quantidade_quadros() -> Inteiro\nfunção Vídeo.largura() -> Inteiro\nfunção Vídeo.altura() -> Inteiro\nfunção Vídeo.duração() -> Flutuante\nfunção Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>\nfunção Vídeo.para_gif() -> Octetos\nfunção Vídeo.montador(fundo: Imagem, quadros_por_segundo: Inteiro) -> MontadorDeVídeo\nfunção MontadorDeVídeo.acrescentar(camada: Imagem) -> Unidade\nfunção MontadorDeVídeo.acrescentar_quadro(quadro: Imagem) -> Unidade\nfunção MontadorDeVídeo.quantidade_quadros() -> Inteiro\nfunção MontadorDeVídeo.largura() -> Inteiro\nfunção MontadorDeVídeo.altura() -> Inteiro\nfunção MontadorDeVídeo.congelar() -> Vídeo\nfunção Vídeo.renderizar(quantidade: Inteiro, quadros_por_segundo: Inteiro,\n    quadro: (Inteiro) -> Imagem) -> Vídeo\nfunção Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()\nfunção Imagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.largura_texto_vetorial(texto: Texto, tamanho: Flutuante, espaçamento: Flutuante) -> Flutuante\nfunção MontadorDeImagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Unidade\nfunção Flutuante.suavizar_entrada() -> Flutuante\nfunção Flutuante.suavizar_saída() -> Flutuante\nfunção Flutuante.suavizar_entrada_saída() -> Flutuante\nfunção Imagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Imagem\nfunção Imagem.transicionar(outra: Imagem, parte: Flutuante) -> Imagem\nfunção MontadorDeImagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Unidade\nfunção MontadorDeImagem.transicionar(outra: Imagem, parte: Flutuante) -> Unidade\nfunção Fonte.de(octetos: Octetos) -> Resultado<Fonte, ErroDeFonte>\nfunção Fonte.largura(texto: Texto, tamanho: Flutuante) -> Flutuante\nfunção Fonte.ascendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.descendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.altura_linha(tamanho: Flutuante) -> Flutuante\nfunção Fonte.quantidade_glifos() -> Inteiro\nfunção Fonte.unidades_por_em() -> Inteiro\nfunção Fonte.selo() -> Inteiro\nfunção Imagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Imagem\nfunção MontadorDeImagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Unidade\nfunção Página.de(título: Texto, descrição: Texto, corpo: Lista<Elemento>) -> Página\nfunção Página.com_estilo(classe: Texto, estilo: Estilo) -> Página\nfunção Página.com_estilo_dentro_de(classe_pai: Texto, classe_filha: Texto, estilo: Estilo) -> Página\nfunção Página.com_interação(interação: Interação) -> Página\nfunção Página.com_tema(fundo: Cor, texto: Cor, destaque: Cor) -> Página\nfunção Página.avisos_de_classes() -> Lista<Texto>\nfunção Página.para_html() -> Texto\nfunção Página.para_css() -> Texto\nfunção Página.para_javascript() -> Texto\nfunção Página.título() -> Texto\nfunção Página.quantidade_elementos() -> Inteiro\nfunção Elemento.título(nível: Inteiro, texto: Texto) -> Elemento\nfunção Elemento.parágrafo(texto: Texto) -> Elemento\nfunção Elemento.ligação(texto: Texto, destino: Texto) -> Elemento\nfunção Elemento.botão(texto: Texto, identificador: Texto) -> Elemento\nfunção Elemento.botão_com_filhos(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.ligação_com_filhos(destino: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.imagem(alternativo: Texto, origem: Texto) -> Elemento\nfunção Elemento.lista(itens: Lista<Texto>) -> Elemento\nfunção Elemento.cartão(título: Texto, texto: Texto) -> Elemento\nfunção Elemento.cabeçalho(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.navegação(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.conteúdo_principal(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.seção(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.rodapé(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.formulário(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.campo(identificador: Texto, rótulo: Texto, tipo: Texto) -> Elemento\nfunção Elemento.área_de_texto(identificador: Texto, rótulo: Texto) -> Elemento\nfunção Elemento.código(texto: Texto) -> Elemento\nfunção Elemento.vídeo(rótulo: Texto, origem: Texto) -> Elemento\nfunção Elemento.ícone_vetorial(rótulo: Texto, caminhos: Lista<Texto>) -> Elemento\nfunção Elemento.com_classe(classe: Texto) -> Elemento\nfunção Elemento.classes() -> Lista<Texto>\nfunção Elemento.com_estilo(estilo: Estilo) -> Elemento\nfunção Elemento.com_identificador(identificador: Texto) -> Elemento\nfunção Elemento.para_html() -> Texto\nfunção Elemento.quantidade_elementos() -> Inteiro\nfunção Estilo.vazio() -> Estilo\nfunção Estilo.ajuste_do_objeto(valor: Texto) -> Estilo\nfunção Estilo.alinhamento_do_texto(valor: Texto) -> Estilo\nfunção Estilo.alinhamento_vertical(valor: Texto) -> Estilo\nfunção Estilo.alinhar_a_si(valor: Texto) -> Estilo\nfunção Estilo.alinhar_itens(valor: Texto) -> Estilo\nfunção Estilo.altura(valor: Texto) -> Estilo\nfunção Estilo.altura_da_linha(valor: Texto) -> Estilo\nfunção Estilo.altura_máxima(valor: Texto) -> Estilo\nfunção Estilo.altura_mínima(valor: Texto) -> Estilo\nfunção Estilo.animação(valor: Texto) -> Estilo\nfunção Estilo.aspecto(valor: Texto) -> Estilo\nfunção Estilo.base_flexível(valor: Texto) -> Estilo\nfunção Estilo.borda(valor: Texto) -> Estilo\nfunção Estilo.borda_direita(valor: Texto) -> Estilo\nfunção Estilo.borda_esquerda(valor: Texto) -> Estilo\nfunção Estilo.borda_inferior(valor: Texto) -> Estilo\nfunção Estilo.borda_superior(valor: Texto) -> Estilo\nfunção Estilo.camada(valor: Texto) -> Estilo\nfunção Estilo.colunas_da_grade(valor: Texto) -> Estilo\nfunção Estilo.contorno(valor: Texto) -> Estilo\nfunção Estilo.conteúdo(valor: Texto) -> Estilo\nfunção Estilo.cor(valor: Texto) -> Estilo\nfunção Estilo.cor_da_borda(valor: Texto) -> Estilo\nfunção Estilo.cor_de_fundo(valor: Texto) -> Estilo\nfunção Estilo.crescimento_flexível(valor: Texto) -> Estilo\nfunção Estilo.cursor(valor: Texto) -> Estilo\nfunção Estilo.decoração_do_texto(valor: Texto) -> Estilo\nfunção Estilo.direita(valor: Texto) -> Estilo\nfunção Estilo.direção_flexível(valor: Texto) -> Estilo\nfunção Estilo.encolhimento_flexível(valor: Texto) -> Estilo\nfunção Estilo.espaçamento(valor: Texto) -> Estilo\nfunção Estilo.espaçamento_das_letras(valor: Texto) -> Estilo\nfunção Estilo.espaço_em_branco(valor: Texto) -> Estilo\nfunção Estilo.esquerda(valor: Texto) -> Estilo\nfunção Estilo.estilo_da_borda(valor: Texto) -> Estilo\nfunção Estilo.estilo_da_fonte(valor: Texto) -> Estilo\nfunção Estilo.estilo_da_lista(valor: Texto) -> Estilo\nfunção Estilo.eventos_do_ponteiro(valor: Texto) -> Estilo\nfunção Estilo.exibição(valor: Texto) -> Estilo\nfunção Estilo.família_da_fonte(valor: Texto) -> Estilo\nfunção Estilo.filtro_de_fundo(valor: Texto) -> Estilo\nfunção Estilo.flexível(valor: Texto) -> Estilo\nfunção Estilo.fundo(valor: Texto) -> Estilo\nfunção Estilo.imagem_de_fundo(valor: Texto) -> Estilo\nfunção Estilo.inferior(valor: Texto) -> Estilo\nfunção Estilo.justificar_a_si(valor: Texto) -> Estilo\nfunção Estilo.justificar_conteúdo(valor: Texto) -> Estilo\nfunção Estilo.largura(valor: Texto) -> Estilo\nfunção Estilo.largura_da_borda(valor: Texto) -> Estilo\nfunção Estilo.largura_máxima(valor: Texto) -> Estilo\nfunção Estilo.largura_mínima(valor: Texto) -> Estilo\nfunção Estilo.linhas_da_grade(valor: Texto) -> Estilo\nfunção Estilo.margem(valor: Texto) -> Estilo\nfunção Estilo.margem_direita(valor: Texto) -> Estilo\nfunção Estilo.margem_esquerda(valor: Texto) -> Estilo\nfunção Estilo.margem_inferior(valor: Texto) -> Estilo\nfunção Estilo.margem_superior(valor: Texto) -> Estilo\nfunção Estilo.margem_vertical(valor: Texto) -> Estilo\nfunção Estilo.números_da_fonte(valor: Texto) -> Estilo\nfunção Estilo.opacidade(valor: Texto) -> Estilo\nfunção Estilo.ordem(valor: Texto) -> Estilo\nfunção Estilo.peso_da_fonte(valor: Texto) -> Estilo\nfunção Estilo.posicionar_itens(valor: Texto) -> Estilo\nfunção Estilo.posição(valor: Texto) -> Estilo\nfunção Estilo.posição_do_fundo(valor: Texto) -> Estilo\nfunção Estilo.posição_do_objeto(valor: Texto) -> Estilo\nfunção Estilo.preenchimento(valor: Texto) -> Estilo\nfunção Estilo.preenchimento_direito(valor: Texto) -> Estilo\nfunção Estilo.preenchimento_esquerdo(valor: Texto) -> Estilo\nfunção Estilo.preenchimento_inferior(valor: Texto) -> Estilo\nfunção Estilo.preenchimento_superior(valor: Texto) -> Estilo\nfunção Estilo.proporção(valor: Texto) -> Estilo\nfunção Estilo.quebra_de_palavra(valor: Texto) -> Estilo\nfunção Estilo.quebra_flexível(valor: Texto) -> Estilo\nfunção Estilo.raio_da_borda(valor: Texto) -> Estilo\nfunção Estilo.repetição_do_fundo(valor: Texto) -> Estilo\nfunção Estilo.seleção_do_usuário(valor: Texto) -> Estilo\nfunção Estilo.sombra_da_caixa(valor: Texto) -> Estilo\nfunção Estilo.sombra_do_texto(valor: Texto) -> Estilo\nfunção Estilo.tamanho_da_fonte(valor: Texto) -> Estilo\nfunção Estilo.tamanho_do_fundo(valor: Texto) -> Estilo\nfunção Estilo.topo(valor: Texto) -> Estilo\nfunção Estilo.transbordo(valor: Texto) -> Estilo\nfunção Estilo.transbordo_do_texto(valor: Texto) -> Estilo\nfunção Estilo.transbordo_horizontal(valor: Texto) -> Estilo\nfunção Estilo.transbordo_vertical(valor: Texto) -> Estilo\nfunção Estilo.transformação(valor: Texto) -> Estilo\nfunção Estilo.transformação_do_texto(valor: Texto) -> Estilo\nfunção Estilo.transição(valor: Texto) -> Estilo\nfunção Estilo.visibilidade(valor: Texto) -> Estilo\nfunção Estilo.dentro_de(classe_pai: Texto, classe_filha: Texto, estilo: Estilo) -> Estilo\nfunção Estilo.dentro(classe_filha: Texto, estilo: Estilo) -> Estilo\nfunção Estilo.pairando(estilo: Estilo) -> Estilo\nfunção Estilo.com_foco(estilo: Estilo) -> Estilo\nfunção Estilo.antes(estilo: Estilo) -> Estilo\nfunção Estilo.depois(estilo: Estilo) -> Estilo\nfunção Estilo.legado(declarações: Mapa<Texto, Texto>) -> Estilo\nfunção Estilo.com_declaracao_legada(propriedade: Texto, valor: Texto) -> Estilo\nfunção Estilo.para_css() -> Texto\nfunção Interação.alternar_classe(botão: Texto, alvo: Texto, classe: Texto) -> Interação\nfunção Interação.mostrar_e_ocultar(botão: Texto, alvo: Texto) -> Interação\nfunção Interação.contador(botão: Texto, alvo: Texto, inicial: Inteiro) -> Interação\nfunção Interação.mostrar_mensagem(formulário: Texto, alvo: Texto, mensagem: Texto) -> Interação\nfunção Interação.filtrar_lista(campo: Texto, lista: Texto) -> Interação\nfunção Interação.alternar_tema(botão: Texto) -> Interação\nfunção Interação.para_javascript() -> Texto\nfunção valor.para_json() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_xml() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_yaml() -> Resultado<Texto, ErroDeDado>\nfunção Tipo.de_json(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_xml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_yaml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Consulta.campo(nome: Texto) -> Consulta\nfunção Consulta.campo_com(nome: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.quando(construtor: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.analisar(texto: Texto)\n    -> Resultado<Lista<Consulta>, ErroDeConsulta>\nfunção Consulta.para_texto() -> Texto\nfunção Consulta.nome() -> Texto\nfunção registro_ou_variante.consultar(seleções: Lista<Consulta>)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_texto(consulta: Texto)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_com_variáveis(\n    seleções: Lista<Consulta>, variáveis: Mapa<Texto, Inteiro>)\n    -> Resultado<Texto, ErroDeConsulta>\ntipo ErroDeDado = variantes {\n  FormatoInválido(Texto), CampoAusente(Texto),\n  CampoDesconhecido(Texto), TipoDiferente(Texto),\n  ForaDoIntervalo(Texto), Duplicado(Texto),\n  NãoRepresentável(Texto)\n}\ntipo ErroDeConsulta = variantes {\n  FormatoInválido(Texto), CampoDesconhecido(Texto),\n  SeleçãoAusente(Texto), SeleçãoIndevida(Texto),\n  ArgumentoDesconhecido(Texto), ArgumentoInválido(Texto),\n  ConstrutorDesconhecido(Texto)\n}\nfunção PedidoDoServiço.de(método: Texto, caminho: Texto, corpo: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.com_consulta(consulta: Mapa<Texto, Texto>) -> PedidoDoServiço\nfunção PedidoDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.método() -> Texto\nfunção PedidoDoServiço.caminho() -> Texto\nfunção PedidoDoServiço.corpo() -> Texto\nfunção PedidoDoServiço.consulta(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.parâmetro(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.cabeçalho(nome: Texto) -> Opcional<Texto>\nfunção RespostaDoServiço.json(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.texto(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.página(página: Página) -> RespostaDoServiço\nfunção RespostaDoServiço.erro(estado: Inteiro, mensagem: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.estado() -> Inteiro\nfunção RespostaDoServiço.corpo() -> Texto\nfunção RespostaDoServiço.tipo_de_conteúdo() -> Texto\nfunção RotaDoServiço.obter(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.enviar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.substituir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.apagar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.corrigir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.método() -> Texto\nfunção RotaDoServiço.caminho() -> Texto\nfunção ServiçoDeRede.de(rotas: Lista<RotaDoServiço>) -> ServiçoDeRede\nfunção ServiçoDeRede.atender(pedido: PedidoDoServiço) -> RespostaDoServiço\nfunção ServiçoDeRede.quantidade_rotas() -> Inteiro\nfunção Servidor.servir(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.servir_uma(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.falso() -> Servidor\ntipo ErroDeServidor = variantes {\n  PortaEmUso(Inteiro), PortaInválida(Inteiro),\n  FalhaDoSistema(Texto)\n}\nfunção Elemento.tela(identificador: Texto, rótulo: Texto,\n    largura: Inteiro, altura: Inteiro) -> Elemento\nfunção Jogo.coleta(título: Texto, largura: Inteiro,\n    altura: Inteiro, alvos: Inteiro, segundos: Inteiro) -> Jogo\nfunção Jogo.com_cores(fundo: Cor, jogador: Cor, alvo: Cor) -> Jogo\nfunção Jogo.com_velocidade(velocidade: Inteiro) -> Jogo\nfunção Jogo.título() -> Texto\nfunção Jogo.largura() -> Inteiro\nfunção Jogo.altura() -> Inteiro\nfunção Jogo.alvos() -> Inteiro\nfunção Jogo.segundos() -> Inteiro\nfunção Interação.jogo(jogo: Jogo, tela: Texto, placar: Texto,\n    mensagem: Texto) -> Interação\nfunção Jogo.labirinto(título: Texto, largura: Inteiro,\n    altura: Inteiro, mapa: Lista<Texto>) -> Jogo\nfunção Jogo.gênero() -> Texto\nfunção Jogo.mapa() -> Lista<Texto>\n\n## Catálogo de erros e avisos\n- APR001 arquivo não é UTF-8 válido ou tem BOM\n- APR002 caractere de controle cru em literal `Texto\n- APR003 literal `Inteiro` fora do intervalo de 64 bits\n- APR004 literal `Decimal` além de 38 dígitos significativos\n- APR005 literal numérico mal formado (ponto decimal inglês, agrupamento torto), com correção\n- APR006 concordância da escala errada (`1 milhões`, `2 milhão`), com correção\n- APR007 argumento de linha de comando não é UTF-8 válido, recusado pelo hospedeiro\n- APR101 ponto e vírgula ou símbolo que a linguagem não tem\n- APR102 palavra-chave usada como identificador\n- APR103 comparação encadeada\n- APR104 construção fora da gramática, com o esperado nomeado\n- APR201 importe` de nome não declarado `público\n- APR202 módulo importado não encontrado\n- APR203 ciclo de importação\n- APR204 nome repetido ou sombreamento no mesmo escopo\n- APR205 redeclaração de nome reservado do núcleo\n- APR206 importação não usada\n- APR207 nome não declarado, com sugestão quando houver próximo\n- APR301 registro literal sem campo obrigatório\n- APR302 registro literal com campo repetido ou desconhecido\n- APR303 construtor de variante sem tipo conhecido nem qualificação\n- APR304 tipo` sem `registro`, `variantes` ou `distinto\n- APR305 anotação de tipo diferente do valor inicial\n- APR306 condição que não é `Lógico\n- APR307 igualdade ou comparação entre tipos diferentes ou sem igualdade\n- APR308 operador sobre tipo que não o aceita\n- APR309 operação do tipo interno sobre `distinto\n- APR310 função guardada onde a v0.1 não permite\n- APR311 tente` com tipo de erro diferente do retorno da função\n- APR312 tente` sobre valor que não é `Resultado` nem `Opcional\n- APR313 tente` fora de função\n- APR314 ramos de `se` ou braços de `caso` com tipos diferentes\n- APR315 chave repetida em mapa literal\n- APR316 método inexistente, com sugestão do nome mais próximo\n- APR317 ordenar` sobre elemento não comparável\n- APR318 argumento com tipo diferente do parâmetro\n- APR319 quantidade de argumentos diferente da assinatura\n- APR320 resultado(...)` sobre expressão não numérica ou aninhado\n- APR321 para cada` sobre tipo não iterável (só `Lista`, `Intervalo` e `Grade`)\n- APR401 capacidade guardada, devolvida, posta em coleção ou forjada\n- APR402 efeito sem capacidade declarada como parâmetro\n- APR403 capacidade falsa fora de bloco `teste\n- APR404 principal` ausente no `executar`, repetida ou com parâmetro que não é capacidade\n- APR501 caminho de função sem `retorne\n- APR502 valor descartado, incluindo `Resultado` e `Opcional` ignorados\n- APR503 verifique` fora de `teste` ou com expressão que não é `Lógico\n- APR504 atribuição a quem não é `variável` local\n- APR505 seja`, `variável` ou parâmetro não usado\n- APR506 caso` não exaustivo, listando o que falta\n- APR507 função anônima capturando `variável\n- APR508 braço de `caso` inalcançável\n- APR509 pare` ou `continue` fora de `para cada\n- APR601 conta fora de `resultado(...)` estourou ou dividiu por zero\n- APR602 pilha esgotada por recursão sem fim\n- APR603 construção fora do subconjunto do gerador nativo, com o limite nomeado (seção 9.6)\n- APR901 nome fora da convenção da seção 2.3\n- APR902 coleção com nome no singular ou item com nome no plural\n\n## Correspondência inglês -> Aprumo por contexto\nSinônimo em inglês cai no mesmo equivalente; mesma palavra\nem outro contexto pode ter outro equivalente.\n- fn / function / def -> função\n- let / const -> seja — constante; imutável por padrão\n- var / mut -> variável — só local, nunca global\n- return -> retorne\n- if -> se\n- else -> senão — obrigatório: se é expressão\n- match / switch -> caso — exaustivo, conferido pelo compilador\n- try -> tente — propagate, ? operator; propaga Resultado/Opcional, não é exceção\n- module -> módulo\n- import / use -> importe — sempre nomeado, sem curinga\n- type -> tipo\n- struct / record / class -> registro — data only; sem herança, sem método escondido\n- enum / union / sum type -> variantes\n- newtype / distinct type -> distinto\n- public / export -> público\n- private -> (padrão, sem palavra) — o que não é público já é privado\n- test -> teste\n- assert -> verifique\n- main -> principal — declara as capacidades que o hospedeiro entrega\n- true -> verdadeiro\n- false -> falso\n- and -> e\n- or -> ou\n- not -> não\n- scope -> escopo — concorrência estruturada, fase 2\n- spawn -> dispare — só dentro de escopo, nada solto\n- await -> aguarde\n- async -> (sem palavra) — sem coloração assíncrona: tarefa mora no escopo\n- string / str -> Texto\n- int / integer -> Inteiro\n- float / double -> Flutuante — nunca para dinheiro\n- decimal / money -> Decimal\n- bool / boolean -> Lógico\n- bytes / bytearray -> Octetos\n- date / datetime -> Data\n- duration -> Duração\n- unit / void / NoneType -> Unidade\n- list / array / vec -> Lista\n- map / dict / hashmap -> Mapa\n- set -> Conjunto\n- option / maybe / optional -> Opcional\n- result / either -> Resultado\n- some -> Algum\n- none / null / nil / undefined -> Nenhum — só dentro de Opcional; nulo solto não existe\n- ok -> Certo\n- err / error value -> Erro\n- exception / throw / raise -> (não existe) — tradução literal: exceção; conceito recusado, erro esperado é Resultado\n- exception / exemption -> exceção — tipo variantes com ExceçãoPara(Admin), tratada no caso\n- exception / unless -> se / caso — em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção\n- any / dynamic -> (não existe) — tipo sempre declarado ou inferido com nome; dado de intercâmbio é tipado pelo registro, mapa solto não entra (7.17)\n- filesystem read / fs read -> LeituraDeArquivos\n- filesystem write / fs write -> EscritaDeArquivos\n- network / http client -> Rede\n- clock / time source -> Relógio\n- random / rng -> Aleatório\n- environment variables / env -> Ambiente\n- logger / log -> Diário — registrar/avisar no diário de eventos\n- command line arguments / argv / args -> Argumentos — Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste\n- fake / mock / stub -> falsa — capability; ex.: LeituraDeArquivos.falsa([...]) em teste\n- capability narrowing / restrict -> restrita_a\n- read_text / read_file -> ler_texto\n- write_text / write_file -> escrever_texto\n- trim / strip -> aparar\n- length / size / count / len -> quantidade — um nome só para os quatro sinônimos\n- split -> separar\n- join -> juntar\n- contains / includes -> conter\n- keys -> chaves\n- values -> valores\n- get -> obter — map; devolve Opcional, nunca nulo\n- parse -> analisar — devolve Resultado\n- format -> para_texto — value to text\n- map -> transformar — transform each\n- filter -> filtrar\n- reduce / fold -> reduzir\n- find / search -> buscar — devolve Opcional\n- sort -> ordenar\n- first / head -> primeiro — devolve Opcional\n- last -> último — devolve Opcional\n- is_empty -> está_vazio\n- push / append / add -> acrescentar — devolve coleção nova, não muta\n- remove / delete -> remover — devolve coleção nova\n- now -> agora — clock\n- today -> hoje\n- choose / pick -> escolher — random\n- shuffle -> embaralhar\n- seed -> semente — random\n- rename -> mudar_nome — file; renomear não está no dicionário; composto verbo_objeto\n- exists -> existe — file\n- path -> caminho\n- folder / directory -> pasta\n- file -> arquivo\n- check -> aprumo verificar — command\n- format -> aprumo formatar — command\n- test -> aprumo testar — command\n- run -> aprumo executar — command\n- context pack for AI -> aprumo contexto — gramática + assinaturas + esta correspondência, num arquivo só\n- api listing -> aprumo api\n- checked arithmetic -> resultado(...) — dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto\n- decimal literal -> 19_90 — sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00\n- scientific notation / exponent notation -> número com escala (64 milhões, 1_5 bilhões) — mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7\n- percent / percentage -> 10% — literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)\n- vocabulary restriction / allowlist arguments -> restritos_ao_vocabulario — canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado\n- synonym -> sinônimo — do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação\n- acronym / abbreviation -> abreviação — forma declarada ou prefixo único de pelo menos três letras\n- build profile / release mode -> --perfil rapido / --perfil arvore — bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica\n- generational handle / version stamp -> bilhete — geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada\n- sin -> seno — Flutuante, ângulo em radiano: x.seno()\n- cos -> cosseno — Flutuante, ângulo em radiano: x.cosseno()\n- tan -> tangente — Flutuante, ângulo em radiano: x.tangente()\n- asin -> arco_seno — fora de [-1, 1] devolve não-número\n- acos -> arco_cosseno — fora de [-1, 1] devolve não-número\n- atan -> arco_tangente\n- atan2 -> arco_tangente2 — y.arco_tangente2(x), quadrante pelos sinais\n- exp -> exponencial — grande demais devolve infinito\n- log / ln -> logaritmo — natural; log(0) é -infinito, negativo é não-número\n- log10 -> logaritmo10\n- log2 -> logaritmo2\n- pow -> potência — base.potência(expoente); inválida devolve não-número\n- sqrt -> raiz_quadrada — negativo devolve não-número\n- cbrt -> raiz_cúbica — aceita negativo\n- hypot -> hipotenusa — a.hipotenusa(b), sem estouro intermediário\n- abs -> absoluto — Flutuante e Inteiro; Inteiro no menor valor é estouro definido\n- sign / signum -> sinal — mesmo tipo: -1, zero ou 1\n- min -> mínimo — dois valores; Flutuante propaga não-número\n- max -> máximo — dois valores; Flutuante propaga não-número\n- clamp -> limitar — x.limitar(mínimo, máximo)\n- floor -> piso — devolve Flutuante\n- ceil -> teto — devolve Flutuante\n- round -> arredondar — meio-para-par, documentado; devolve Flutuante\n- trunc -> truncar — em direção a zero; devolve Flutuante\n- fract -> fração — parte fracionária com o sinal do valor\n- euclidean modulo / rem_euclid -> módulo_euclidiano — resto nunca negativo; Inteiro e Flutuante\n- lerp -> interpolar — Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola\n- smoothstep -> passo_suave — Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]\n- pi -> Flutuante.pi() — constante nomeada sem capacidade; nunca aproximação digitada\n- tau -> Flutuante.tau() — exatamente o dobro de pi em double\n- Euler\'s number -> Flutuante.e() — constante nomeada; e sozinho é a conjunção da língua\n- golden ratio -> Flutuante.proporção_áurea() — (1 + raiz(5)) / 2 em double\n- infinity -> Flutuante.infinito() — valor especial de Flutuante, sem capacidade\n- NaN -> Flutuante.não_número() — diferente de si mesmo; domínio inválido devolve direto\n- is_finite -> é_finito\n- is_infinite -> é_infinito\n- is_nan -> é_não_número\n- to_float / as f64 -> para_flutuante — Inteiro/Decimal para Flutuante: double mais próximo, escrito no código\n- float to int conversion -> para_inteiro — Flutuante para Inteiro: trunca e devolve Resultado\n- float to decimal conversion -> para_decimal — Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado\n- for each / for loop -> para cada — uma forma só; com índice: para cada nome, índice em coleção\n- break -> pare — só dentro de para cada; fora é APR509\n- continue -> continue — só dentro de para cada; fora é APR509\n- range -> Intervalo — Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro\n- enumerate -> para cada nome, índice em — enumerar é a forma com índice do para cada, sem método concorrente\n- zip -> (sem método) — parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par\n- grid / matrix -> Grade — Grade<T> largura × altura, ordem de leitura; para cada entrega linha\n- slice -> fatiar — índices presos ao intervalo da lista (clamp), nunca quebra\n- reverse -> inverter — devolve lista nova\n- concat -> concatenar — devolve lista nova\n- generate -> gerar — Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)\n- repeat -> repetir — Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia\n- insert -> inserir — fora de 0 até a quantidade devolve Nenhum\n- neighbors -> vizinhos — 4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo\n- width -> largura — Grade.largura()\n- height -> altura — Grade.altura()\n- step -> passo — Intervalo.com_passo(início, fim, passo); passo zero é vazio\n- color -> Cor — canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa\n- alpha -> alfa — alfa reto 0-255; sobre(fundo) compõe, com_alfa troca\n- gradient -> Gradiente — linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)\n- gradient stop / color stop -> Parada — Parada.de(posição, cor)\n- point -> Ponto — posição x/y Flutuante; y para baixo na tela\n- vector -> Vetor — deslocamento x/y; comprimento, normalizar, girar\n- transform / affine transform -> Transformação — identidade, transladar, girar, escalar, cisalhar, compor, aplicar\n- image / canvas / bitmap -> Imagem; na página, Elemento.tela (canvas do jogo, 7.19) — grade de Cor desenhável; desenho devolve imagem nova em lote\n- draw / paint / render -> desenhar — métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono\n- line / stroke -> linha — Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas\n- rectangle / rect -> retângulo — preenchido; retângulo_contorno é a moldura\n- circle -> círculo — preenchido; círculo_contorno é o anel\n- ellipse -> elipse — centro, raio_x, raio_y, rotação em radiano\n- polygon -> polígono — preenchido pela regra par-ímpar; triângulo é o caso de três pontos\n- antialiasing / coverage / supersampling -> cobertura — superamostragem fixa 4x4, alfa efetivo = alfa × cobertura\n- fill -> preencher — compõe alfa sobre o já pintado, não substitui\n- outline / stroke (shape) -> contorno — retângulo_contorno e círculo_contorno\n- noise / value noise / fbm -> Ruído — Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico\n- hash / hashCode -> selo — hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico\n- crc / crc32 / checksum -> crc32 — Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem\n- deflate / compress / zlib -> comprimir — formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão\n- inflate / decompress / unzip -> descomprimir — teto de 256 MiB contra bomba de descompressão\n- png / encode png / save png -> para_png — Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos\n- read file / readFile -> ler_texto — LeituraDeArquivos.ler_texto, caminho relativo restrito\n- write file / writeFile -> escrever_texto — EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG\n- random float / random() -> flutuante — Aleatório.flutuante() em [0,1) determinístico da semente\n- bitwise and / & -> e_bits — bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits\n- shift left / << -> deslocar_esquerda — deslocar_direita é aritmético; fora de 0-63 é definido\n- hex / to hex -> para_hexadecimal — Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo\n- big-endian / byte order -> maior_primeiro — maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian\n- length / magnitude / norm (vector) -> comprimento — Vetor.comprimento(); quantidade continua sendo o tamanho de coleção\n- angle / radians -> ângulo — ângulo sempre em radiano; grau não tem forma canônica\n- blend mode -> Mistura — modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto\n- blend -> misturar — Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)\n- light / directional light -> Luz — Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz\n- material / PBR material -> Material — Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)\n- shade / lighting -> sombrear — Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência\n- canvas builder / batch drawing -> MontadorDeImagem; jogo de coleta: Jogo.coleta + Interação.jogo (7.19) — montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade\n- freeze / build -> congelar — MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável\n- blur -> desfocar — Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa\n- glow / bloom -> brilho — Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância\n- tone mapping -> mapear_tom — Imagem.mapear_tom(exposição, contraste, saturação) fílmico\n- vignette -> vinheta — Imagem.vinheta(força, suavidade) por distância ao centro\n- fog / atmospheric perspective -> névoa — Imagem.névoa(cor, força, base): véu em passo suave até o chão\n- bump mapping -> iluminar_relevo — Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído\n- noise texture -> textura_ruído — Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo\n- luminance -> luminância — Cor.luminância() Rec. 709 sobre canal normalizado\n- iridescence -> iridescente — Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel\n- domain warping -> fbm_torcido — Ruído.fbm_torcido(x, y, oitavas, torção) determinístico\n- ridged noise -> crista — Ruído.crista em [-1,1]; turbulência é |fbm| mapeado\n- foreign function interface / FFI -> a intérprete — categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)\n- dynamic library / shared library -> BibliotecaEstrangeira — aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção\n- symbol / exported function -> declarar — biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado\n- function signature / prototype -> assinatura — declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos\n- handle -> bilhete — posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada\n- null pointer -> Nenhum — retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo\n- out parameter -> célula — ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação\n- buffer -> memória — ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa\n- struct layout / field offset -> planta estrangeira — deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado\n- calling convention / ABI -> assinatura declarada — a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada\n- callback -> fora nomeado — callback estrangeiro não entrou na fatia 17; contorção é cliente extern "C" sem callback\n- variadic function -> fora nomeado — variádica não entrou; declare a forma fixa que a negociação usa\n- exception (foreign) -> Resultado — estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado\n- wrapper / binding -> intérprete — módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele\n- enhance / sharpen / blur (image filter) -> efeito pronto — produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo\n- scene -> Cena — cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova\n- render / ray tracing -> Cena.renderizar — traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas\n- camera / field of view -> Câmera.de — posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]\n- geometry / solid -> Forma — sólido fechado por construtor; forma inválida nunca é acertada pelo raio\n- sphere -> Forma.esfera — centro, raio e superfície\n- ellipsoid -> Forma.elipsoide — centro, raios por eixo e superfície; copa e corpo nascem daqui\n- box -> Forma.caixa — caixa alinhada aos eixos: centro e meias-medidas\n- plane / ground plane -> Forma.plano — plano infinito por ponto e normal; chão da cena\n- cylinder -> Forma.cilindro — cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore\n- triangle / mesh face -> Forma.triângulo — triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado\n- texture (procedural) -> Textura — textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa\n- surface / shader -> Superfície — material + textura; albedo é cor da textura multiplicada pela cor_base do material\n- bump mapping / normal perturbation -> Material.relevo — gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore\n- point light -> Luz3.pontual — atenua com intensidade/(1+0,05·d²)\n- directional light (3D) -> Luz3.direcional — direção da superfície para a luz, sem atenuação\n- ambient light -> Luz3.ambiente — soma sem direção, além da base fixa de 5% do albedo\n- shadow ray / cast shadow -> sombra projetada — raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz\n- reflection bounce -> rebote de reflexo — raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade\n- albedo / diffuse color -> albedo — cor da textura × cor_base do material, canal a canal\n- vector3 / point3 -> Vetor3 / Ponto3 — deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor\n- mesh -> Forma.malha — vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado\n- vertex / index buffer -> vértices / triângulos — dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia\n- smooth normal / vertex normal -> normal suave — calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo\n- winding order -> ordem anti-horária de fora — é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa\n- group / object / prefab -> Forma.grupo — objeto reutilizável definido uma vez: várias formas e malhas como um valor só\n- instance / transform (position rotation scale) -> Forma.transformada — instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta\n- latent space / weights (generative model) -> saber latente nos pesos — o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo\n- transmission / refraction (glass) -> Material.vidro / transmissão — o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel\n- subsurface scattering (skin) -> Material.pele / subsuperfície — difusa abraça além do terminador e luz de trás vaza pela borda\n- anisotropy (hair, brushed metal) -> Material.cabelo / anisotropia — brilho estica ao longo da tangente, não ponto redondo\n- fabric / cloth material -> Material.tecido — fosco, relevo alto, subsuperfície leve\n- worn metal / roughness map look -> Material.metal_gasto — metal com rugosidade e relevo de desgaste\n- physical material / PBR material -> Material.físico — rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado\n- area light / soft shadow -> Luz3.área — janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos\n- depth of field / aperture / focal distance -> Câmera.fotográfica — abertura e foco: amostras no disco da lente convergem no plano de foco\n- overlay / composite layer -> Imagem.sobrepor — camada com deslocamento e opacidade sobre o render\n- text rendering / bitmap font -> Imagem.texto — fonte 5x7 embutida como dado para ficha miúda; título com arquivo usa Imagem.texto_fonte (fatia 22), sem arquivo Imagem.texto_vetorial (fatia 21)\n- bounding sphere (acceleration) -> esfera envolvente — malha, grupo e transformada cortam o raio antes de testar cada triângulo\n- video / movie -> Vídeo — quadros + ritmo como dado, ritmo preso em 1-60\n- frame -> quadro — imagem de um instante; cena é função do tempo\n- frame rate / fps -> quadros_por_segundo — ritmo do vídeo como dado declarado\n- animation / animate -> animação por tempo — quadro calculado de t: posição, rotação, escala, luz e câmera\n- easing / ease in-out -> suavizar — parte.suavizar() é suavização cúbica presa em 0-1\n- GIF encoding -> Vídeo.para_gif — GIF89a nosso: paleta adaptativa de 255 cores + índice transparente, diferença entre quadros recortada na caixa do que mudou, pontilhamento, LZW próprio\n- dithering (Floyd-Steinberg) -> pontilhamento — erro de cor distribuído aos vizinhos, determinístico\n- loop (video) -> laço infinito — GIF repete sem fim pelo bloco NETSCAPE\n- motion blur -> borrão de movimento — fora nomeado: contorno é subquadros misturados\n- keyframe / timeline -> quadro-chave / linha do tempo — fora nomeado nesta fatia; tempo é número do programa\n- vector font / stroke font -> Imagem.texto_vetorial — fonte de traços como dado da linguagem, acento pt-BR desenhado; (texto, x, y, tamanho, peso, espaçamento, cor), y é o topo da caixa alta\n- measure text / text width -> Imagem.largura_texto_vetorial — método do tipo: largura total com espaçamento, para centrar antes de desenhar\n- font weight / bold -> peso — em texto_vetorial é espessura do traço como fração do tamanho (0,13 normal, 0,20 pesado); em Fonte o peso é o arquivo (Archivo 400/700/900 são três valores)\n- letter-spacing / tracking -> espaçamento — acréscimo entre glifos em pontos em texto_vetorial, pode ser negativo\n- antialiasing / coverage -> cobertura suave — texto vetorial, arredondado e cartão por distância; texto_fonte por superamostragem 4x4 com máscara de subamostras\n- ease-in -> suavizar_entrada — parte ao cubo, presa em 0-1: começa devagar\n- ease-out -> suavizar_saída — 1-(1-parte) ao cubo, presa em 0-1: termina devagar\n- ease-in-out (cubic) -> suavizar_entrada_saída — cúbica dos dois lados, presa em 0-1\n- linear gradient (vertical) -> Imagem.gradiente_vertical — preenche a imagem de cima para baixo compondo sobre o fundo; gradiente_retângulo faz num retângulo\n- rounded rectangle / border-radius -> Imagem.retângulo_arredondado — forma pela distância com sinal, raio preso à metade do menor lado\n- card / drop shadow / box-shadow -> Imagem.cartão — arredondado com sombra suave deslocada para baixo; alfa da cor da sombra manda\n- crossfade / dissolve transition -> Imagem.transicionar — mistura cruzada ponto a ponto com parte presa em 0-1; fora da outra vale transparente\n- adaptive palette / median cut quantization -> paleta adaptativa — 255 cores por corte mediano determinístico sobre amostra dos quadros no para_gif, índice 255 reservado ao transparente, substituindo o cubo fixo 3-3-2\n- frame differencing / disposal method -> diferença entre quadros (partes do Vídeo e recorte do GIF, 7.13) — só o recorte do que mudou fica guardado; fundo parado não acumula\n- font / typeface -> Fonte — fonte TTF validada como valor; octetos como dado, arquivo lido pela capacidade (fatia 22, seção 7.15)\n- load font / font file / TrueType / TTF -> Fonte.de — Fonte.de(octetos) -> Resultado<Fonte, ErroDeFonte>; parser nosso cmap formato 4 e glyf simples/composto, validação inteira na carga\n- outline font / filled glyph / text with font -> Imagem.texto_fonte — (fonte, texto, x, y, tamanho, cor); (x, y) é a origem da linha de base, tamanho é o corpo (em) em pontos; montador tem o mesmo comando devolvendo Unidade\n- measure text with font / advance width -> Fonte.largura — fonte.largura(texto, tamanho) soma avanços de hmtx vezes a escala, para centrar antes de desenhar\n- baseline -> linha de base — y de texto_fonte é a linha de base, não o topo da caixa alta como em texto_vetorial\n- ascender / descender / line height -> Fonte.ascendente / Fonte.descendente / Fonte.altura_linha — métricas do hhea em pontos no tamanho dado; descendente é profundidade positiva abaixo da base\n- units per em / em size / font size -> Fonte.unidades_por_em / tamanho — escala do desenho é tamanho dividido por unidades_por_em\n- glyph / composite glyph -> glifo / glifo composto — composto monta componente com escala, matriz 2x2, encaixe por ponto e métrica emprestada; quantidade em fonte.quantidade_glifos()\n- .notdef / missing glyph / tofu -> glifo 0 — código sem mapa usa o .notdef da própria fonte com o avanço dele; na Archivo é vazio, avança e não pinta\n- kerning / hinting / shaping / ligature -> fora nomeado (7.15) — avanço é só o de hmtx; sem ajuste de par, sem ajuste à grade e sem modelagem de texto; acento pré-composto é glifo do arquivo\n- CFF / OpenType OTTO / variable font / font collection -> ErroDeFonte.FormatoNãoAceito — contorno cúbico, coleção ttcf e cmap sem formato 4 são erro nomeado na carga, nunca quebra\n- web page / page -> Página — página web como dado imutável; HTML/CSS/JS são saída gerada (7.16)\n- element / DOM node -> Elemento — construtor fechado: cabeçalho, navegação, seção, cartão, formulário; sem HTML solto\n- stylesheet / style declarations -> Estilo — declarações como dado seguro; fora da forma segura é descartada na geração\n- event listener / click handler -> Interação — comportamento fechado por construtor; sem JavaScript livre\n- header -> Elemento.cabeçalho\n- nav / navigation -> Elemento.navegação — com aria-label gerado\n- main -> Elemento.conteúdo_principal — um por página, por desenho do programa\n- section -> Elemento.seção — identificador + filhos\n- footer -> Elemento.rodapé\n- heading / h1-h6 -> Elemento.título — nível preso em 1-6\n- paragraph -> Elemento.parágrafo — texto escapado na geração\n- link / anchor / href -> Elemento.ligação — destino perigoso vira #\n- button -> Elemento.botão — texto + identificador para a Interação\n- image / img / alt text -> Elemento.imagem — alternativo obrigatório por assinatura\n- list / ul / li -> Elemento.lista\n- card / article -> Elemento.cartão — article com título e texto\n- form -> Elemento.formulário\n- input / form field / label -> Elemento.campo — rótulo ligado por for/id; tipo em português (correio, senha, número)\n- textarea -> Elemento.área_de_texto\n- class / className -> com_classe — devolve Elemento novo; classe só com letra, dígito, hífen, sublinhado\n- id / identifier -> com_identificador\n- inline style -> Elemento.com_estilo — estilo como dado no elemento\n- CSS rule / selector -> Página.com_estilo — classe + Estilo viram regra na folha gerada\n- theme / color scheme / dark mode -> Página.com_tema / Interação.alternar_tema — tema é Cor da casa; alternar troca data-tema claro/escuro\n- responsive design / media query -> folha gerada responsiva — grade auto-fit, clamp e @media de tela estreita nascem na para_css; consulta nomeada pelo programa é fatia futura\n- flexbox / grid layout -> cabeçalho flexível / classe grade — layout da folha gerada; eixo nomeado em português é fatia futura\n- toggle class -> Interação.alternar_classe — com aria-expanded\n- counter -> Interação.contador\n- submit handler / preventDefault -> Interação.mostrar_mensagem — mensagem sem recarregar, role=status\n- live filter / search filter -> Interação.filtrar_lista — filtra li ao digitar\n- render to HTML / innerHTML -> para_html — gera documento inteiro escapado; innerHTML solto não existe\n- fetch / HTTP request -> fora nomeado (7.16) — rede no navegador não entrou; Rede é capacidade do hospedeiro, servidor é Servidor/ServiçoDeRede (7.18)\n- server / routes -> Servidor (capacidade) + ServiçoDeRede/RotaDoServiço — rota/pedido/resposta como dado; rotear puro, soquete só pela capacidade (7.18)\n- JSON -> para_json / Tipo.de_json(texto) — dado tipado pelo registro/variante declarado; analisar devolve o tipo ou ErroDeDado com caminho, nunca mapa solto (7.17)\n- XML -> para_xml / Tipo.de_xml(texto) — árvore tipada pelo esquema; DOCTYPE recusado, lógico verdadeiro/falso (7.17)\n- YAML / config file -> para_yaml / Tipo.de_yaml(texto) — subconjunto seguro; esquema decide o escalar, on/sim não viram lógico; âncora/etiqueta fora nomeados (7.17)\n- GraphQL query / schema -> Consulta + consultar/consultar_texto — seleção conferida contra registro/variante; esquema é o tipo declarado, resposta JSON só com o pedido (7.17)\n- goroutine / channel / actor / process -> escopo/dispare (reservado) — concorrência estruturada já reservada; canal/processo nomeado em português é a fatia\n- ownership / borrowing / lifetime -> posse (proposto) — Aprumo é imutável por padrão; posse explícita só onde houver recurso/mutação local\n- trait / interface / protocol -> capacidade declarada (proposto) — contrato nomeado sem herança; registro continua só dado\n- async / await / promise / future -> aguarde (reservado) — sem coloração assíncrona: tarefa mora no escopo\n- stream / observable -> fluxo (proposto) — sequência no tempo com cancelamento dentro do escopo\n- generics / type parameters -> fora nomeado (seção 13) — genérico do usuário além do núcleo continua fora por decisão\n- macro / metaprogramming -> (não existe) — recusado pelo desenho; gerador de código é ferramenta, não macro\n- exception -> (não existe) — já traduzido: erro esperado é Resultado\n- code block / pre -> Elemento.código — bloco de código escapado como dado (7.16)\n- video element -> Elemento.vídeo — vídeo com controles, origem conferida (7.16)\n- serialize / encode / marshal -> para_json/para_xml/para_yaml — codifica pelo tipo declarado; Flutuante não finito é ErroDeDado.NãoRepresentável\n- deserialize / decode / unmarshal / parse JSON -> Tipo.de_json/de_xml/de_yaml — devolve Resultado<Tipo, ErroDeDado>; campo ausente/desconhecido/repetido nomeado com caminho\n- field selection / selection set -> Consulta.campo/campo_com — seleção como dado fechado; subseleção obrigatória em campo composto\n- alias (GraphQL) -> apelido: campo — na sintaxe da consulta; campo repetido sem apelido recusa\n- inline fragment / union fragment -> ... quando Construtor { ... } — fragmento sobre variante, conferido contra os construtores do tipo\n- query variables -> consultar_com_variáveis — variável $nome só Inteiro (limite/deslocamento), entregue como Mapa<Texto, Inteiro>\n- __typename / introspection -> __tipo — nome do tipo registro/variante; introspecção além disso fora nomeada\n- request / HTTP request object -> PedidoDoServiço — método em português (obter/enviar/...), caminho, corpo, consulta, cabeçalho, parâmetro\n- response / HTTP response -> RespostaDoServiço — estado/corpo/tipo de conteúdo como dado; construtores json/texto/página/erro\n- route / endpoint / handler registration -> RotaDoServiço.obter/enviar/substituir/apagar/corrigir — GET/POST/PUT/DELETE/PATCH viram verbo português; :nome captura parâmetro\n- router / dispatch -> ServiçoDeRede.atender — roteamento puro e testável sem soquete; 404/405/500 JSON da casa\n- listen / serve / bind port -> Servidor.servir/servir_uma — capacidade: só hospedeiro entrega a real; falso só em teste; 127.0.0.1 nesta fatia\n- session / cookie -> fora nomeado (7.18) — sessão como valor com dono é fatia futura; nada de global\n- path parameter / route param -> pedido.parâmetro(nome) — segmento :nome do modelo de caminho\n- query string parameter -> pedido.consulta(nome) — consulta ?nome=valor como Mapa<Texto, Texto>\n- game (playable) -> Jogo.coleta e Jogo.labirinto (gêneros fechados, 7.19/7.20) — jogo é dado sobre a página; JS gerado, nunca escrito à mão\n- game loop / requestAnimationFrame -> laço gerado por Interação.jogo — passo de tempo limitado; lógica Aprumo no navegador espera WASM\n- keyboard input -> controles gerados do jogo (setas/WASD, P pausa, R reinicia) — sem ouvinte solto fora de Interação\n- score / timer (game) -> placar e mensagem nomeados em Interação.jogo — estado também em dataset da tela\n- pause / restart (game) -> P pausa, R reinicia, gerado por Interação.jogo — partida reproduzível: primeiro alvo fixo, demais de semente fixa\n- sprite / physics engine -> figura pré-desenhada gerada no labirinto (7.20), recortada pela profundidade; física fora nomeada — inimigo e objeto são desenho gerado ordenado por distância; sem motor de física\n- video builder / frame accumulator -> MontadorDeVídeo (Vídeo.montador + acrescentar + congelar) — fundo congelado, camada móvel compõe, só a diferença guarda\n- parallel rendering / multicore -> Vídeo.renderizar(quantidade, ritmo, quadro) — quadro é função pura do índice; hospedeiro paraleliza nos núcleos, resultado idêntico\n- static background / cached layer -> fundo congelado do MontadorDeVídeo — princípio do MontadorDeImagem/congelar() aplicado ao vídeo\n- first-person shooter / FPS -> Jogo.labirinto (primeira pessoa como dado, 7.20) — mapa em português linha a linha; raio por coluna gerado, fase e arte de quem escreve\n- raycasting -> raio por coluna gerado por Interação.jogo — DDA sobre a grade do mapa, textura procedural 64x64 amostrada por coluna, chão/teto projetados, névoa\n- level map / tile map (game) -> mapa: Lista<Texto> de Jogo.labirinto — # pedra, % metal, & pedra escura, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida\n- health / ammo / key / door (game) -> vida, munição, chave e porta no estado gerado — placar nomeado e dataset da tela; porta só abre com a chave\n- touch controls (game) -> botões de toque gerados sobre a tela — mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação\n'
 # --- fim do contexto embutido ---
 
-def gerar_contexto():
-    """Fluência embutida: imprime o contexto que a ferramenta carrega
-    consigo, sem precisar das fontes ao lado (seção 9.4)."""
-    return CONTEXTO_EMBUTIDO
+def gerar_contexto(camada="completo"):
+    """Contexto em camadas (fatia 1 do plano de 01/01/2027).
+
+    completo (padrão, idêntico ao histórico) | nucleo (regras,
+    gramática, palavras-chave, literais, tipos, erros) | biblioteca
+    (assinaturas; biblioteca:<Domínio> filtra pelo dono, ex.
+    biblioteca:Texto) | correspondencia (EN->Aprumo). Núcleo sempre;
+    biblioteca/correspondência sob demanda — 71% do completo é isso.
+    """
+    if camada in ("completo", None):
+        return CONTEXTO_EMBUTIDO
+    secoes, titulo = [], None
+    for linha in CONTEXTO_EMBUTIDO.split("\n"):
+        if linha.startswith("## "):
+            titulo = linha[3:]
+            secoes.append((titulo, [linha]))
+        elif titulo is None:
+            if not secoes: secoes.append(("", []))
+            secoes[0][1].append(linha)
+        else:
+            secoes[-1][1].append(linha)
+    def junta(nomes):
+        out = list(secoes[0][1])
+        for nome, linhas in secoes[1:]:
+            if any(nome.startswith(n) for n in nomes):
+                out += linhas
+        return "\n".join(out).rstrip() + "\n"
+    if camada in ("nucleo", "núcleo"):
+        return junta(("Regras", "Exemplos canônicos", "Gramática",
+                      "Palavras-chave",
+                      "Literais", "Tipos do núcleo",
+                      "Catálogo de erros"))
+    if camada.startswith(("cabecalho:", "cabeçalho:", "selos:",
+                            "resolver:", "resolver-selos:")):
+        # Cabeçalho só de selos (Caio, 01/01/2027): no início do
+        # código/pedido vão só os selos das requisições; a
+        # ferramenta resolve cada selo para o bloco verificado no
+        # momento do uso. Selo = sha256(fontes + bloco + conteúdo)
+        # [:12]: fonte mudou, conteúdo/selo das fontes muda e o
+        # selo velho vence (APR202), nunca resolve conteúdo novo
+        # em silêncio. `contexto cabecalho:bloco:base,bloco:...`
+        # emite só os selos; `contexto resolver:<hex>,<hex>`
+        # devolve os blocos conferidos, na ordem pedida.
+        import hashlib
+        def selo_bloco(bloco, conteudo):
+            bruto = f"{CONTEXTO_SELO}\n{bloco}\n{conteudo}"
+            return hashlib.sha256(bruto.encode()).hexdigest()[:12]
+        if camada.startswith(("cabecalho:", "cabeçalho:", "selos:")):
+            blocos = [b.strip() for b in
+                      camada.split(":", 1)[1].split(",") if b.strip()]
+            selos = [selo_bloco(b, gerar_contexto(b)) for b in blocos]
+            return (f"// selos Aprumo (fontes {CONTEXTO_SELO}): "
+                    + ", ".join(selos) + "\n")
+        pedidos = [s.strip() for s in
+                   camada.split(":", 1)[1].split(",") if s.strip()]
+        candidatos = ["bloco:base", "bloco:cabeca",
+                      "bloco:exemplo-teste", "bloco:literais",
+                      "bloco:exemplos"]
+        candidatos += [f"bloco:exemplo-{s}" for s in
+                       ("funcao", "se", "registro", "variante",
+                        "resultado", "conta", "lista",
+                        "laco-condicional", "texto", "capacidade",
+                        "erro-nomeado")]
+        donos = sorted({l.split(" ", 2)[1].split(".")[0].split("<")[0]
+                        for l in gerar_contexto("biblioteca").split("\n")
+                        if l.startswith(("função ", "tipo "))})
+        candidatos += [f"bloco:assinaturas-{d}" for d in donos]
+        indice = {}
+        for bloco in candidatos:
+            try:
+                conteudo = gerar_contexto(bloco)
+            except Diagnostico:
+                continue
+            indice[selo_bloco(bloco, conteudo)] = conteudo
+        partes = []
+        for selo in pedidos:
+            if selo not in indice:
+                raise Diagnostico(
+                    "APR202", f"selo vencido ou desconhecido: {selo} "
+                    "(a fonte mudou? peça um cabeçalho novo)",
+                    1, 1, "", arquivo="aprumo contexto")
+            partes.append(indice[selo].rstrip())
+        return "\n\n".join(partes) + "\n"
+    if camada.startswith("bloco:"):
+        # Puxada preguiçosa por bloco de tarefa (Caio, 01/01/2027):
+        # catálogo barato na abertura; cada bloco só é pedido no
+        # momento exato do uso, em lote da tarefa — nunca o
+        # contexto inteiro adiantado. bloco:catalogo lista os
+        # blocos; bloco:cabeca, bloco:exemplo-<construção>,
+        # bloco:literais, bloco:assinaturas-<Dono>, bloco:exemplos.
+        nome = camada.split(":", 1)[1]
+        cabeca = ("# Aprumo — cabeça densa\n"
+                  "Português inteiro. Tipos: Inteiro, Decimal (19_90; "
+                  "10% exato), Flutuante (2.0f), Texto, Lógico "
+                  "(verdadeiro/falso), Lista<T>, Mapa<C,V>, "
+                  "Opcional<T> (Algum/Nenhum), Resultado<T,E> "
+                  "(Certo/Erro), Unidade. Sem nulo, sem conversão "
+                  "implícita, sem sombreamento, nome não usado é "
+                  "erro. Capacidade (arquivo, diário...) só como "
+                  "parâmetro. Conta devolve número; resultado(conta) "
+                  "confere. Operadores: + - * / % == != < <= > >= "
+                  "e ou não. Campo registro.campo; lista por para "
+                  "cada/métodos. Opcional abre só com caso: caso x "
+                  "{ Algum(v) => v Nenhum => padrão }. resultado é "
+                  "palavra-chave, nunca nome de variável. "
+                  "Declarar: seja nome = valor (constante), "
+                  "variável nome = valor (muda); nunca valor nome, "
+                  "nunca nome: Tipo = valor solto.\n"
+                  "Não existe: se sem senão, tipo X registro sem =, "
+                  "último valor solto como retorno, método inventado "
+                  "(dividir/tamanho), se como comando no laço, "
+                  "ErroDeArquivo(\"…\") como construtor. Método só o "
+                  "que a biblioteca assina; na dúvida, caso/se.\n")
+        enxuto = gerar_contexto("tarefa:")
+        exemplos = enxuto[enxuto.index("## Exemplos"):
+                          enxuto.index("## Literais")]
+        literais = enxuto[enxuto.index("## Literais"):]
+        # pedaços de exemplo por construção (comentário // abre)
+        pedacos, atual = {}, None
+        slugs = [("// função:", "funcao"), ("// se é expressão", "se"),
+                 ("// registro:", "registro"),
+                 ("// variante", "variante"),
+                 ("// Resultado:", "resultado"),
+                 ("// conta conferida", "conta"),
+                 ("// lista:", "lista"),
+                 ("// laço com condição", "laco-condicional"),
+                 ("// texto:", "texto"),
+                 ("// capacidade", "capacidade"),
+                 ("// erro nomeado", "erro-nomeado")]
+        for linha in exemplos.split("\n"):
+            if linha.startswith('teste "exemplos'):
+                atual = None
+            for marca, slug in slugs:
+                if linha.startswith(marca):
+                    atual = slug
+                    pedacos[atual] = []
+            if atual:
+                pedacos[atual].append(linha)
+        if nome in ("cabeca", "cabeça"):
+            return cabeca
+        if nome == "exemplo-teste":
+            return ("// teste é bloco próprio, nunca função de teste:\n"
+                    "teste \"nome\" {\n"
+                    "  verifique dobro(3) == 6\n"
+                    "}\n")
+        if nome == "base":
+            # abertura de sessão da puxada preguiçosa: o mínimo que
+            # o modelo não sabe pedir (retorne, se/senão, forma do
+            # teste) — medido em 01/01/2027: sem base, pass@1 0/6
+            # com a função certa e o teste inventado.
+            return (cabeca + "\n" +
+                    "\n".join(pedacos["funcao"]).rstrip() + "\n\n" +
+                    "\n".join(pedacos["se"]).rstrip() + "\n\n" +
+                    gerar_contexto("bloco:exemplo-teste"))
+        if nome == "literais":
+            return literais.rstrip() + "\n"
+        if nome == "exemplos":
+            return exemplos.rstrip() + "\n"
+        if nome.startswith("exemplo-"):
+            slug = nome.split("-", 1)[1]
+            if slug in pedacos:
+                return "\n".join(pedacos[slug]).rstrip() + "\n"
+        if nome.startswith("assinaturas-"):
+            dono = nome.split("-", 1)[1]
+            assinaturas = gerar_contexto(f"biblioteca:{dono}")
+            linhas = [l for l in assinaturas.split("\n")
+                      if l.startswith(("função ", "tipo ", "}"))
+                      or (l[:1].isspace() and l.strip())]
+            if linhas:
+                return (f"## Assinaturas {dono}\n"
+                        + "\n".join(linhas) + "\n")
+        if nome in ("catalogo", "catálogo"):
+            itens = [("bloco:base", "abertura de sessão: cabeça + "
+                       "função + se/senão + forma do teste"),
+                     ("bloco:cabeca", "tipos, operadores, o que não existe"),
+                     ("bloco:exemplo-teste", "forma do bloco teste"),
+                     ("bloco:literais", "formas de literal")]
+            itens += [(f"bloco:exemplo-{s}", f"exemplo canônico: {s}")
+                      for s in pedacos]
+            itens += [("bloco:exemplos", "todos os exemplos (caro)"),
+                      ("bloco:assinaturas-<Dono>",
+                       "assinaturas só do dono pedido, ex. "
+                       "bloco:assinaturas-Texto, -Lista, -Mapa, "
+                       "-Decimal, -Inteiro, -LeituraDeArquivos")]
+            out = ["# Aprumo — catálogo de blocos (peça só o bloco "
+                   "da tarefa, no momento do uso; lote pequeno)"]
+            for bloco, desc in itens:
+                if "<" in bloco:
+                    out.append(f"- {bloco} — {desc}")
+                else:
+                    tam = len(gerar_contexto(bloco).encode())
+                    out.append(f"- {bloco} ({tam} B) — {desc}")
+            return "\n".join(out) + "\n"
+        raise Diagnostico("APR202", f"bloco desconhecido: {nome} "
+                          "(veja bloco:catalogo)",
+                          1, 1, "", arquivo="aprumo contexto")
+    if camada == "enxuto" or camada.startswith("tarefa:"):
+        # Contexto denso por tarefa (01/01/2027): exemplos canônicos
+        # + literais + regras essenciais + só as assinaturas dos
+        # domínios pedidos (tarefa:Texto,Lista). Sem regra de web,
+        # jogo, estrangeiras nem catálogo de erros: quem escreve
+        # função pequena não paga o resto da língua em tokens.
+        dominios = ([d for d in camada.split(":", 1)[1].split(",") if d]
+                    if ":" in camada else ["Texto", "Lista"])
+        cabeca = ("# Aprumo — contexto enxuto por tarefa\n"
+                  "Português inteiro. Tipos: Inteiro, Decimal (19_90; "
+                  "10% exato), Flutuante (2.0f), Texto, Lógico "
+                  "(verdadeiro/falso), Lista<T>, Mapa<C,V>, "
+                  "Opcional<T> (Algum/Nenhum), Resultado<T,E> "
+                  "(Certo/Erro), Unidade. Sem nulo, sem conversão "
+                  "implícita, sem sombreamento, nome não usado é "
+                  "erro. Capacidade (arquivo, diário...) só como "
+                  "parâmetro. Conta devolve número; resultado(conta) "
+                  "confere. Operadores: + - * / % == != < <= > >= "
+                  "e ou não. Campo registro.campo; lista por para cada/métodos. "
+                  "Opcional abre só com caso: caso x { Algum(v) => v "
+                  "Nenhum => padrão }. resultado é palavra-chave, "
+                  "nunca nome de variável.\n")
+        texto = junta(("Exemplos canônicos", "Literais"))
+        # troca o cabeçalho histórico pelo enxuto
+        texto = cabeca + texto[texto.index("## Exemplos"):]
+        for dominio in dominios:
+            if dominio in ("Registro", "Variante"):
+                continue
+            assinaturas = gerar_contexto(f"biblioteca:{dominio}")
+            linhas = [l for l in assinaturas.split("\n")
+                      if l.startswith(("função ", "tipo ", "}"))
+                      or (l[:1].isspace() and l.strip())]
+            if linhas:
+                texto += (f"\n## Assinaturas {dominio}\n"
+                          + "\n".join(linhas) + "\n")
+        return texto.rstrip() + "\n"
+    if camada == "correspondencia" or camada == "correspondência":
+        return junta(("Correspondência",))
+    if (camada.startswith(("correspondencia:", "correspondência:",
+                            "selo:", "assinatura:"))):
+        # Puxada por selo (sugestão do Caio, 01/01/2027): precisa
+        # de uma palavra/assinatura, puxa só ela pelo selo
+        # verificado, sem carregar a correspondência/biblioteca
+        # inteira no contexto. Selo da entrada = sha256 da linha
+        # (12 hex); quem recebe confere recomputando. Índice é
+        # derivado do contexto embutido selado pelas fontes.
+        import hashlib
+        def selo_de(linha):
+            return hashlib.sha256(linha.encode()).hexdigest()[:12]
+        selo_fontes = next((l.split(": ", 1)[1] for l in
+                            CONTEXTO_EMBUTIDO.split("\n")
+                            if l.startswith("Selo das fontes:")), "?")
+        if camada.startswith("assinatura:"):
+            alvo = camada.split(":", 1)[1]
+            linhas = [l for l in CONTEXTO_EMBUTIDO.split("\n")
+                      if l.startswith(("função ", "tipo "))
+                      and l.split(" ", 2)[1].split("(")[0]
+                      .split("<")[0] == alvo]
+        else:
+            entradas = [l for l in junta(("Correspondência",)).split("\n")
+                        if l.startswith("- ")]
+            if camada.startswith("selo:"):
+                alvo = camada.split(":", 1)[1]
+                linhas = [l for l in entradas if selo_de(l) == alvo]
+            else:
+                alvo = camada.split(":", 1)[1].lower()
+                linhas = [l for l in entradas
+                          if alvo in [t.strip().lower() for t in
+                                      l[2:].split("->")[0].split("/")]]
+        if not linhas:
+            raise Diagnostico("APR202", f"sem entrada para {camada} "
+                              "na correspondência/biblioteca selada",
+                              1, 1, "", arquivo="aprumo contexto")
+        out = [f"# Aprumo — entrada por selo (fontes {selo_fontes})"]
+        out += [f"{l}\n  selo: {selo_de(l)}" for l in linhas]
+        return "\n".join(out) + "\n"
+    if camada in ("dominio:arte", "domínio:arte", "arte"):
+        donos = ("Imagem", "MontadorDeImagem", "Vídeo", "MontadorDeVídeo",
+                 "Cena", "Forma", "Superfície", "Textura", "Material",
+                 "Cor", "Luz", "Luz3", "Câmera", "Fonte", "Mistura",
+                 "ErroDeFonte")
+        texto = junta(("Domínio arte", "Assinaturas da biblioteca"))
+        linhas, mantem = [], True
+        for l in texto.split("\n"):
+            if l.startswith("## Assinaturas"):
+                mantem = True
+            elif l.startswith(("função ", "tipo ")):
+                mantem = l.split(" ", 2)[1].split(".")[0].split("<")[0] in donos
+            elif (l[:1].isspace() and l.strip()) or l.startswith("}"):
+                pass
+            elif l.startswith("## Domínio"):
+                mantem = True
+            else:
+                # regras do domínio ficam; fora das assinaturas, mantém
+                mantem = mantem or not l.startswith("função ")
+            if mantem:
+                linhas.append(l)
+        return "\n".join(linhas).rstrip() + "\n"
+    if camada == "biblioteca" or camada.startswith("biblioteca:"):
+        texto = junta(("Assinaturas da biblioteca",))
+        if ":" not in camada:
+            return texto
+        dominio = camada.split(":", 1)[1]
+        linhas, mantem = [], True
+        for l in texto.split("\n"):
+            if l.startswith(("função ", "tipo ")):
+                mantem = l.split(" ", 2)[1].startswith(dominio)
+            elif (l[:1].isspace() and l.strip()) or l.startswith("}"):
+                pass  # continuação/fecho da assinatura anterior
+            else:
+                mantem = True
+            if mantem:
+                linhas.append(l)
+        return "\n".join(linhas).rstrip() + "\n"
+    raise Diagnostico("APR202", f"camada de contexto desconhecida: "
+                      f"{camada} (use nucleo, dominio:arte, biblioteca[:Domínio], "
+                      "correspondencia ou completo)", 1, 1, "",
+                      arquivo="aprumo contexto")
 
 def api_publica(modulo):
     """Itens público do módulo (não importados), ordenados por nome."""
@@ -13729,7 +14838,7 @@ comandos:
   compilar   gera C e executável nativo (gcc -O2) [arquivo] [-o saída]
              [--perfil rapido|arvore] (padrão: arvore, projeto grande;
              rapido é o trem-bala de projeto pequeno e rápido)
-  contexto   imprime o pacote de contexto para IA
+  contexto [enxuto|tarefa:Domínio,...|nucleo|dominio:arte|biblioteca[:Domínio]|correspondencia|completo]
   api        lista itens público com assinaturas
 Sem arquivo, usa o principal declarado em aprumo.toml do diretório."""
 
@@ -13778,8 +14887,12 @@ def _compilar(modulo, caminho, saida, json_saida, perfil="arvore"):
     import subprocess
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import gerador_c
+    base = os.path.splitext(os.path.abspath(caminho))[0]
+    executavel = os.path.abspath(saida) if saida else base
+    caminho_c = executavel + ".c"
     try:
-        codigo_c = gerador_c.gerar_c(modulo, perfil)
+        codigo_c = gerador_c.gerar_c(
+            modulo, perfil, os.path.basename(caminho_c))
     except gerador_c.ForaDoSubconjunto as f:
         no = f.no or (None, 1, 1)
         d = Diagnostico("APR603", "fora do subconjunto do gerador "
@@ -13790,11 +14903,14 @@ def _compilar(modulo, caminho, saida, json_saida, perfil="arvore"):
     except Diagnostico as d:
         _imprime_diagnostico(d, json_saida)
         return 2
-    base = os.path.splitext(os.path.abspath(caminho))[0]
-    executavel = os.path.abspath(saida) if saida else base
-    caminho_c = executavel + ".c"
     with open(caminho_c, "w", encoding="utf-8") as f:
         f.write(codigo_c)
+    # mapa de origem: linha do C gerado -> linha Aprumo
+    caminho_mapa = caminho_c + ".mapa-de-origem.json"
+    with open(caminho_mapa, "w", encoding="utf-8") as f:
+        json.dump(gerador_c.mapa_de_origem(
+            codigo_c, caminho, caminho_c), f,
+            ensure_ascii=False, indent=2)
     r = subprocess.run(["gcc", "-O2", "-std=gnu11", "-pthread",
                         "-ffp-contract=off", "-Wall",
                         "-Wno-unused-function",
@@ -13806,12 +14922,14 @@ def _compilar(modulo, caminho, saida, json_saida, perfil="arvore"):
         return 1
     if json_saida:
         print(json.dumps({"compilado": True, "c": caminho_c,
+                          "mapa_de_origem": caminho_mapa,
                           "executável": executavel, "perfil": perfil,
                           "manifesto": modulo.manifesto},
                          ensure_ascii=False, indent=2))
     else:
         _imprime_avisos(modulo)
-        print(f"compilado: {executavel} (C em {caminho_c})")
+        print(f"compilado: {executavel} (C em {caminho_c}, "
+              f"mapa de origem em {caminho_mapa})")
     return 0
 
 def principal_cli(argv):
@@ -13843,13 +14961,13 @@ def principal_cli(argv):
         saida_compilar = args[i + 1]
         args = args[:i] + args[i + 2:]
     if not args or args[0] not in comandos or len(args) > 2 or \
-            (args[0] == "contexto" and len(args) != 1) or \
+            (args[0] == "contexto" and len(args) > 2) or \
             (programa_args and args[0] != "executar"):
         print(USO, file=sys.stderr); return 2
     comando = args[0]
     if comando == "contexto":
         try:
-            sys.stdout.write(gerar_contexto())
+            sys.stdout.write(gerar_contexto(args[1] if len(args) == 2 else "completo"))
         except Diagnostico as d:
             _imprime_diagnostico(d, json_saida); return 2
         return 0

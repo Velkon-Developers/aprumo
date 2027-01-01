@@ -67,3 +67,52 @@ teste "labirinto é dado imutável com mapa preso" {
   verifique jogo.mapa().quantidade() == 1
   verifique jogo == Jogo.labirinto("X", 10, 10, ["#J.I#"])
 }
+
+teste "HUD de objetivo, marca de acerto, som e easter egg" {
+  seja html = pagina_labirinto().para_html()
+  verifique html.conter("Objetivo: ")
+  verifique html.conter("objetivoAtual")
+  verifique html.conter("dataset.objetivo")
+  verifique html.conter("dataset.distanciaObjetivo")
+  verifique html.conter("dataset.direcaoObjetivo")
+  verifique html.conter("marcaAcerto")
+  verifique html.conter("dataset.ultimoAcerto")
+  verifique html.conter("AudioContext")
+  verifique html.conter("function som(")
+  verifique html.conter("corvoSecreto")
+  verifique html.conter("O corvo viu você")
+}
+
+teste "diff de uma linha do mapa muda a fase gerada" {
+  // prova de vitrine: trocar um caractere do mapa (parede
+  // vira chão com munição) muda a fase sem tocar em código
+  seja antes = Jogo.labirinto("Labirinto", 640, 400, [
+    "########",
+    "#J..I.C#",
+    "#.####.#",
+    "#....P.S",
+    "########"
+  ])
+  seja depois = Jogo.labirinto("Labirinto", 640, 400, [
+    "########",
+    "#J..I.C#",
+    "#.M###.#",
+    "#....P.S",
+    "########"
+  ])
+  seja pagina_antes = Página.de("L", "l", [
+    Elemento.tela("tela", "tela", 640, 400),
+    Elemento.parágrafo("").com_identificador("placar"),
+    Elemento.parágrafo("").com_identificador("mensagem")
+  ]).com_interação(Interação.jogo(antes, "tela", "placar", "mensagem"))
+  seja pagina_depois = Página.de("L", "l", [
+    Elemento.tela("tela", "tela", 640, 400),
+    Elemento.parágrafo("").com_identificador("placar"),
+    Elemento.parágrafo("").com_identificador("mensagem")
+  ]).com_interação(Interação.jogo(depois, "tela", "placar", "mensagem"))
+  verifique antes.mapa() == ["########", "#J..I.C#", "#.####.#", "#....P.S", "########"]
+  verifique depois.mapa().obter(2) == Algum("#.M###.#")
+  verifique pagina_antes.para_html().conter("#.####.#")
+  verifique pagina_depois.para_html().conter("#.M###.#")
+  verifique (pagina_antes.para_html() == pagina_depois.para_html()) == falso
+}
