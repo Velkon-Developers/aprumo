@@ -54,7 +54,7 @@ função montar_pagina() -> Página {
       Elemento.cartão("9,2 MiB nos três", "Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão."),
       Elemento.cartão("0,14–0,22 s — verificar/testar (v0.2)", "Mediana de 3 repetições nos exemplos, 01/01/2027, sem adversário. Compilar a saudação ponta a ponta: 1,958 s, binário de 40.072 bytes."),
       Elemento.cartão("pass@1 6/6 com 2.269 tokens (v0.2)", "Eval cego com modelo pequeno, tarefas novas e testes ocultos: contexto enxuto por tarefa contra 7.220 tokens do núcleo inteiro. Amostra pequena, um modelo, uma rodada."),
-      Elemento.cartão("Suíte de conformidade da v0.2", "173/173 no projeto na rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas (no pacote público, 168/168 executáveis mais 1 prova de codificação inválida nomeada). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.")
+      Elemento.cartão("Suíte de conformidade da v0.2", "173/173 no projeto na rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas (no pacote público, 173/173 executáveis mais 1 prova pulada nomeada, fatia22/fonte-ttf, porque as fontes Archivo binárias não viajam no snapshot UTF-8; ela roda e passa no projeto). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.")
     ]).com_classe("grade"),
     Elemento.parágrafo("Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco; e a tabela comparativa é de 31/12/2026 — as medições novas da v0.2 são da própria ferramenta, sem adversário, e não confirmam nem atualizam o comparativo. Velocidade aqui é medição, nunca promessa. Fontes, método e bruto em benchmarks/ do repositório.").com_classe("destaque")
   ])
@@ -183,6 +183,7 @@ teste "apresentação completa, Velkon, estado v0.2" {
   verifique html.conter("Motor próprio, sem Python — ponto fixo fechado")
   verifique html.conter("o motor compila a si mesmo")
   verifique html.conter("173/173")
+  verifique html.conter("173/173 executáveis mais 1 prova pulada nomeada, fatia22/fonte-ttf")
   verifique html.conter("flutuante estrangeiro sem libffi")
   verifique html.conter("3.179.504")
   verifique html.conter("2.269 tokens")
