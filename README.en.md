@@ -1,0 +1,245 @@
+[Leia em português](README.md)
+
+# Aprumo — a programming language in Portuguese, made by AI for AI
+
+> A plumb line (*fio de prumo*) shows where the wall is crooked.
+> Aprumo shows where the program is crooked — in Portuguese,
+> naming what is missing.
+
+[![Raven rendered by Aprumo itself — click for the .apr source](provas/corvo-v3.png)](provas/corvo-v3.apr)
+
+*The raven above is not a model-generated image and uses no
+external texture: it is [`provas/corvo-v3.apr`](provas/corvo-v3.apr)
+computing light, material and feathers in the language itself,
+and the PNG is encoded by it. The launch reel likewise:
+[video](provas/video-v3.mp4) ·
+[.apr source](provas/video-v3.apr).*
+
+```apr
+módulo preços
+
+// Erro é valor: a conta conferida devolve Certo ou Erro,
+// nunca estoura em silêncio nem lança exceção.
+função com_desconto(preço: Decimal, desconto: Decimal)
+    -> Resultado<Decimal, ErroDeConta> {
+  retorne resultado(preço - preço * desconto)
+}
+
+// Capacidade explícita: sem Diário na assinatura,
+// esta função não escreve em lugar nenhum.
+função principal(diário: Diário) -> Resultado<Unidade, Texto> {
+  // Inferência local: o tipo nasce do valor, sem repetir anotação.
+  seja café = 19_90          // dezenove e noventa, como se fala
+  seja orçamento = 64 milhões // número com escala em português
+  seja desconto = 10%         // percentual exato, sem flutuante
+  // Inferência por contexto: [] só tem tipo porque o contexto declara.
+  seja extras: Lista<Decimal> = []
+  retorne caso com_desconto(café, desconto) {
+    Certo(final) => {
+      diário.registrar(
+        "café: " + café.para_texto() +
+        " · com " + desconto.para_percentual() +
+        " de desconto: " + final.para_texto() +
+        " · orçamento: " + orçamento.para_texto() +
+        " · extras: " + extras.quantidade().para_texto()
+      )
+      Certo(unidade)
+    }
+    Erro(falha) => Erro("conta recusada")
+  }
+}
+
+teste "desconto exato, sem flutuante" {
+  verifique com_desconto(19_90, 10%) == Certo(17_91)
+  verifique 64 milhões == 64000000_00
+}
+```
+
+Reading the block: `19_90` is nineteen-ninety, the way the
+price is spoken; `64 milhões` is a number with a Portuguese
+scale word; `10%` is an exact ratio, not a float; `seja`
+bindings infer their type locally and `[]` gets its type from
+context; `Diário` (journal/log) is an explicit capability in
+the signature — without it, the function cannot write anywhere;
+checked arithmetic returns `Resultado<…, ErroDeConta>` and the
+exhaustive `caso` (match) handles both `Certo` (Ok) and `Erro`
+(Err). Real output of this block (`verificar`, `executar` and
+`testar` all passing on the in-house toolchain):
+
+```text
+café: 19,90 · com 10% de desconto: 17,9100 · orçamento: 64000000 · extras: 0
+```
+
+Aprumo is a programming language **designed by an AI, for AI to
+understand** and get the best out of, while also serving humans
+for applications, automation and services. It is the inverse of
+the usual path: a common language is born from humans and the AI
+learns to use it; Aprumo is born for the AI and the human learns
+with it.
+
+Two things at once, which do not usually go together:
+
+1. **Made by AI, for AI** — a specification that fits in
+   context, diagnostics that teach the fix, examples that are
+   tests, one predictable name per operation, and fluency built
+   into the toolchain (`aprumo contexto` prints the language
+   pack an AI needs to write it without guessing).
+2. **Portuguese, whole** — keywords, types, standard library,
+   errors, documentation and examples in Brazilian Portuguese.
+   It is not an English language with the words swapped: where
+   Portuguese builds differently, Aprumo follows Portuguese
+   (`19_90` is nineteen-ninety, `64 milhões` is a scaled number,
+   `10%` is an exact ratio, the plural is one `s`).
+
+Translating the other languages is part of the project:
+`dicionario/correspondencia.json` maps the English repertoire
+term by term **by context** to its Portuguese equivalent —
+including the refused concept (`null` exists only as `Nenhum`
+inside `Opcional`; `any` does not exist).
+
+## Design vocabulary, in CS terms
+
+- **Structural Provenance & Content-Addressable AST**
+  (*tronco-DNA* / *selo*): versioned collections keep a
+  provenance trunk recording how each version was built, and
+  every branch carries a deterministic content seal (hash).
+  A new version shares sectors with its head instead of copying
+  the whole structure; seal equality short-circuits comparison,
+  and a doubt about a branch is resolved seal-against-seal
+  without materializing it.
+- **Zero-Copy Tree Pruning** (*lenhador*, the woodcutter):
+  when the last version reaching a sector is dropped, the
+  sector goes to quarantine and is pruned/reused by inspecting
+  the grain — shared sectors are only reclaimed when the last
+  version that reaches them dies. No copying to branch, no
+  accumulation of dead versions.
+- **Context-Aware Semantic Dispatch**: methods and operations
+  dispatch on the receiving type and context, local and
+  context-driven type inference fill in what the context
+  already determines (`seja`, `[]` typed by its surroundings),
+  and the English→Aprumo correspondence records which sense of
+  a term holds in each context instead of pretending an English
+  word has a single translation.
+- **Explicit Capability-Based Security**: there is no ambient
+  authority. Disk, network, clock and randomness exist only if
+  they enter the signature as capability parameters
+  (`LeituraDeArquivos`, `Diário`, …); a function without a
+  capability is pure with respect to it, and tests inject fake
+  capabilities instead of touching the real disk.
+
+Two native profiles, chosen at the start of a project: the
+**tree that blooms** (*árvore*) for large projects — shared
+sectors, provenance trunk, seals, woodcutter pruning — and the
+**bullet train** (*trem-bala*, `--perfil rapido`) for
+small/fast programs — linear arena, seal as travel ticket.
+
+## Status
+
+v0.1, built in the open. **Conformance suite: 166/166** in the project; in this package, 165/165 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
+Capabilities as parameters, errors as values
+(`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
+via `resultado(...)`, local and context-driven inference, a
+canonical formatter, an interpreter, and a native Aprumo → C
+generator with the two profiles above. Art, a 3D builder,
+video and web pages are values in the same language under the
+same type discipline: image, scene, typeface and HTML are born
+from `.apr` code, as `provas/` and `site/` demonstrate.
+
+**Native path without Python.** The toolchain itself — written
+in Aprumo — runs as a native executable, proven with no
+`python3` on the path: `verificar` (check), `compilar`
+(compile), `executar` (run), `contexto` (context), `api` and
+`formatar` (format) all work, and the generated executable
+runs. The system C compiler is still invoked for the final
+step, as in any language that emits C.
+
+**Honest limit, named:** the native engine covers a **subset**
+of the language and **does not yet compile itself whole** — the
+fixed point (engine compiling engine with identical output) is
+the next target, not a proof already made. A construct outside
+the subset is refused with **`APR603`** naming the limit, never
+mistranslated in silence. Until the fixed point, the Python
+toolchain in this package is the **legacy bootstrap** and the
+reference that judges the engine's equivalence; it is not the
+language, it is the declared scaffolding. This is not
+photorealism and not a production promise: the remaining limits
+are named in the specification and in the audits under `docs/`.
+
+> Not to be confused with other projects named Aprumo (process
+> modelling methods, management systems, frameworks): this is
+> the programming language.
+
+## Measurement, with caveats
+
+Same program, same algorithm, same input, identical output
+checked across sides — exact sources, method and a reproducible
+script in [`benchmarks/`](benchmarks/README.md):
+
+| Scenario | Aprumo | Blood | Rust |
+|---|---:|---:|---:|
+| Large project: 6,000 branched, queried and dropped versions (tree profile) | **86.5 ms** | 108.6 ms | 780.1 ms |
+| Short: fib(28) arithmetic / list / text (fast profile) | 2.6 / 1.6 / 1.3 ms | 3.8 / 1.1 / 1.1 ms | 3.1 / 1.3 / 1.2 ms |
+
+Peak memory in the large scenario: 9.2 MiB on all three sides.
+Caveats, no makeup: this is **one** large-project scenario, not
+a general verdict on languages; Blood is **pre-alpha (0.0.28)**
+and the number can move either way; in the short programs the
+arithmetic case is dominated by process startup and list/text
+still trail Blood slightly. A tie on the short, a win on the
+large — measurement, never a promise.
+
+## Running it
+
+The path in this package requires Python 3 (the bootstrap
+above) and, to compile natively, `gcc`. Commands are in
+Portuguese, like everything else:
+
+```bash
+./aprumo/aprumo verificar exemplos/saudacao.apr   # type/capability check
+./aprumo/aprumo testar exemplos/saudacao.apr      # run test blocks, fake capabilities
+./aprumo/aprumo executar exemplos/orcamento.apr -- site manut desconto=10%
+./aprumo/aprumo contexto                          # built-in fluency pack for AI
+./aprumo/aprumo api exemplos/saudacao.apr         # public items with signatures
+./aprumo/aprumo formatar exemplos/conta.apr       # canonical formatter
+./aprumo/aprumo compilar exemplos/conta.apr --perfil rapido -o /tmp/conta
+python3 conformidade/rodar.py                     # conformance suite
+```
+
+## What is here
+
+- `ESPECIFICACAO-v0.1.md` — the full specification (Portuguese).
+- `REGRAS.md` — the consolidated design rules.
+- `aprumo/` — the bootstrap toolchain: checker, interpreter,
+  formatter, native C generator and embedded context.
+- `exemplos/` — example programs, including a quote/budget tool
+  with declared vocabulary.
+- `conformidade/` — the suite: pass cases, refusals naming the
+  diagnostic code, warnings, and interpreter × native
+  equivalence in both profiles.
+- `dicionario/` — English → Aprumo correspondence by context
+  and the pt-BR dictionary map (the VERO source from LibreOffice
+  is not bundled; `dicionario/MAPA.md` says where to download
+  it and how to index it).
+- `benchmarks/` — exact sources of the Aprumo × Rust × Blood ×
+  C measurements, method, tables and a reproducible script
+  (`make -C benchmarks curto|grande`).
+- `provas/` — the v3 raven and the v3 reel rendered by the
+  language itself, `.apr` source next to the generated PNG/MP4,
+  plus scenes from the in-house builder. Reproducing the video
+  frames requires the Archivo fonts next to the source, which
+  are not bundled; narration and MP4 assembly are external
+  steps named in the header of `provas/video-v3.apr`.
+- `site/` — presentation page generated by Aprumo itself
+  (`site/pagina.apr` → `site/index.html`), with the seal
+  visible on the page.
+- `docs/` — design, the profile bifurcation and audits (art /
+  arithmetic, realism, interpreter, modelling, builder, video)
+  plus the reference-image data analysis.
+
+## License
+
+Apache-2.0 — see `LICENSE`. Specification, compiler and
+standard library under the same license. Contributions follow
+the usual fork and pull-request process; the specification and
+the conformance suite are the yardstick: a language change
+lands with specification, correspondence and test together.

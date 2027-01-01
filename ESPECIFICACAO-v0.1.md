@@ -1,6 +1,6 @@
 # Aprumo — especificação v0.1
 
-- **Nome:** Aprumo (aprovado em 30/12/2026; colisão de nome
+- **Nome:** Aprumo (aprovado pelo mantenedor em 30/12/2026; colisão de nome
   a conferir antes de qualquer publicação).
 - **Versão:** 0.1.
 - **Estado:** rascunho aprovado para especificação em 30/12/2026.
@@ -36,7 +36,7 @@ Duas decisões definem a linguagem, e nenhuma cede à outra:
    contexto para o material de treino (seção 12), nunca como original
    e nunca só porque é o que todo mundo usa.
 
-Dois requisitos do projeto (30/12/2026) governam o desenho inteiro:
+Dois requisitos do mantenedor (30/12/2026) governam o desenho inteiro:
 
 - **Enxuta para escrever, ler e pagar token.** Pouca linha para
   fazer funcionar, no espírito do programador sênior preguiçoso: a
@@ -48,7 +48,7 @@ Dois requisitos do projeto (30/12/2026) governam o desenho inteiro:
   nunca é críptica: palavra portuguesa inteira e previsível vale
   mais que abreviação que a IA precise adivinhar, porque adivinhar
   custa rodada de correção, que é o token mais caro.
-- **Caminho inverso e fluência** (30/12/2026). Linguagem
+- **Caminho inverso e fluência** (o autor, 30/12/2026). Linguagem
   comum nasce de humano e IA aprende a usar; Aprumo nasce para IA e
   humano aprende com ela. Critério de desenho é o que a IA entende e
   executa com coerência, não padrão humano de codificação: linha é
@@ -123,7 +123,7 @@ projeto.
 - Tipo sempre no singular (`Cliente`, `Família`); variável de coleção
   é o plural regular (`clientes: Lista<Cliente>`). Desviar disso é
   aviso, não erro: o compilador não julga português além da forma.
-- **Nome pelo contexto** (30/12/2026): convenção avisa,
+- **Nome pelo contexto** (o autor, 30/12/2026): convenção avisa,
   contexto decide. Função declarada com nome maiúsculo
   (`função SomarTudo`) é função — a declaração no contexto de
   cálculo diz o papel dela — e a chamada resolve pela declaração,
@@ -464,6 +464,18 @@ Notas normativas da gramática:
 | `Luz3` | luz no espaço | pontual/direcional/ambiente (fatia 18) |
 | `Câmera` | posição, olhar, cima, campo de visão | campo vertical em radianos (fatia 18) |
 | `Cena` | cena imutável: fundo, formas, luzes | `renderizar` traça raios e devolve `Imagem` (fatia 18) |
+| `Vídeo` | quadros + ritmo como dado | `para_gif()` codifica na casa (fatia 20) |
+| `Fonte` | fonte tipográfica TTF validada, octetos como dado | `Fonte.de(octetos)`, seção 7.15 (fatia 22) |
+| `Página` | página web como dado: título, descrição, corpo, estilos, interações, tema | `para_html()` gera HTML/CSS/JS (fatia web, 7.16) |
+| `Elemento` | elemento semântico fechado por construtor | cabeçalho/navegação/principal/seção/formulário (fatia web) |
+| `Estilo` | declarações de estilo como dado seguro | `Estilo.de(mapa)`, `com_declaracao(propriedade, valor)` (fatia web) |
+| `Interação` | comportamento fechado por construtor, sem JS livre | alternar/contador/mensagem/filtro/tema (fatia web) |
+| `Consulta` | seleção de consulta tipada como dado fechado | campo/campo_com/quando; consultar confere contra o tipo (fatia dados, 7.17) |
+| `PedidoDoServiço` | pedido de serviço como dado: método, caminho, corpo, consulta, cabeçalho, parâmetro | tratador recebe, teste constrói à mão (fatia serviço, 7.18) |
+| `RespostaDoServiço` | resposta como dado: estado, corpo, tipo de conteúdo | construtores json/texto/página/erro (fatia serviço) |
+| `RotaDoServiço` | método + modelo de caminho + tratador | segmento `:nome` captura parâmetro (fatia serviço) |
+| `ServiçoDeRede` | lista de rotas roteável sem soquete | `atender(pedido)` puro (fatia serviço) |
+| `Jogo` | jogo de coleta como dado: título, tamanho, alvos, segundos, cores, velocidade | `Interação.jogo` gera o comportamento na tela (fatia jogo, 7.19) |
 
 Tipos de erro das capacidades (seções 7.1, 7.6 e 7.8, incluindo
 `ErroDeCompressão`) e os tipos de capacidade
@@ -577,6 +589,7 @@ a assinatura já diz.
 | `Diário` | registro de eventos do programa | 7.7 |
 | `Argumentos` | argumentos de linha de comando do programa | 7.7 |
 | `Estrangeiras` | negociar com biblioteca de outra língua (a intérprete) | 7.10 |
+| `Servidor` | abrir porta e servir um `ServiçoDeRede` | 7.18 |
 
 Leitura e escrita são capacidades separadas: quem só lê não recebe
 poder de apagar. Receber as duas é declarar as duas.
@@ -1332,14 +1345,14 @@ tipo ErroDeRede = variantes {
   EndereçoInválido(Texto),
   ForaDoAlcance(Texto),
   SemResposta(Texto),
-  Resposta(Inteiro, Texto)
+  RespostaDoServiço(Inteiro, Texto)
 }
 ```
 
 - `buscar_texto` faz requisição de leitura e devolve o corpo como
   texto; `enviar_texto` envia o conteúdo como corpo e devolve o
   corpo da resposta. Estado de resposta fora da faixa de sucesso é
-  `ErroDeRede.Resposta(estado, corpo)`, nunca sucesso disfarçado.
+  `ErroDeRede.RespostaDoServiço(estado, corpo)`, nunca sucesso disfarçado.
 - Endereço deve ser `https://` ou, em capacidade falsa, qualquer
   texto que case com o mapa de respostas. `http://` sem `s` é
   `EndereçoInválido` em capacidade real.
@@ -1384,7 +1397,7 @@ tipo ErroDeRede = variantes {
 
 ### 7.8 Cor, tela e ruído
 
-Fatia 15C (aprovada em 31/12/2026): a arte generativa
+Fatia 15C (aprovada pelo mantenedor em 31/12/2026): a arte generativa
 deixa de ser contorção e vira núcleo, nos dois motores e nos dois
 perfis, com o mesmo pixel. Um modelo de canal canônico só:
 `Inteiro` 0–255, que casa com PNG de 8 bits; mistura interna é em
@@ -1545,7 +1558,7 @@ função Ruído.semente() -> Inteiro
 
 ### 7.9 Potência e realismo
 
-Fatia 16 (aprovada em 31/12/2026, auditoria em
+Fatia 16 (aprovada pelo mantenedor em 31/12/2026, auditoria em
 `docs/auditoria-realismo.md`): luz, material, mistura elaborada,
 profundidade e acabamento viram núcleo nos dois motores e nos
 dois perfis, com o mesmo pixel. Canal continua `Inteiro` 0–255
@@ -1673,7 +1686,7 @@ função MontadorDeImagem.congelar() -> Imagem
 
 ### 7.10 A intérprete — negociar produto estrangeiro
 
-Fatia 17 (aprovada em 31/12/2026, auditoria em
+Fatia 17 (aprovada pelo mantenedor em 31/12/2026, auditoria em
 `docs/auditoria-interprete.md`): não é tradutor de palavra, é
 intérprete que conhece a língua estrangeira e a Aprumo — e
 negocia um produto que a língua estrangeira já vende pronto,
@@ -1790,8 +1803,8 @@ função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrang
   de quem negocia em língua estrangeira. Por isso `chamar` mora
   dentro do módulo embrulhador tipado, não espalhado pelo
   programa.
-- **Produto negociado da prova** (`casa/imagem-v4.apr` +
-  `casa/interprete-imagem-pronta.apr`): GraphicsMagick 1.3.46
+- **Produto negociado da prova** (programa de prova da cena +
+  programa da intérprete de imagem pronta, fora deste pacote): GraphicsMagick 1.3.46
   Q16 já instalado nesta máquina entrega realce adaptativo,
   nitidez, desfoque, relevo, pintura a óleo e carvão prontos;
   a Aprumo entrega o PNG dela, recebe os pontos crus, mistura
@@ -1809,7 +1822,7 @@ função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrang
 
 ### 7.11 O construtor nosso — cena como dado
 
-Fatia 18 (aprovada em 31/12/2026, auditoria em
+Fatia 18 (aprovada pelo mantenedor em 31/12/2026, auditoria em
 `docs/auditoria-construtor.md`): não é alugar produto estrangeiro,
 é traduzir o mecanismo de baixo da imagem realista para a
 Aprumo — a árvore não é foto, são os dados que transformam
@@ -1932,16 +1945,17 @@ função Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, am
 
 ### 7.12 Malha e objeto reutilizável — dados das imagens
 
-Fatia 19 (aprovada em 31/12/2026, análise em
-`docs/analise-dados-imagens.md`): Foram analisadas seis imagens de referência
-(celular em clínica/salão/barbearia, fichas de personagem, pirata) e mandou traduzir o dado de
+Fatia 19 (aprovada pelo mantenedor em 31/12/2026, análise em
+`docs/analise-dados-imagens.md`): o autor mandou seis imagens de referência
+(celular em clínica/salão/barbearia, fichas de personagem,
+pirata) e mandou traduzir o dado de
 construção que faz o computador mostrar aquilo. Método honesto:
 o modelo gerador sabe o que vira cada detalhe, mas esse saber
 mora estatístico e latente nos pesos, não como código explícito
 legível por detalhe; a tradução torna explícito como dado e
 mecanismo o que nele é implícito. A análise apontou seis
 camadas — geometria/malha, material físico, luz, câmera,
-consistência e composição — e o foco do projeto foi cobrir todas
+consistência e composição — e o foco do autor foi cobrir todas
 como mecanismo explícito, mesmo simples na primeira versão,
 para começar a produzir pela Aprumo. A base é geometria de
 verdade com consistência: malha como dado e objeto agrupado
@@ -1980,7 +1994,7 @@ função Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3
   acompanha a transformação (dividida pela escala e girada),
   então luz e sombra da instância são as do objeto posto ali,
   não as do objeto na origem.
-- **Cobertura das camadas** (foco do projeto na mesma fatia:
+- **Cobertura das camadas** (foco do autor na mesma fatia:
   traduzir tudo daquela linguagem via código, primeira versão
   simples de cada camada em vez de aprofundar uma só). Além da
   malha/grupo/transformada acima, a fatia 19 entrega:
@@ -2042,7 +2056,7 @@ função Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,
 
 ### 7.13 Vídeo nosso — tempo, quadros e GIF
 
-Fatia 20 (aprovada em 31/12/2026, auditoria em
+Fatia 20 (aprovada pelo mantenedor em 31/12/2026, auditoria em
 `docs/auditoria-video.md`): cena como dado se movendo no tempo,
 quadros renderizados pelo nosso construtor e montados em
 vídeo pela nossa língua, sem gerador externo nem produto
@@ -2060,6 +2074,15 @@ função Vídeo.altura() -> Inteiro
 função Vídeo.duração() -> Flutuante
 função Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>
 função Vídeo.para_gif() -> Octetos
+função Vídeo.montador(fundo: Imagem, quadros_por_segundo: Inteiro) -> MontadorDeVídeo
+função MontadorDeVídeo.acrescentar(camada: Imagem) -> Unidade
+função MontadorDeVídeo.acrescentar_quadro(quadro: Imagem) -> Unidade
+função MontadorDeVídeo.quantidade_quadros() -> Inteiro
+função MontadorDeVídeo.largura() -> Inteiro
+função MontadorDeVídeo.altura() -> Inteiro
+função MontadorDeVídeo.congelar() -> Vídeo
+função Vídeo.renderizar(quantidade: Inteiro, quadros_por_segundo: Inteiro,
+    quadro: (Inteiro) -> Imagem) -> Vídeo
 função Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()
 ```
 
@@ -2070,18 +2093,653 @@ função Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar(
   de 1×1 — nunca quebra. Quadro de tamanho diferente do
   primeiro é recortado ou completado de preto na codificação.
 - **GIF89a nosso**: `para_gif()` codifica na própria língua,
-  laço infinito, atraso pelo ritmo, paleta fixa de 256 cores
-  (cubo 3-3-2) com pontilhamento de Floyd–Steinberg
-  determinístico e compressão LZW própria — byte a byte o
-  mesmo nos dois motores e perfis. Alfa é ignorado (quadro é
-  opaco na codificação).
+  laço infinito, atraso pelo ritmo, paleta adaptativa de 255
+  cores por corte mediano determinístico sobre amostra dos
+  quadros (fatia 21, seção 7.14; antes era cubo fixo 3-3-2),
+  com o índice 255 reservado ao transparente, pontilhamento
+  de Floyd–Steinberg determinístico e compressão LZW
+  própria — byte a byte o mesmo nos dois motores e perfis.
+  Alfa é ignorado (quadro é opaco na codificação).
+  **Diferença entre quadros**: o primeiro quadro vai inteiro
+  e sem transparente; cada seguinte é recortado na caixa
+  envolvente do que mudou em relação ao quadro anterior já
+  quantizado, com o ponto igual dentro da caixa marcado
+  transparente (índice 255) e disposal 1 (mantém o anterior)
+  para compor sobre ele — fundo parado não se repete quadro
+  a quadro. Quadro idêntico ao anterior vira um ponto
+  transparente de 1×1, só para guardar o atraso dele.
+  **Vídeo rápido (fatia vídeo-rápido, hipótese do autor):**
+  princípio do `MontadorDeImagem`/`congelar()` aplicado ao
+  vídeo. `Vídeo.montador(fundo, ritmo)` congela o fundo;
+  `acrescentar(camada)` compõe a camada móvel sobre ele e
+  `acrescentar_quadro(quadro)` recebe o quadro pronto — nos
+  dois, só a diferença contra o quadro anterior fica
+  guardada (recorte do que mudou), e `congelar()` entrega o
+  `Vídeo`. O próprio `Vídeo` guarda partes (primeiro quadro
+  inteiro, seguintes como recorte), nunca a lista de quadros
+  inteiros acumulando memória por quadro; `quadro(i)`
+  reconstrói até `i` e a codificação gera um quadro por vez,
+  com cache de cor com teto e erro de pontilhamento em duas
+  linhas. `Vídeo.renderizar(quantidade, ritmo, quadro)`
+  declara o quadro como função pura do índice: o hospedeiro
+  pode renderizar em paralelo nos núcleos da CPU e guarda
+  só a diferença, em ordem — resultado e GIF idênticos aos
+  do caminho sequencial; função de quadro com efeito ou
+  estado compartilhado é erro do programa, porque a ordem
+  de chamada não é prometida. Pouco quadro ou máquina sem
+  paralelismo cai no sequencial, sem mudar resultado.
 - Fora desta fatia, nomeado na auditoria: MP4/WebM e codec
   moderno, som, legenda sincronizada, borrão de movimento
   (contorno honesto: subquadros misturados), quadros-chave e
-  curvas editáveis, pose articulada, render paralelo/GPU.
+  curvas editáveis, pose articulada, render em GPU.
   GIF tem cor limitada a 256 e arquivo maior que MP4 — é o
   formato aberto tocável que a casa codifica sem depender de
   produto estrangeiro.
+
+
+### 7.14 Tipografia vetorial e movimento
+
+Fatia 21: o essencial para vídeo e interface que a fonte 5×7
+não entregava — texto com curva e acento de verdade, cartão
+com sombra, gradiente, curvas de entrada/saída, transição
+cruzada e GIF sem destruir a cor. Mesmo pixel e mesmo byte
+nos dois motores e nos dois perfis; a prova é
+`conformidade/compila/tipografia.apr`.
+
+```apr
+função Imagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Imagem
+função Imagem.largura_texto_vetorial(texto: Texto, tamanho: Flutuante, espaçamento: Flutuante) -> Flutuante
+função MontadorDeImagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Unidade
+função Flutuante.suavizar_entrada() -> Flutuante
+função Flutuante.suavizar_saída() -> Flutuante
+função Flutuante.suavizar_entrada_saída() -> Flutuante
+função Imagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Imagem
+função Imagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Imagem
+função Imagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Imagem
+função Imagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Imagem
+função Imagem.transicionar(outra: Imagem, parte: Flutuante) -> Imagem
+função MontadorDeImagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Unidade
+função MontadorDeImagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Unidade
+função MontadorDeImagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Unidade
+função MontadorDeImagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Unidade
+função MontadorDeImagem.transicionar(outra: Imagem, parte: Flutuante) -> Unidade
+```
+
+- **Fonte vetorial como dado da linguagem**: glifos de traço
+  (curvas aproximadas por segmentos na própria tabela, a
+  mesma byte a byte nos dois motores), caixa alta e baixa,
+  dígitos tabulares, pontuação comum e acento pt-BR
+  desenhado — `á à â ã é ê í ó ô õ ú ç` e maiúsculas, com
+  `i`/`j` acentuados sem ponto e cedilha sob a letra; nada
+  cai para a letra base. Caractere fora da fonte desenha
+  caixa vazia visível, nunca some. `texto` 5×7 da fatia 19
+  continua existindo para ficha miúda; título e interface
+  usam `texto_vetorial`.
+- **Medida**: `(x, y)` é o topo da caixa alta na origem do
+  primeiro glifo; `tamanho` é a altura da caixa alta em
+  pontos (linha de base em `y + tamanho`, descendente e
+  acento passam da caixa); `peso` é a espessura do traço
+  como fração do tamanho, preso a `[0,02, 0,40]` — 0,13 é o
+  normal, 0,20 o pesado; `espaçamento` é o acréscimo entre
+  glifos em pontos (pode ser negativo). Antisserrilhamento
+  por cobertura suave: distância do centro do ponto ao
+  segmento contra o raio do traço, união pelo máximo, junta
+  e ponta redondas. Parâmetro não-finito ou `tamanho`
+  menor ou igual a zero não pinta. `largura_texto_vetorial`
+  é método do tipo `Imagem` — medir não precisa de imagem
+  nenhuma — e devolve a largura total com o espaçamento,
+  para centrar antes de desenhar; texto vazio ou medida
+  inválida devolve `0.0f`.
+- **Curvas de movimento**: `suavizar_entrada` é `parte³`
+  (começa devagar), `suavizar_saída` é `1 − (1 − parte)³`
+  (termina devagar) e `suavizar_entrada_saída` é a cúbica
+  dos dois lados (`4·parte³` até o meio, espelhada depois),
+  ao lado do `suavizar` da fatia 20. Todas presas a
+  `[0, 1]`; não-número devolve não-número.
+- **Gradiente**: `gradiente_vertical` preenche a imagem
+  inteira de cima para baixo compondo sobre o que já está
+  (cor opaca substitui); `gradiente_retângulo` faz o mesmo
+  num retângulo com borda antisserrilhada. A cor de cada
+  linha é `interpolar` entre as duas pontas.
+- **Cartão**: `retângulo_arredondado` é a forma pela
+  distância com sinal, raio preso à metade do menor lado;
+  `cartão` pinta antes a sombra — o mesmo arredondado
+  deslocado para baixo de `max(2, 0,4·raio)`, com queda
+  suave da cobertura pela distância (passo suave sobre
+  `max(3, 0,6·raio)`, sem convolução) — e depois o corpo.
+  O alfa da cor da sombra manda: sombra transparente é
+  cartão sem sombra.
+- **Transição**: `transicionar(outra, parte)` é mistura
+  cruzada ponto a ponto, parte presa a `[0, 1]`; 0 é esta
+  imagem, 1 é a outra, e fora da outra vale transparente,
+  então quadro menor desvanece na borda. Combinada com as
+  curvas acima, é a entrada/saída de cena do vídeo.
+- **GIF com paleta adaptativa**: `para_gif()` troca o cubo
+  fixo 3-3-2 por paleta de 255 cores por corte mediano
+  determinístico sobre amostra dos quadros — amostra de até
+  65.536 pontos com passo fixo sobre a ordem
+  quadro/linha/coluna (fora do quadro vale preto); caixa
+  escolhida pela maior população, desempate pela maior
+  amplitude e pelo menor índice; canal de maior amplitude,
+  desempate vermelho/verde/azul; corte na mediana
+  ponderada; cor da paleta é a média ponderada
+  meio-para-cima, em conta inteira. O índice 255 da tabela
+  é o transparente reservado, nunca escolhido como cor.
+  Cada ponto vai para a cor mais próxima das 255 (empate
+  pelo menor índice) com o erro do pontilhamento de
+  Floyd–Steinberg somado antes; a diferença entre quadros
+  (primeiro inteiro, seguintes recortados na caixa do que
+  mudou contra o anterior já quantizado, igual transparente,
+  disposal 1, idêntico vira 1×1 transparente) está na seção
+  7.13. Mesma conta nos dois motores: mesmo byte.
+- Fora desta fatia, nomeado: par de letras com ajuste fino
+  (kerning), quebra de linha e alinhamento como dado, texto
+  em caminho, borrão de movimento e codec moderno de vídeo.
+  Fonte com contorno preenchido de verdade (TTF, peso pelo
+  arquivo) é a seção 7.15. Cena que precisa do resto declara
+  a falta, não contorna em silêncio.
+
+### 7.15 Fonte tipográfica verdadeira (TTF)
+
+Fatia 22: o mecanismo de fonte dos vídeos de apresentação traduzido
+para a casa — Archivo TTF nos pesos 400/700/900 como dado,
+contorno preenchido de verdade em vez da fonte de traço da
+seção 7.14 (que continua existindo para título sem arquivo).
+Parser nosso nos dois motores, sem produto estrangeiro
+executando: `cmap` formato 4, `glyf` simples e composto,
+`hmtx`, `head`/`hhea`/`maxp` e `loca` curto ou longo. Mesmo
+pixel nos dois motores e nos dois perfis; a prova é
+`conformidade/compila/fonte-ttf.apr`, com os três arquivos
+Archivo reais como fixture (`conformidade/fontes/`, licença
+OFL ao lado) e uma fonte sintética composta montada pelo
+harness da suíte.
+
+```apr
+função Fonte.de(octetos: Octetos) -> Resultado<Fonte, ErroDeFonte>
+função Fonte.largura(texto: Texto, tamanho: Flutuante) -> Flutuante
+função Fonte.ascendente(tamanho: Flutuante) -> Flutuante
+função Fonte.descendente(tamanho: Flutuante) -> Flutuante
+função Fonte.altura_linha(tamanho: Flutuante) -> Flutuante
+função Fonte.quantidade_glifos() -> Inteiro
+função Fonte.unidades_por_em() -> Inteiro
+função Fonte.selo() -> Inteiro
+função Imagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Imagem
+função MontadorDeImagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Unidade
+```
+
+- **Fonte é valor, arquivo é capacidade**: `Fonte.de` recebe
+  `Octetos` já lidos — quem lê o `.ttf` do disco é
+  `LeituraDeArquivos.ler_octetos`, nenhuma capacidade nova.
+  Peso é o arquivo: Archivo 400, 700 e 900 são três valores
+  `Fonte` distintos, sem parâmetro de peso. Igualdade e
+  `selo()` são os dos octetos; `mostra` é
+  `Fonte { quantidade_glifos: N, unidades_por_em: U }`.
+- **Validação inteira na carga**: diretório de tabelas,
+  tabelas obrigatórias (`head`, `hhea`, `maxp`, `hmtx`,
+  `cmap`, `glyf`, `loca`), `cmap` formato 4 escolhido por
+  preferência `(3,1)`, depois `(0,*)`, segmentos ordenados e
+  vetor de glifos dentro da tabela, `loca` monotônico dentro
+  do `glyf`, cada glifo simples decodificado (bandeiras,
+  repetições e deltas dentro do glifo) e o grafo de compostos
+  conferido (componente existente, sem ciclo, profundidade
+  até 16, encaixe por ponto dentro dos pontos reais).
+  Composto aceita deslocamento em palavras ou octetos com
+  sinal, escala única, escala por eixo, matriz 2×2, encaixe
+  por ponto e métrica emprestada (`USE_MY_METRICS` manda no
+  avanço). Soma de verificação das tabelas não é conferida.
+- **Erro nomeado, nunca quebra**: `ErroDeFonte` é variantes
+  do núcleo com detalhe fixo em português, idêntico nos dois
+  motores — `DadosInválidos(detalhe)` (cabeçalho curto,
+  assinatura desconhecida, diretório cortado, etiqueta
+  inválida, tabela repetida, tabela fora dos octetos),
+  `FormatoNãoAceito(detalhe)` (contorno CFF `OTTO`, coleção
+  `ttcf`, `cmap` sem formato 4), `TabelaAusente(nome)` e
+  `TabelaInválida(nome)`, com o detalhe nomeando a tabela ou
+  o defeito do `glyf` composto. Octeto corrompido em área não
+  estrutural (instrução de hinting, nome, métrica vertical)
+  não invalida a fonte: só o que o desenho usa é conferido.
+- **Medida**: `(x, y)` é a origem da linha de base do
+  primeiro glifo — diferente do `texto_vetorial`, cujo `y` é
+  o topo da caixa alta; quem quer o topo subtrai
+  `fonte.ascendente(tamanho)` ou posiciona pela base, como
+  manda a tipografia. `tamanho` é o corpo (em) em pontos:
+  escala é `tamanho / unidades_por_em`. `largura` soma os
+  avanços de `hmtx` em unidades e multiplica pela escala —
+  medir antes de desenhar, para centrar. `ascendente` é
+  `hhea.ascender` em pontos, `descendente` é a profundidade
+  abaixo da base como número positivo e `altura_linha` é
+  ascendente + descendente + espaçamento de linha do `hhea`.
+  Texto vazio ou `tamanho` não-finito ou menor ou igual a
+  zero devolve `0.0f` nas medidas e não pinta no desenho;
+  `x`/`y` não-finitos também não pintam.
+- **Desenho**: contorno quadrático preenchido pela regra
+  nonzero (buraco de `o`, `a`, `ç` é o próprio contorno, sem
+  regra par-ímpar), curva achatada em 16 segmentos fixos,
+  antisserrilhamento por superamostragem determinística
+  4×4: cada subamostra da grade fixa decide dentro/fora pelo
+  cruzamento da sublinha, a cobertura é a máscara de
+  subamostras unida na cadeia inteira (glifo sobre glifo não
+  compõe duas vezes) e compõe uma vez sobre o fundo com o
+  alfa da cor. Recorte silencioso fora da imagem, como toda
+  forma. Instrução de hinting é ignorada: sem ajuste à
+  grade, o desenho é o contorno escalado, igual em qualquer
+  tamanho — em corpo miúdo a fonte de traço ou a 5×7 podem
+  ler melhor, e a escolha é de quem desenha.
+- **Caractere sem glifo**: código fora do BMP ou sem mapa no
+  `cmap` usa o glifo 0 (`.notdef`) da própria fonte, com o
+  avanço dele — nunca cai para a letra base nem some da
+  medida. Na Archivo o `.notdef` é vazio: avança e não pinta.
+  Acento pré-composto (`á`, `ç`, `õ`) é glifo próprio do
+  arquivo; não há composição nem modelagem de texto
+  (shaping): sequência decomposta desenha cada código pelo
+  seu glifo e avanço, ligadura e ordem de escrita complexa
+  estão fora. `\n` não quebra linha: é código como outro.
+- Fora desta fatia, nomeado: contorno CFF (`OTTO`/OpenType
+  com curvas cúbicas), coleção `ttcf`, `cmap` formato 12
+  (fora do BMP), fonte variável (eixo de peso no arquivo),
+  cor em camadas (`COLR`/`SVG`), kerning e ajuste de par
+  (`GPOS`/`kern` — o avanço é só o de `hmtx`), espaçamento
+  entre letras como parâmetro, quebra de linha e
+  alinhamento como dado, hinting e encaixe por ponto
+  fantasma (índice de encaixe fora dos pontos reais é
+  `TabelaInválida`). Cena que precisa disso declara a
+  falta, não contorna em silêncio.
+
+### 7.16 Página web nossa — estrutura, estilo e interação como dado
+
+Página web nasce em Aprumo, em português, como valor imutável.
+HTML, CSS e JavaScript são **saída gerada** (`para_html`,
+`para_css`, `para_javascript`), nunca entrada solta: não há
+construtor que aceite HTML cru nem JavaScript livre. Texto do
+programa é escapado na geração (`<script>` escrito num parágrafo
+vira texto, não código), destino perigoso de ligação/imagem
+(`javascript:` e afins) vira `#`, declaração de estilo fora da
+forma segura (propriedade fora de `[a-z][a-z0-9-]*`, valor com
+`;{}<>`, `expression(` ou `javascript:`) é descartada, e
+identificador/classe só carregam letra, dígito, hífen e
+sublinhado. Escrever o arquivo continua sendo capacidade:
+`EscritaDeArquivos.escrever_texto("pagina.html", pagina.para_html())`;
+gerar é puro, sem capacidade.
+
+```apr
+função Página.de(título: Texto, descrição: Texto, corpo: Lista<Elemento>) -> Página
+função Página.com_estilo(classe: Texto, estilo: Estilo) -> Página
+função Página.com_interação(interação: Interação) -> Página
+função Página.com_tema(fundo: Cor, texto: Cor, destaque: Cor) -> Página
+função Página.para_html() -> Texto
+função Página.para_css() -> Texto
+função Página.para_javascript() -> Texto
+função Página.título() -> Texto
+função Página.quantidade_elementos() -> Inteiro
+função Elemento.título(nível: Inteiro, texto: Texto) -> Elemento
+função Elemento.parágrafo(texto: Texto) -> Elemento
+função Elemento.ligação(texto: Texto, destino: Texto) -> Elemento
+função Elemento.botão(texto: Texto, identificador: Texto) -> Elemento
+função Elemento.imagem(alternativo: Texto, origem: Texto) -> Elemento
+função Elemento.lista(itens: Lista<Texto>) -> Elemento
+função Elemento.cartão(título: Texto, texto: Texto) -> Elemento
+função Elemento.cabeçalho(filhos: Lista<Elemento>) -> Elemento
+função Elemento.navegação(filhos: Lista<Elemento>) -> Elemento
+função Elemento.conteúdo_principal(filhos: Lista<Elemento>) -> Elemento
+função Elemento.seção(identificador: Texto, filhos: Lista<Elemento>) -> Elemento
+função Elemento.rodapé(filhos: Lista<Elemento>) -> Elemento
+função Elemento.formulário(identificador: Texto, filhos: Lista<Elemento>) -> Elemento
+função Elemento.campo(identificador: Texto, rótulo: Texto, tipo: Texto) -> Elemento
+função Elemento.área_de_texto(identificador: Texto, rótulo: Texto) -> Elemento
+função Elemento.código(texto: Texto) -> Elemento
+função Elemento.vídeo(rótulo: Texto, origem: Texto) -> Elemento
+função Elemento.com_classe(classe: Texto) -> Elemento
+função Elemento.com_estilo(estilo: Estilo) -> Elemento
+função Elemento.com_identificador(identificador: Texto) -> Elemento
+função Elemento.para_html() -> Texto
+função Elemento.quantidade_elementos() -> Inteiro
+função Estilo.vazio() -> Estilo
+função Estilo.de(declarações: Mapa<Texto, Texto>) -> Estilo
+função Estilo.com_declaracao(propriedade: Texto, valor: Texto) -> Estilo
+função Estilo.para_css() -> Texto
+função Interação.alternar_classe(botão: Texto, alvo: Texto, classe: Texto) -> Interação
+função Interação.contador(botão: Texto, alvo: Texto, inicial: Inteiro) -> Interação
+função Interação.mostrar_mensagem(formulário: Texto, alvo: Texto, mensagem: Texto) -> Interação
+função Interação.filtrar_lista(campo: Texto, lista: Texto) -> Interação
+função Interação.alternar_tema(botão: Texto) -> Interação
+função Interação.para_javascript() -> Texto
+```
+
+- **Estrutura semântica** (tradução do HTML): cabeçalho,
+  navegação com `aria-label`, um conteúdo principal, seção com
+  identificador, rodapé, título de nível preso em 1–6, cartão
+  como `article`, lista, ligação, imagem sempre com texto
+  alternativo e `loading="lazy"`, formulário com campo rotulado
+  (`label for` + `input` do tipo nomeado em português:
+  `texto`, `correio`, `senha`, `número`, `data`, `telefone`,
+  `busca`; tipo desconhecido vira `texto`) e área de texto.
+  Documento gerado declara `lang="pt-BR"`, `charset`,
+  `viewport` e descrição.
+- **Estilo e layout responsivo** (tradução do CSS): a folha
+  gerada traz variáveis de tema (`com_tema` com `Cor` da casa;
+  sem tema, negro/dourado), caixa previsível
+  (`box-sizing`), cabeçalho/navegação flexíveis que quebram,
+  conteúdo com largura máxima e respiro por `clamp`, grade
+  `.grade` que se rearranja sozinha
+  (`repeat(auto-fit, minmax(...))`), cartão, botão, campo,
+  foco visível, classe `.oculto`, quebra para tela estreita
+  (`@media (max-width:40rem)`: cabeçalho e navegação empilham)
+  e respeito a `prefers-reduced-motion`. Estilo do programa
+  entra como dado: `pagina.com_estilo("destaque", Estilo.de([...]))`
+  vira regra de classe; `elemento.com_estilo(estilo)` vira
+  declaração no próprio elemento. Propriedade continua nomeada
+  como no CSS gerado (`font-size`, `margin-top`) porque é o
+  vocabulário da saída; o que a Aprumo traduz é o mecanismo
+  (estilo como dado conferido), não cada propriedade — apelido
+  português por propriedade é fatia futura nomeada, não
+  contorno silencioso.
+- `Elemento.código(texto)` é bloco de código escapado
+  (`<pre><code>`); `Elemento.vídeo(rótulo, origem)` é vídeo
+  com controles e carregamento preguiçoso de metadados,
+  origem conferida como a da imagem — mídia entra como dado
+  nomeado, nunca como marcação solta.
+- **Interatividade** (tradução do JavaScript/DOM): interação é
+  construtor fechado que gera o ouvinte de evento na saída —
+  alternar classe com `aria-expanded`, contador, mensagem de
+  formulário sem recarregar (`preventDefault`, `role="status"`),
+  filtro de lista ao digitar e alternar tema claro/escuro com
+  `aria-pressed`. Alvo é identificador declarado no elemento
+  (`com_identificador`, ou o identificador do botão/seção/
+  formulário/campo). Sem interação, nenhum `<script>` é gerado.
+- `com_*` devolve valor novo; a página/elemento antigo continua
+  válido, como toda coleção da casa. Igualdade é estrutural.
+- Fora desta fatia, nomeado: servidor HTTP e rotas (entraram
+  depois, seção 7.18), sessão,
+  banco, busca de rede no navegador (`fetch`), componente com
+  estado reativo, roteador de página única, animação declarada,
+  fonte externa, imagem responsiva com tamanhos, tabela,
+  diálogo/modal, validação de formulário além do tipo do campo
+  e geração nativa/WASM da página (no gerador C é `APR603`
+  nomeando o limite, como rede/relógio). Quem precisa disso
+  declara a falta; a fatia seguinte nasce da pesquisa em
+  `docs/pesquisa-capacidades.md`.
+
+
+### 7.17 Dado tipado e consulta — JSON, XML, YAML e GraphQL traduzidos
+
+Fatia dados (pesquisa de capacidades, `docs/pesquisa-capacidades.md`):
+trocar dado com o mundo e pedir só o campo que precisa, sem
+importar a língua estrangeira e sem mapa solto. Quem manda é o
+**tipo declarado**: registro, variante, distinto, coleção e
+escalar do núcleo codificam e decodificam pela própria
+declaração; analisar devolve o próprio tipo ou `ErroDeDado`
+nomeado com caminho (`$.endereço.cidade`), nunca
+`Mapa<Texto, qualquer>` — tipo qualquer não existe. A árvore
+genérica de análise é interna do motor e não vaza para o
+programa.
+
+```apr
+função valor.para_json() -> Resultado<Texto, ErroDeDado>
+função valor.para_xml() -> Resultado<Texto, ErroDeDado>
+função valor.para_yaml() -> Resultado<Texto, ErroDeDado>
+função Tipo.de_json(texto: Texto) -> Resultado<Tipo, ErroDeDado>
+função Tipo.de_xml(texto: Texto) -> Resultado<Tipo, ErroDeDado>
+função Tipo.de_yaml(texto: Texto) -> Resultado<Tipo, ErroDeDado>
+função Consulta.campo(nome: Texto) -> Consulta
+função Consulta.campo_com(nome: Texto, filhos: Lista<Consulta>) -> Consulta
+função Consulta.quando(construtor: Texto, filhos: Lista<Consulta>) -> Consulta
+função Consulta.analisar(texto: Texto)
+    -> Resultado<Lista<Consulta>, ErroDeConsulta>
+função Consulta.para_texto() -> Texto
+função Consulta.nome() -> Texto
+função registro_ou_variante.consultar(seleções: Lista<Consulta>)
+    -> Resultado<Texto, ErroDeConsulta>
+função registro_ou_variante.consultar_texto(consulta: Texto)
+    -> Resultado<Texto, ErroDeConsulta>
+função registro_ou_variante.consultar_com_variáveis(
+    seleções: Lista<Consulta>, variáveis: Mapa<Texto, Inteiro>)
+    -> Resultado<Texto, ErroDeConsulta>
+```
+
+```apr
+tipo ErroDeDado = variantes {
+  FormatoInválido(Texto), CampoAusente(Texto),
+  CampoDesconhecido(Texto), TipoDiferente(Texto),
+  ForaDoIntervalo(Texto), Duplicado(Texto),
+  NãoRepresentável(Texto)
+}
+tipo ErroDeConsulta = variantes {
+  FormatoInválido(Texto), CampoDesconhecido(Texto),
+  SeleçãoAusente(Texto), SeleçãoIndevida(Texto),
+  ArgumentoDesconhecido(Texto), ArgumentoInválido(Texto),
+  ConstrutorDesconhecido(Texto)
+}
+```
+
+- **Representação** (uma só, canônica, nos três formatos):
+  registro é objeto/mapa/elemento com os campos declarados, na
+  ordem declarada ao codificar; variante é
+  `{"construtor":"Pago","valores":[...]}` (XML:
+  `construtor="Pago"` com elementos `<valor>`; YAML: mapa
+  `construtor:`/`valores:`); distinto codifica como o tipo
+  interno; `Opcional` é ausência (`null`/`ausente="sim"`/`~`)
+  ou o valor; `Resultado` é `{"certo":...}`/`{"erro":...}`
+  (XML: `resultado="certo"`; YAML: `certo:`/`erro:`);
+  `Lista`/`Conjunto` é sequência (XML: `<item>`), `Mapa` é
+  objeto/mapa por chave (XML: `<entrada chave="...">`),
+  `Grade` é largura/altura/itens, `Ponto`/`Vetor`/`Ponto3`/
+  `Vetor3` é mapa de eixos, `Intervalo` é início/fim/passo,
+  `Cor` é texto `#RRGGBBAA`, `Octetos` é texto hexadecimal,
+  `Data` é texto ISO 8601 UTC, `Duração` é inteiro de segundos,
+  `Unidade` é ausência. Raiz de `de_*` é tipo nomeado ou
+  escalar do núcleo; `Lista`/`Mapa` raiz decodifica como campo
+  de registro, porque genérico do usuário não existe (seção 13).
+- **Sem perda silenciosa:** `Inteiro` além de 64 bits e
+  `Decimal` além de 38 dígitos são `ForaDoIntervalo` — número
+  grande não perde precisão como no limite 2^53 do JSON
+  genérico; `Flutuante` não finito é `NãoRepresentável` ao
+  codificar; campo ausente, desconhecido ou repetido é erro
+  nomeado com caminho; número onde o tipo pede texto (e o
+  contrário) é `TipoDiferente`, sem conversão implícita.
+  `Opcional<Opcional<...>>` e tipo sem representação (página,
+  imagem, função, capacidade, elemento de `Conjunto` que não
+  seja escalar/distinto) recusam no conferir com `APR308`
+  nomeando o tipo — falta nomeada antes de contornar.
+- **JSON** é o formato do mundo, estrito: `true`/`false`/`null`,
+  número na gramática do formato, texto com escape conferido
+  (surrogado solto recusa), campo repetido é `Duplicado`,
+  conteúdo depois do valor é `FormatoInválido`. Decimal sai
+  como número exato com ponto (`19.90`), porque é a gramática
+  do formato de intercâmbio, não a do programa.
+- **XML** é árvore tipada pelo esquema: raiz é o nome do tipo
+  (escalar raiz é `<valor>`), campo é elemento, lógico é
+  `verdadeiro`/`falso` (XML não tem escalar próprio; quem
+  decide é o esquema). DOCTYPE é recusado — entidade externa
+  nunca entra; entidade nomeada/numérica e CDATA entram,
+  texto misto com elementos é `TipoDiferente`, atributo
+  desconhecido é `CampoDesconhecido`.
+- **YAML** é subconjunto seguro para configuração legível:
+  mapa/sequência por indentação e escalar puro ou entre aspas,
+  comentário com `#`. Âncora, apelido, etiqueta, fluxo e bloco
+  literal são recusados nomeando a falta. Quem decide o tipo do
+  escalar é o esquema declarado: `on`/`sim` onde o tipo pede
+  `Lógico` é `TipoDiferente`, nunca lógico surpresa; texto
+  codificado sai sempre entre aspas, lógico é `true`/`false`
+  do YAML, ausência é `~`.
+- **Consulta estilo GraphQL** sobre registro/variante (ou lista
+  deles): seleção é dado (`Consulta`) ou texto analisado
+  (`consultar_texto`), conferida contra o tipo antes de
+  responder — campo desconhecido, subseleção ausente em campo
+  composto, subseleção em folha e argumento desconhecido são
+  `ErroDeConsulta` nomeado, nunca campo ignorado. RespostaDoServiço é
+  JSON só com o selecionado, na ordem da seleção. Apelido
+  (`apelido: campo`), `__tipo`, argumento `limite`/
+  `deslocamento` em campo lista (inteiro ou `$variável`
+  entregue em `consultar_com_variáveis`), fragmento
+  `... quando Construtor { ... }` sobre variante (campos do
+  conteúdo registro, ou folha `valor`/`valores`) e folhas
+  `construtor`/`valores` de variante entram. Campo repetido na
+  seleção recusa (apelido é a forma de repetir). Sem resposta
+  parcial: erro é valor inteiro, como manda a casa.
+- Gerar é puro, sem capacidade; escrever/ler arquivo e servir
+  continuam capacidade (`EscritaDeArquivos`, seção 7.18). No
+  gerador nativo é `APR603` nomeando o limite, como página e
+  rede. Fora desta fatia, nomeado: mutação e assinatura de
+  consulta (escrita é função do programa com capacidade),
+  definição de variável na sintaxe da consulta, introspecção
+  além de `__tipo`, YAML completo (âncora/etiqueta/fluxo),
+  espaço de nome XML e dado binário além de `Octetos`
+  hexadecimal.
+
+
+### 7.18 Serviço e API — rota, pedido e resposta como dado
+
+Fatia serviço (pesquisa de capacidades): página dinâmica e
+serviço de rede sem cerimônia, traduzidos sem importar a língua
+estrangeira. RotaDoServiço, pedido e resposta são **dado em português**;
+rotear é puro e testável sem soquete (`ServiçoDeRede.atender`); só a
+capacidade `Servidor` abre porta, e ela entra na assinatura e
+no manifesto como toda capacidade. HTTP é entrada/saída do
+hospedeiro — método vira verbo português (`obter`, `enviar`,
+`substituir`, `apagar`, `corrigir`), corpo de API é dado
+tipado da seção 7.17, resposta de página é `Página` da seção
+7.16. Nada de texto HTTP montado na mão pelo programa. Nome do
+núcleo é qualificado (`PedidoDoServiço`, `ServiçoDeRede`) para
+`Pedido` e `Serviço` continuarem livres como registro do
+programa — núcleo novo não quebra programa da casa.
+
+```apr
+função PedidoDoServiço.de(método: Texto, caminho: Texto, corpo: Texto) -> PedidoDoServiço
+função PedidoDoServiço.com_consulta(consulta: Mapa<Texto, Texto>) -> PedidoDoServiço
+função PedidoDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> PedidoDoServiço
+função PedidoDoServiço.método() -> Texto
+função PedidoDoServiço.caminho() -> Texto
+função PedidoDoServiço.corpo() -> Texto
+função PedidoDoServiço.consulta(nome: Texto) -> Opcional<Texto>
+função PedidoDoServiço.parâmetro(nome: Texto) -> Opcional<Texto>
+função PedidoDoServiço.cabeçalho(nome: Texto) -> Opcional<Texto>
+função RespostaDoServiço.json(estado: Inteiro, corpo: Texto) -> RespostaDoServiço
+função RespostaDoServiço.texto(estado: Inteiro, corpo: Texto) -> RespostaDoServiço
+função RespostaDoServiço.página(página: Página) -> RespostaDoServiço
+função RespostaDoServiço.erro(estado: Inteiro, mensagem: Texto) -> RespostaDoServiço
+função RespostaDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> RespostaDoServiço
+função RespostaDoServiço.estado() -> Inteiro
+função RespostaDoServiço.corpo() -> Texto
+função RespostaDoServiço.tipo_de_conteúdo() -> Texto
+função RotaDoServiço.obter(caminho: Texto,
+    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço
+função RotaDoServiço.enviar(caminho: Texto,
+    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço
+função RotaDoServiço.substituir(caminho: Texto,
+    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço
+função RotaDoServiço.apagar(caminho: Texto,
+    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço
+função RotaDoServiço.corrigir(caminho: Texto,
+    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço
+função RotaDoServiço.método() -> Texto
+função RotaDoServiço.caminho() -> Texto
+função ServiçoDeRede.de(rotas: Lista<RotaDoServiço>) -> ServiçoDeRede
+função ServiçoDeRede.atender(pedido: PedidoDoServiço) -> RespostaDoServiço
+função ServiçoDeRede.quantidade_rotas() -> Inteiro
+função Servidor.servir(porta: Inteiro, serviço: ServiçoDeRede)
+    -> Resultado<Unidade, ErroDeServidor>
+função Servidor.servir_uma(porta: Inteiro, serviço: ServiçoDeRede)
+    -> Resultado<Unidade, ErroDeServidor>
+função Servidor.falso() -> Servidor
+```
+
+```apr
+tipo ErroDeServidor = variantes {
+  PortaEmUso(Inteiro), PortaInválida(Inteiro),
+  FalhaDoSistema(Texto)
+}
+```
+
+- **RotaDoServiço** é método + modelo de caminho; segmento `:nome`
+  captura parâmetro (`pedido.parâmetro("id")`), barra final
+  não muda a rota, primeira rota que casa método e caminho
+  atende. Caminho que existe com outro método é `405` com
+  cabeçalho `Allow`; sem rota é `404`; os dois com corpo JSON
+  `{"erro":...}` gerado pela casa. Tratador que estoura conta
+  é `500` JSON — pedido torto nunca derruba o serviço.
+- **PedidoDoServiço** é valor imutável: método, caminho já decodificado,
+  corpo texto UTF-8, consulta (`?termo=...`) como mapa,
+  cabeçalho por nome sem caixa e parâmetro de rota. Construir
+  pedido à mão (`PedidoDoServiço.de`) é como se testa rota sem rede.
+- **RespostaDoServiço** é valor: estado preso em 100–599, corpo e tipo
+  de conteúdo nomeados pelo construtor (`json`, `texto`,
+  `página`, `erro`); `com_cabeçalho` devolve resposta nova e
+  quebra de linha em nome/valor some — cabeçalho não injeta.
+- **`Servidor` é capacidade:** só o hospedeiro entrega a real
+  para `principal`, `Servidor.falso()` só em `teste` (serve
+  sem soquete, devolve `Certo(unidade)`), manifesto declara.
+  `servir` atende em sequência até interrupção do hospedeiro;
+  `servir_uma` atende um pedido e devolve — prova e ferramenta
+  de linha de comando sem processo eterno. Porta fora de
+  1–65535 é `PortaInválida`, porta ocupada é `PortaEmUso`.
+- **Hospedeiro HTTP desta fatia:** liga só em `127.0.0.1`,
+  HTTP/1.1 com `Content-Length`, conexão fechada por pedido,
+  corpo até 1 MiB (`413` além), cabeçalho até 64 KiB, corpo
+  que não é UTF-8 é `400`, corpo em pedaços
+  (`Transfer-Encoding`) é `411` nomeado. `HEAD` é `obter` sem
+  corpo na saída. Cliente continua sendo a capacidade `Rede`
+  (só `https` real, seção 7.7) — chamar a própria API local
+  por `http` está fora nomeado, prova local é pedido de fora.
+- No gerador nativo é `APR603` nomeando o limite, como rede e
+  página. Fora desta fatia, nomeado: TLS, endereço
+  configurável além de `127.0.0.1`, sessão/cookie como valor,
+  banco, corpo binário/multiparte, conexão persistente,
+  concorrência de pedidos (sequencial até a fatia de
+  concorrência estruturada) e cliente HTTP local.
+
+
+
+### 7.19 Jogo jogável — coleta como dado sobre a página
+
+Fatia jogo (pesquisa de capacidades): jogo que se joga no
+navegador, nascido em Aprumo sobre a página como dado da seção
+7.16 — tela é elemento, jogo é valor fechado, comportamento é
+`Interação` gerada. JavaScript continua saída gerada, nunca
+entrada solta; lógica Aprumo rodando no navegador espera o
+gerador WASM da pesquisa, nomeado fora desta fatia.
+
+```apr
+função Elemento.tela(identificador: Texto, rótulo: Texto,
+    largura: Inteiro, altura: Inteiro) -> Elemento
+função Jogo.coleta(título: Texto, largura: Inteiro,
+    altura: Inteiro, alvos: Inteiro, segundos: Inteiro) -> Jogo
+função Jogo.com_cores(fundo: Cor, jogador: Cor, alvo: Cor) -> Jogo
+função Jogo.com_velocidade(velocidade: Inteiro) -> Jogo
+função Jogo.título() -> Texto
+função Jogo.largura() -> Inteiro
+função Jogo.altura() -> Inteiro
+função Jogo.alvos() -> Inteiro
+função Jogo.segundos() -> Inteiro
+função Interação.jogo(jogo: Jogo, tela: Texto, placar: Texto,
+    mensagem: Texto) -> Interação
+```
+
+- **Gênero fechado de coleta:** jogador move e coleta alvos
+  antes do tempo acabar. Título, tamanho, quantidade de alvos,
+  segundos, velocidade (pixels por segundo) e cores são dado
+  declarado, com limites presos na construção (largura
+  240–1280, altura 180–960, alvos 1–50, segundos 5–600,
+  velocidade 60–600) — `com_*` devolve jogo novo, como toda a
+  casa. Primeiro alvo nasce à direita do centro e os demais de
+  semente fixa: partida reproduzível, sem aleatório ambiente.
+- **Tela acessível:** `Elemento.tela` gera `<canvas>` com
+  identificador, dimensões, `tabindex="0"`, `role="img"` e
+  rótulo obrigatório descrevendo o jogo e os controles;
+  placar e mensagem são elementos da página nomeados na
+  interação, atualizados a cada coleta e no fim
+  (vitória/tempo esgotado), e o estado também mora em
+  `dataset` da tela (`estado`, `pontos`, `restantes`).
+- **Controles gerados:** setas e WASD movem, ponteiro
+  arrastado guia o jogador, `P` pausa, `R` reinicia (e `Enter`
+  depois do fim). Laço é `requestAnimationFrame` com passo de
+  tempo limitado; colisão é círculo contra círculo; barra de
+  tempo e grade são desenho gerado do mesmo dado.
+- Gerar é puro; escrever `jogo.html` é `EscritaDeArquivos`.
+  No gerador nativo é `APR603` nomeando o limite, como página.
+  Fora desta fatia, nomeado: outro gênero além de coleta,
+  física/obstáculo/som/sprite, placar guardado, vários
+  jogadores, lógica Aprumo no navegador (gerador WASM) e
+  animação declarada geral da seção 7.16.
 
 ## 8. Exemplos completos
 
@@ -2299,7 +2957,7 @@ porque não há opção de estilo:
 - indentação de dois espaços por nível, um comando por linha,
   espaço ao redor de operador binário, sem espaço antes de `(` de
   chamada, vírgula seguida de espaço, linha final com quebra;
-- **linha é unidade de sentido completa** (30/12/2026):
+- **linha é unidade de sentido completa** (o autor, 30/12/2026):
   quebra é por estrutura, não por largura de tela humana. Coleção,
   registro, mapa e tipo com vários itens/campos/partes (três ou
   mais) quebram um por linha; chamada com vários argumentos (mais
@@ -2328,7 +2986,7 @@ inglês → Aprumo por contexto (seção 12). É o pacote que uma IA lê
 antes de escrever Aprumo, para não adivinhar API de memória de
 treino.
 
-**Fluência embutida** (30/12/2026): ninguém fica fluente em
+**Fluência embutida** (o autor, 30/12/2026): ninguém fica fluente em
 inglês andando com dicionário do lado, e contexto não é colinha de
 prova. O contexto mora **embutido na ferramenta**, gerado das fontes
 (esta especificação e a correspondência) e selado com a versão das
@@ -2742,7 +3400,7 @@ e `diagnósticos`. Cada diagnóstico tem exatamente estes campos:
   porque a zlib pode diferir entre motores. Aleatório com semente
   do hospedeiro e arquivo restrito rodam isolados em pastas
   temporárias, com fora do alcance recusado sem criar arquivo fora.
-- Ensaio pela recusa (30/12/2026): a suíte inclui programa
+- Ensaio pela recusa (o autor, 30/12/2026): a suíte inclui programa
   escrito em inglês recusado com diagnóstico em português, e erro
   previsto de biblioteca ensaiado em `teste` com dado construído
   para falhar (ex.: `Octetos.de([255, 254])` provando `NãoÉUtf8`).

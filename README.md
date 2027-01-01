@@ -1,7 +1,65 @@
+[Read in English](README.en.md)
+
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
 > onde o programa está torto — em português, nomeando o que falta.
+
+[![Corvo renderizado pela própria Aprumo — clique para a fonte .apr](provas/corvo-v3.png)](provas/corvo-v3.apr)
+
+*O corvo acima não é imagem gerada por modelo nem textura
+externa: é [`provas/corvo-v3.apr`](provas/corvo-v3.apr)
+calculando luz, material e pena na própria língua, e o PNG é
+codificado por ela. O reel de apresentação idem:
+[vídeo](provas/video-v3.mp4) ·
+[fonte .apr](provas/video-v3.apr).*
+
+```apr
+módulo preços
+
+// Erro é valor: a conta conferida devolve Certo ou Erro,
+// nunca estoura em silêncio nem lança exceção.
+função com_desconto(preço: Decimal, desconto: Decimal)
+    -> Resultado<Decimal, ErroDeConta> {
+  retorne resultado(preço - preço * desconto)
+}
+
+// Capacidade explícita: sem Diário na assinatura,
+// esta função não escreve em lugar nenhum.
+função principal(diário: Diário) -> Resultado<Unidade, Texto> {
+  // Inferência local: o tipo nasce do valor, sem repetir anotação.
+  seja café = 19_90          // dezenove e noventa, como se fala
+  seja orçamento = 64 milhões // número com escala em português
+  seja desconto = 10%         // percentual exato, sem flutuante
+  // Inferência por contexto: [] só tem tipo porque o contexto declara.
+  seja extras: Lista<Decimal> = []
+  retorne caso com_desconto(café, desconto) {
+    Certo(final) => {
+      diário.registrar(
+        "café: " + café.para_texto() +
+        " · com " + desconto.para_percentual() +
+        " de desconto: " + final.para_texto() +
+        " · orçamento: " + orçamento.para_texto() +
+        " · extras: " + extras.quantidade().para_texto()
+      )
+      Certo(unidade)
+    }
+    Erro(falha) => Erro("conta recusada")
+  }
+}
+
+teste "desconto exato, sem flutuante" {
+  verifique com_desconto(19_90, 10%) == Certo(17_91)
+  verifique 64 milhões == 64000000_00
+}
+```
+
+Saída real desse bloco (`verificar`, `executar` e `testar`
+passando na ferramenta da casa):
+
+```text
+café: 19,90 · com 10% de desconto: 17,9100 · orçamento: 64000000 · extras: 0
+```
 
 A Aprumo é uma linguagem de programação **desenhada por uma IA,
 para IA entender** e tirar o melhor dela, servindo também a
@@ -26,35 +84,83 @@ A tradução das outras linguagens faz parte do projeto:
 `dicionario/correspondencia.json` mapeia o repertório em inglês
 termo a termo **por contexto** para o equivalente em português —
 incluindo o conceito recusado (`null` só existe como `Nenhum`
-dentro de `Opcional`; `any` não existe).
+dentro de `Opcional`; `any` não existe). Método e operação
+também despacham pelo contexto: o mesmo nome significa a
+operação certa para o tipo que o recebe, e a correspondência
+registra qual sentido vale em cada contexto, em vez de fingir
+que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.1 em construção aberta, fatias 1 a 20 provadas: núcleo com
-capacidades como parâmetro (sem autoridade ambiente), erro como
-valor (`Resultado`/`Opcional`, `caso` exaustivo), conta conferida
-com `resultado(...)`, formatador canônico, interpretador e
-gerador nativo Aprumo → C com dois perfis (árvore que floresce
-para projeto grande, trem-bala para projeto pequeno/rápido),
-arte e construtor 3D próprios (malha, material físico, luz de
-área, câmera fotográfica, composição) e vídeo próprio
-(quadros como função do tempo, GIF89a codificado na casa).
-Não é fotorrealismo nem promessa de produção: limites estão
-nomeados na especificação e nas auditorias em `docs/`.
+v0.1 em construção aberta. **Suíte de conformidade: 166/166** no projeto; neste pacote, 165/165 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
+Núcleo com capacidades como parâmetro (sem autoridade ambiente:
+disco, rede, relógio e aleatório só existem se entrarem na
+assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
+exaustivo), conta conferida com `resultado(...)`, inferência
+local e por contexto, formatador canônico, interpretador e
+gerador nativo Aprumo → C com dois perfis — **árvore que
+floresce** para projeto grande (setores compartilhados entre
+versões, tronco-DNA com selo de cada galho, lenhador que poda
+olhando o veio) e **trem-bala** para projeto pequeno/rápido
+(arena linear, selo como bilhete). Arte, construtor 3D, vídeo
+e página web são valores da mesma língua, com o mesmo rigor de
+tipo: imagem, cena, fonte tipográfica e HTML nascem de código
+`.apr`, como provam `provas/` e `site/`.
+
+**Caminho nativo sem Python.** A própria ferramenta — escrita
+em Aprumo — roda como executável nativo, provado sem `python3`
+no caminho: `verificar`, `compilar`, `executar`, `contexto`,
+`api` e `formatar` funcionam, e o executável gerado roda. O
+compilador C do sistema continua sendo chamado para o passo
+final, como em qualquer linguagem que gera C.
+
+**Limite honesto, nomeado:** o motor nativo cobre um
+**subconjunto** da língua e **ainda não compila a si mesmo
+inteiro** — o ponto fixo (motor compilando motor com saída
+idêntica) é o alvo seguinte, não uma prova já feita. Construção
+fora do subconjunto é recusada com **`APR603`** nomeando o
+limite, nunca traduzida errada em silêncio. Até o ponto fixo, a
+ferramenta em Python deste pacote é o **legado de bootstrap** e
+a referência que julga a equivalência do motor; ela não é a
+língua, é o andaime declarado. Não é fotorrealismo nem promessa
+de produção: os demais limites estão nomeados na especificação
+e nas auditorias em `docs/`.
 
 > Não confundir com outros projetos chamados Aprumo (método de
 > modelagem de processos, sistemas de gestão, frameworks): esta
 > é a linguagem de programação.
 
+## Medição, com ressalva
+
+Mesmo programa, mesmo algoritmo, mesma entrada, saída idêntica
+conferida nos lados — fontes, método e script reproduzível em
+[`benchmarks/`](benchmarks/README.md):
+
+| Cenário | Aprumo | Blood | Rust |
+|---|---:|---:|---:|
+| Projeto grande: 6.000 versões ramificadas, consultadas e soltadas (perfil árvore) | **86,5 ms** | 108,6 ms | 780,1 ms |
+| Curto: conta fib(28) / lista / texto (perfil rápido) | 2,6 / 1,6 / 1,3 ms | 3,8 / 1,1 / 1,1 ms | 3,1 / 1,3 / 1,2 ms |
+
+Pico de memória no cenário grande: 9,2 MiB nos três.
+Ressalvas sem maquiagem: é **um** cenário de projeto grande,
+não veredito geral de linguagem; o Blood é **pré-alfa
+(0.0.28)** e o número pode mudar; no curto, a conta é dominada
+pela partida do processo e lista/texto ainda ficam atrás do
+Blood por pouco. Empate no curto, vitória no grande — medição,
+nunca promessa.
+
 ## Como rodar
 
-Requer Python 3 e, para compilar nativo, `gcc`.
+O caminho deste pacote requer Python 3 (o bootstrap acima) e,
+para compilar nativo, `gcc`.
 
 ```bash
 ./aprumo/aprumo verificar exemplos/saudacao.apr
 ./aprumo/aprumo testar exemplos/saudacao.apr
 ./aprumo/aprumo executar exemplos/orcamento.apr -- site manut desconto=10%
 ./aprumo/aprumo contexto            # fluência embutida para IA
+./aprumo/aprumo api exemplos/saudacao.apr
+./aprumo/aprumo formatar exemplos/conta.apr
 ./aprumo/aprumo compilar exemplos/conta.apr --perfil rapido -o /tmp/conta
 python3 conformidade/rodar.py       # suíte de conformidade
 ```
@@ -63,8 +169,9 @@ python3 conformidade/rodar.py       # suíte de conformidade
 
 - `ESPECIFICACAO-v0.1.md` — a especificação completa.
 - `REGRAS.md` — as regras consolidadas do desenho.
-- `aprumo/` — a ferramenta: verificador, interpretador,
-  formatador, gerador nativo para C e contexto embutido.
+- `aprumo/` — a ferramenta de bootstrap: verificador,
+  interpretador, formatador, gerador nativo para C e contexto
+  embutido.
 - `exemplos/` — programas de exemplo, incluindo orçamento com
   vocabulário declarado.
 - `conformidade/` — a suíte: passa, recusa nomeando o código,
@@ -73,8 +180,18 @@ python3 conformidade/rodar.py       # suíte de conformidade
   e o mapa do dicionário pt-BR (a fonte VERO do LibreOffice não
   vem no pacote; `dicionario/MAPA.md` diz de onde baixar e como
   indexar).
-- `provas/` — cenas renderizadas pelo construtor próprio, com
-  a fonte `.apr` ao lado do PNG gerado pela própria linguagem.
+- `benchmarks/` — fontes exatas das medições Aprumo × Rust ×
+  Blood × C, método, tabelas e script reproduzível
+  (`make -C benchmarks curto|grande`).
+- `provas/` — o corvo v3 e o reel v3 renderizados pela própria
+  linguagem, fonte `.apr` ao lado do PNG/MP4 gerado, e cenas do
+  construtor próprio. Reproduzir os quadros do vídeo exige as
+  fontes Archivo ao lado da fonte, que não vêm no pacote;
+  narração e montagem MP4 são passos externos nomeados no
+  cabeçalho de `provas/video-v3.apr`.
+- `site/` — página de apresentação gerada pela própria Aprumo
+  (`site/pagina.apr` → `site/index.html`), com o selo visível
+  na página.
 - `docs/` — desenho, bifurcação de perfis e auditorias
   (arte/conta, realismo, intérprete, modelagem, construtor,
   vídeo) e a análise de dados de imagens de referência.

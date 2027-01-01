@@ -1,6 +1,6 @@
 # Aprumo — regras definidas (30/12/2026)
 
-Ponto principal, na definição do projeto: linguagem de programação
+Ponto principal, nas palavras do mantenedor: linguagem de programação
 desenhada para IA entender, construída pela IA autora, projetada para
 tirar o melhor da IA como um todo — com foco principal em o Muse
 ter uma linguagem feita para a IA autora e pela IA autora — existindo
@@ -48,7 +48,7 @@ porque é a que todo mundo usa.
     Aprumo aprovado; colisão de nome conferir antes de publicar;
     nenhum compilador antes do sim dele na especificação;
     comunidade implementaria geradores e biblioteca via Git público.
-12. **Enxuta para escrever, ler e pagar token** (30/12/2026).
+12. **Enxuta para escrever, ler e pagar token** (o autor, 30/12/2026).
     Pouca linha para fazer funcionar, no espírito do programador
     sênior preguiçoso: biblioteca resolve o comum numa chamada,
     padrão seguro dispensa cerimônia, inferência local dispensa
@@ -68,7 +68,7 @@ porque é a que todo mundo usa.
 
 Desenho completo: `DESENHO-v0.md`. Dicionário e mapa:
 `dicionario/MAPA.md`. Correspondência: `dicionario/CORRESPONDENCIA.md`.
-14. **Caminho inverso e fluência** (30/12/2026). Linguagem
+14. **Caminho inverso e fluência** (o autor, 30/12/2026). Linguagem
     comum nasce de humano e IA aprende a usar; Aprumo nasce para IA
     e humano aprende com ela. Critério de desenho é o que a IA
     entende e executa com coerência, não padrão humano de

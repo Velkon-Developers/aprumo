@@ -43,7 +43,19 @@ TIPOS_NUCLEO = {"Lógico","Inteiro","Decimal","Flutuante","Texto","Octetos",
  "Ponto3","Vetor3","Textura","Superfície","Forma","Luz3",
  "Câmera","Cena",
  # fatia 20: vídeo nosso
- "Vídeo"}
+ "Vídeo",
+ # fatia 22 (seção 7.15): fonte tipográfica verdadeira (TTF)
+ "Fonte",
+ # fatia web (seção 7.16): página como dado multimodal
+ "Página","Elemento","Estilo","Interação",
+ # fatia dados (seção 7.17): consulta tipada como dado
+ "Consulta",
+ # fatia serviço (seção 7.18): API como dado, soquete é capacidade
+ "PedidoDoServiço","RespostaDoServiço","RotaDoServiço","ServiçoDeRede",
+ # fatia jogo (seção 7.19): jogo como dado sobre página/canvas
+ "Jogo",
+ # fatia vídeo-rápido (7.13): fundo congelado + diferença
+ "MontadorDeVídeo"}
 # fatia 15C: campos legíveis dos tipos de valor do núcleo (só
 # leitura; construir é pelo construtor nomeado do tipo)
 CAMPOS_NUCLEO = {
@@ -63,7 +75,8 @@ CAMPOS_NUCLEO = {
  "Vetor3": {"x": "Flutuante", "y": "Flutuante", "z": "Flutuante"},
 }
 CAPACIDADES = {"LeituraDeArquivos","EscritaDeArquivos","Rede","Relógio",
- "Aleatório","Ambiente","Diário","Argumentos","Estrangeiras"}
+ "Aleatório","Ambiente","Diário","Argumentos","Estrangeiras",
+ "Servidor"}
 ERROS_NUCLEO = {
  "ErroDeTexto": {"NãoÉUtf8": [], "ForaDoIntervalo": ["Inteiro"]},
  "ErroDeConta": {"Estouro": [], "DivisãoPorZero": [], "NãoÉInteiro": [],
@@ -72,16 +85,35 @@ ERROS_NUCLEO = {
  "ErroDeArquivo": {n: ["Texto"] for n in
    ["NãoEncontrado","SemPermissão","ForaDoAlcance","NãoÉTexto","FalhaDoSistema"]},
  "ErroDeRede": {"EndereçoInválido": ["Texto"], "ForaDoAlcance": ["Texto"],
-   "SemResposta": ["Texto"], "Resposta": ["Inteiro","Texto"]},
+   "SemResposta": ["Texto"], "RespostaDoServiço": ["Inteiro","Texto"]},
  "ErroDeArgumento": {"ForaDoVocabulário": ["Texto","Texto"],
                      "Ambíguo": ["Texto","Texto"]},
  # fatia 15C: descomprimir dado inválido é erro nomeado, não texto
  "ErroDeCompressão": {"DadosInválidos": []},
+ # fatia 22 (7.15): TTF inválido ou fora do corte é erro nomeado
+ # com detalhe fixo em português, idêntico nos dois motores
+ "ErroDeFonte": {n: ["Texto"] for n in
+   ["DadosInválidos", "FormatoNãoAceito", "TabelaAusente",
+    "TabelaInválida"]},
  # fatia 17: erro estrangeiro traduzido, nunca exceção atravessando
  "ErroEstrangeiro": {n: ["Texto"] for n in
    ["BibliotecaNãoEncontrada","SímboloNãoEncontrado",
     "AssinaturaInválida","ArgumentoInválido","BilheteVencido",
     "ForaDoAlcance","FalhaEstrangeira"]},
+ # fatia dados (7.17): intercâmbio tipado e consulta tipada;
+ # detalhe é caminho do campo + esperado/encontrado, em português
+ "ErroDeDado": {n: ["Texto"] for n in
+   ["FormatoInválido","CampoAusente","CampoDesconhecido",
+    "TipoDiferente","ForaDoIntervalo","Duplicado",
+    "NãoRepresentável"]},
+ "ErroDeConsulta": {n: ["Texto"] for n in
+   ["FormatoInválido","CampoDesconhecido","SeleçãoAusente",
+    "SeleçãoIndevida","ArgumentoDesconhecido","ArgumentoInválido",
+    "ConstrutorDesconhecido"]},
+ # fatia serviço (7.18): porta é recurso do hospedeiro
+ "ErroDeServidor": {"PortaEmUso": ["Inteiro"],
+                    "PortaInválida": ["Inteiro"],
+                    "FalhaDoSistema": ["Texto"]},
 }
 # método -> capacidade dona (para o APR402 nomear o que falta)
 METODOS_CAPACIDADE = {}
@@ -96,6 +128,7 @@ for _cap, _ms in {
  "Diário": ["registrar","avisar"],
  "Argumentos": ["lista","restritos_ao_vocabulario"],
  "Estrangeiras": ["abrir","restritas_a"],
+ "Servidor": ["servir","servir_uma"],
 }.items():
     for _m in _ms: METODOS_CAPACIDADE[_m] = _cap
 
@@ -886,6 +919,10 @@ class Modulo:
         self.comentarios = []
         self.escala_decimal = set()  # ids de literal com escala que o
         # contexto resolveu como Decimal (valor cabia em Inteiro)
+        self.tipos_de_metodo = {}  # id(nó método) -> tipo do receptor,
+        # anotado pelo conferidor para dado tipado/consulta (7.17):
+        # quem manda na codificação é o tipo declarado, nunca o
+        # valor solto (Duração e Inteiro são o mesmo inteiro dentro)
 
 class Conferidor:
     def __init__(self, modulo, carregador):
@@ -1820,6 +1857,132 @@ class Conferidor:
             return construtor
         self.diag("APR104", "padrão desconhecido", padrao, "")
 
+    # ---- dado tipado e consulta (fatia dados, seção 7.17) ----
+    def corpo_do_tipo(self, nome, vistos=None):
+        if nome in self.m.tipos:
+            return self.m.tipos[nome][0]
+        vistos = vistos if vistos is not None else set()
+        for outro in self.m.importados.values():
+            if id(outro) in vistos: continue
+            vistos.add(id(outro))
+            if nome in outro.tipos:
+                return outro.tipos[nome][0]
+            for neto in outro.importados.values():
+                if id(neto) in vistos: continue
+                vistos.add(id(neto))
+                if nome in neto.tipos:
+                    return neto.tipos[nome][0]
+        return None
+    def sem_representacao(self, tipo, vistos=None):
+        """Nome do primeiro tipo sem representação de intercâmbio
+        (7.17), ou None se o tipo inteiro codifica/decodifica.
+        Recusa é nomeada no conferir, nunca contorno em execução."""
+        tipo = resolve(tipo, self.subst)
+        vistos = vistos if vistos is not None else set()
+        simples = ("Texto","Inteiro","Decimal","Flutuante","Lógico",
+                   "Octetos","Data","Duração","Unidade","Cor","Ponto",
+                   "Vetor","Ponto3","Vetor3","Intervalo")
+        if tipo[0] in simples or tipo[0] == "var":
+            return None
+        if tipo[0] == "Opcional":
+            interno = resolve(tipo[1], self.subst)
+            if interno[0] == "Opcional":
+                return "Opcional<Opcional<...>> (ausência aninhada " \
+                       "não tem forma distinta de ausência)"
+            return self.sem_representacao(tipo[1], vistos)
+        if tipo[0] in ("Lista","Grade"):
+            return self.sem_representacao(tipo[1], vistos)
+        if tipo[0] == "Resultado":
+            return (self.sem_representacao(tipo[1], vistos) or
+                    self.sem_representacao(tipo[2], vistos))
+        if tipo[0] == "Mapa":
+            chave = resolve(tipo[1], self.subst)
+            if chave[0] == "usuario":
+                corpo = self.corpo_do_tipo(chave[1])
+                if corpo is None or corpo[0] != "distinto":
+                    return nome_tipo(chave, self.subst)
+                falta = self.sem_representacao(
+                    self.tipo_de_ref(corpo[1]), vistos)
+                if falta: return falta
+            elif chave not in (T("Texto"), T("Inteiro")):
+                return nome_tipo(chave, self.subst)
+            return self.sem_representacao(tipo[2], vistos)
+        if tipo[0] == "Conjunto":
+            elem = resolve(tipo[1], self.subst)
+            if elem[0] == "usuario":
+                corpo = self.corpo_do_tipo(elem[1])
+                if corpo is not None and corpo[0] == "distinto":
+                    return self.sem_representacao(
+                        self.tipo_de_ref(corpo[1]), vistos)
+                return nome_tipo(elem, self.subst) + \
+                    " em Conjunto (elemento de conjunto de " \
+                    "intercâmbio é escalar ou distinto)"
+            if elem[0] not in simples:
+                return nome_tipo(elem, self.subst) + " em Conjunto"
+            return None
+        if tipo[0] == "usuario":
+            if tipo[1] in vistos: return None
+            corpo = self.corpo_do_tipo(tipo[1])
+            if corpo is None:
+                return tipo[1]
+            vistos = vistos | {tipo[1]}
+            if corpo[0] == "distinto":
+                return self.sem_representacao(
+                    self.tipo_de_ref(corpo[1]), vistos)
+            if corpo[0] == "registro":
+                for _campo, ref in corpo[1]:
+                    falta = self.sem_representacao(
+                        self.tipo_de_ref(ref), vistos)
+                    if falta: return falta
+                return None
+            if corpo[0] == "variantes":
+                for _construtor, refs in corpo[1]:
+                    for ref in refs:
+                        falta = self.sem_representacao(
+                            self.tipo_de_ref(ref), vistos)
+                        if falta: return falta
+                return None
+            return tipo[1]
+        return nome_tipo(tipo, self.subst)
+    def metodo_dado(self, no, tipo_base, nome, args, escopos, ctx,
+                    esperado):
+        texto = T("Texto")
+        if nome in ("para_json","para_xml","para_yaml"):
+            falta = self.sem_representacao(tipo_base)
+            if falta:
+                self.diag("APR308",
+                    f"'{nome}' não representa {falta}: dado de "
+                    "intercâmbio só codifica tipo com representação "
+                    "declarada (seção 7.17); declare o campo como "
+                    "registro/variante/escalar ou nomeie a falta",
+                    no, nome)
+            self.m.tipos_de_metodo[id(no)] = tipo_base
+            return self.chama_tipo(no, ("funcao", (),
+                T("Resultado", texto, ("usuario","ErroDeDado"))),
+                args, escopos, ctx, esperado)
+        if nome in ("consultar","consultar_texto",
+                    "consultar_com_variáveis"):
+            raiz = resolve(tipo_base, self.subst)
+            alvo = raiz[1] if raiz[0] == "Lista" else raiz
+            alvo = resolve(alvo, self.subst)
+            if alvo[0] != "usuario":
+                self.diag("APR308",
+                    f"'{nome}' é sobre registro/variante (ou lista "
+                    f"deles), não sobre {nome_tipo(raiz, self.subst)}: "
+                    "consulta se confere contra o tipo declarado",
+                    no, nome)
+            self.m.tipos_de_metodo[id(no)] = tipo_base
+            if nome == "consultar":
+                parametros = [T("Lista", T("Consulta"))]
+            elif nome == "consultar_com_variáveis":
+                parametros = [T("Lista", T("Consulta")),
+                              T("Mapa", texto, T("Inteiro"))]
+            else:
+                parametros = [texto]
+            return self.chama_tipo(no, ("funcao", tuple(parametros),
+                T("Resultado", texto, ("usuario","ErroDeConsulta"))),
+                args, escopos, ctx, esperado)
+        return None
     def metodo(self, no, escopos, ctx, esperado):
         _, l, c, base, nome, args = no
         # construtor/função de tipo: Tipo.nome(...)
@@ -1848,6 +2011,11 @@ class Conferidor:
                     arquivo=self.m.caminho)
             self.nome_nao_declarado(base, base[3])
         tipo_base = resolve(self.expressao(base, escopos, ctx), self.subst)
+        if nome in ("para_json","para_xml","para_yaml",
+                    "consultar","consultar_texto",
+                    "consultar_com_variáveis"):
+            return self.metodo_dado(no, tipo_base, nome, args,
+                                    escopos, ctx, esperado)
         assinatura = assinatura_metodo(tipo_base, nome)
         if assinatura is None:
             if tipo_base[0] == "usuario" and \
@@ -1887,9 +2055,38 @@ class Conferidor:
                           "Ambiente": [T("Mapa", T("Texto"), T("Texto"))],
                           "Diário": [],
                           "Argumentos": [T("Lista", T("Texto"))],
-                          "Estrangeiras": [T("Lista", T("Texto"))]}[tipo_nome]
+                          "Estrangeiras": [T("Lista", T("Texto"))],
+                          "Servidor": []}[tipo_nome]
                 return self.chama_tipo(no, ("funcao", tuple(params),
                     ("capacidade", tipo_nome)), args, escopos, ctx, esperado)
+        # dado tipado (7.17): Tipo.de_json/de_xml/de_yaml(texto)
+        # devolve o próprio tipo ou ErroDeDado — nunca mapa solto.
+        # Raiz é tipo nomeado (registro/variante/distinto) ou
+        # escalar do núcleo; Lista/Mapa raiz decodifica como campo
+        # de registro, porque genérico do usuário não existe (13).
+        if nome in ("de_json","de_xml","de_yaml"):
+            escalares = ("Texto","Inteiro","Decimal","Flutuante",
+                         "Lógico","Octetos","Data","Duração",
+                         "Unidade","Cor","Ponto","Vetor","Ponto3",
+                         "Vetor3","Intervalo")
+            if tipo_nome in self.m.tipos or \
+               self.corpo_do_tipo(tipo_nome) is not None:
+                alvo = ("usuario", tipo_nome)
+            elif tipo_nome in escalares:
+                alvo = T(tipo_nome)
+            else:
+                self.diag("APR308",
+                    f"'{tipo_nome}.{nome}' não decodifica: raiz de "
+                    "dado tipado é registro/variante/distinto ou "
+                    "escalar do núcleo (seção 7.17)", no, nome)
+            falta = self.sem_representacao(alvo)
+            if falta:
+                self.diag("APR308",
+                    f"'{tipo_nome}.{nome}' não representa {falta} "
+                    "(seção 7.17)", no, nome)
+            return self.chama_tipo(no, ("funcao", (T("Texto"),),
+                T("Resultado", alvo, ("usuario","ErroDeDado"))),
+                args, escopos, ctx, esperado)
         # Tipo.Construtor(args)
         if tipo_nome in self.m.tipos and \
            self.m.tipos[tipo_nome][0][0] == "variantes":
@@ -1934,6 +2131,31 @@ def metodos_de(tipo):
               "quantidade_luzes","renderizar"],
      "Vídeo": ["quantidade_quadros","largura","altura","duração",
                "quadro","para_gif"],
+     # fatia vídeo-rápido (7.13)
+     "MontadorDeVídeo": ["acrescentar","acrescentar_quadro",
+                "quantidade_quadros","largura","altura",
+                "congelar"],
+     # fatia 22 (7.15): fonte TTF como dado
+     "Fonte": ["largura","ascendente","descendente","altura_linha",
+               "quantidade_glifos","unidades_por_em","selo"],
+     # fatia web (7.16)
+     "Página": ["com_estilo","com_interação","com_tema","para_html",
+                "para_css","para_javascript","título",
+                "quantidade_elementos"],
+     "Elemento": ["com_classe","com_estilo","com_identificador","para_html",
+                  "quantidade_elementos"],
+     "Estilo": ["com_declaracao","para_css"],
+     "Interação": ["para_javascript"],
+     # fatia serviço (7.18)
+     "PedidoDoServiço": ["método","caminho","corpo","consulta","parâmetro",
+                "cabeçalho","com_consulta","com_cabeçalho"],
+     "RespostaDoServiço": ["estado","corpo","tipo_de_conteúdo",
+                  "com_cabeçalho"],
+     "RotaDoServiço": ["método","caminho"],
+     "ServiçoDeRede": ["atender","quantidade_rotas"],
+     # fatia jogo (7.19)
+     "Jogo": ["com_cores","com_velocidade","título","largura",
+              "altura","alvos","segundos"],
      "Gradiente": ["cor_em","é_radial"],
      "Parada": [],
      "Ponto": ["somar","diferença","distância","interpolar"],
@@ -1948,11 +2170,20 @@ def metodos_de(tipo):
                 "para_png","montador","misturar","desfocar",
                 "brilho","mapear_tom","vinheta","reduzir",
                 "textura_ruído","iluminar_relevo","névoa",
-                "sobrepor","texto"],
+                "sobrepor","texto",
+                # fatia 21: tipografia vetorial e movimento
+                "texto_vetorial","gradiente_vertical",
+                "gradiente_retângulo","retângulo_arredondado",
+                "cartão","transicionar",
+                # fatia 22 (7.15): texto com fonte TTF verdadeira
+                "texto_fonte"],
      "MontadorDeImagem": ["largura","altura","preencher","ponto",
                 "linha","retângulo","retângulo_contorno","círculo",
                 "círculo_contorno","elipse","triângulo","polígono",
-                "camada","congelar"],
+                "camada","congelar","texto_vetorial",
+                "gradiente_vertical","gradiente_retângulo",
+                "retângulo_arredondado","cartão","transicionar",
+                "texto_fonte"],
      "Ruído": ["valor2d","fbm","semente","gradiente","crista",
                "turbulência","fbm_torcido"],
      "Lista": ["quantidade","está_vazio","primeiro","último","obter",
@@ -1985,7 +2216,8 @@ def metodos_de(tipo):
                    "mínimo","máximo","limitar","piso","teto",
                    "arredondar","truncar","fração",
                    "módulo_euclidiano","é_finito","é_infinito",
-                   "é_não_número","suavizar"],
+                   "é_não_número","suavizar","suavizar_entrada",
+                   "suavizar_saída","suavizar_entrada_saída"],
      "Lógico": ["para_texto"],
      "Data": ["para_texto","somar","diferença"],
      "Duração": ["em_segundos"],
@@ -2001,7 +2233,15 @@ def metodos_de(tipo):
         return [m for m, cap in METODOS_CAPACIDADE.items() if cap == tipo[1]] + \
                (["restrita_a"] if tipo[1] in ("LeituraDeArquivos",
                 "EscritaDeArquivos","Rede","Ambiente") else [])
-    return base.get(tipo[0], [])
+    if tipo[0] == "Consulta":
+        return ["para_texto","nome"]
+    metodos = list(base.get(tipo[0], []))
+    if tipo[0] != "capacidade":
+        metodos += ["para_json","para_xml","para_yaml"]
+    if tipo[0] in ("usuario","Lista"):
+        metodos += ["consultar","consultar_texto",
+                    "consultar_com_variáveis"]
+    return metodos
 
 def assinatura_metodo(tipo, nome):
     """(parâmetros, retorno) ou None. Tipos genéricos viram variáveis
@@ -2047,6 +2287,12 @@ def assinatura_metodo(tipo, nome):
              [T("Mapa", texto, T("Lista", texto))],
              T("Resultado", T("Lista", texto),
                ("usuario", "ErroDeArgumento"))),
+         "servir": ([inteiro, T("ServiçoDeRede")],
+                    T("Resultado", T("Unidade"),
+                      ("usuario", "ErroDeServidor"))),
+         "servir_uma": ([inteiro, T("ServiçoDeRede")],
+                        T("Resultado", T("Unidade"),
+                          ("usuario", "ErroDeServidor"))),
         }
         if nome == "restrita_a":
             param = T("Lista", texto) if cap == "Ambiente" else texto
@@ -2058,6 +2304,38 @@ def assinatura_metodo(tipo, nome):
                 return ([T("Lista", elem)], T("Opcional", elem))
             return ([T("Lista", elem)], T("Lista", elem))
         return tabela.get(nome)
+    if tipo[0] in ("PedidoDoServiço","RespostaDoServiço","RotaDoServiço","ServiçoDeRede"):
+        opcional_texto = T("Opcional", texto)
+        tabelas_servico = {
+         "PedidoDoServiço": {"método": ([], texto), "caminho": ([], texto),
+                    "corpo": ([], texto),
+                    "consulta": ([texto], opcional_texto),
+                    "parâmetro": ([texto], opcional_texto),
+                    "cabeçalho": ([texto], opcional_texto),
+                    "com_consulta": (
+                        [T("Mapa", texto, texto)], T("PedidoDoServiço")),
+                    "com_cabeçalho": ([texto, texto],
+                                      T("PedidoDoServiço"))},
+         "RespostaDoServiço": {"estado": ([], inteiro),
+                      "corpo": ([], texto),
+                      "tipo_de_conteúdo": ([], texto),
+                      "com_cabeçalho": ([texto, texto],
+                                        T("RespostaDoServiço"))},
+         "RotaDoServiço": {"método": ([], texto), "caminho": ([], texto)},
+         "ServiçoDeRede": {"atender": ([T("PedidoDoServiço")], T("RespostaDoServiço")),
+                     "quantidade_rotas": ([], inteiro)},
+        }
+        return tabelas_servico[tipo[0]].get(nome)
+    if tipo == T("Jogo"):
+        cor = T("Cor")
+        return {"com_cores": ([cor, cor, cor], T("Jogo")),
+                "com_velocidade": ([inteiro], T("Jogo")),
+                "título": ([], texto), "largura": ([], inteiro),
+                "altura": ([], inteiro), "alvos": ([], inteiro),
+                "segundos": ([], inteiro)}.get(nome)
+    if tipo == T("Consulta"):
+        return {"para_texto": ([], texto),
+                "nome": ([], texto)}.get(nome)
     if tipo == texto:
         return {"quantidade": ([], inteiro), "está_vazio": ([], logico),
                 "aparar": ([], texto),
@@ -2092,7 +2370,10 @@ def assinatura_metodo(tipo, nome):
                    "Transformação", "Imagem", "Ruído", "Mistura",
                    "Luz", "Material", "MontadorDeImagem",
                    "Ponto3", "Vetor3", "Textura", "Superfície",
-                   "Forma", "Luz3", "Câmera", "Cena", "Vídeo"):
+                   "Forma", "Luz3", "Câmera", "Cena", "Vídeo",
+                   "MontadorDeVídeo",
+                   "Fonte", "Página", "Elemento", "Estilo",
+                   "Interação"):
         flut = T("Flutuante")
         cor, ponto, vetor = T("Cor"), T("Ponto"), T("Vetor")
         imagem = T("Imagem")
@@ -2135,6 +2416,13 @@ def assinatura_metodo(tipo, nome):
                   "quantidade_luzes": ([], inteiro),
                   "renderizar": ([T("Câmera"), inteiro, inteiro,
                                   inteiro], imagem)},
+         "MontadorDeVídeo": {
+                   "acrescentar": ([imagem], T("Unidade")),
+                   "acrescentar_quadro": ([imagem], T("Unidade")),
+                   "quantidade_quadros": ([], inteiro),
+                   "largura": ([], inteiro),
+                   "altura": ([], inteiro),
+                   "congelar": ([], T("Vídeo"))},
          "Vídeo": {"quantidade_quadros": ([], inteiro),
                    "largura": ([], inteiro),
                    "altura": ([], inteiro),
@@ -2142,6 +2430,29 @@ def assinatura_metodo(tipo, nome):
                    "quadro": ([inteiro],
                               T("Opcional", imagem)),
                    "para_gif": ([], T("Octetos"))},
+         "Página": {"com_estilo": ([texto, T("Estilo")], T("Página")),
+                    "com_interação": ([T("Interação")], T("Página")),
+                    "com_tema": ([cor, cor, cor], T("Página")),
+                    "para_html": ([], texto),
+                    "para_css": ([], texto),
+                    "para_javascript": ([], texto),
+                    "título": ([], texto),
+                    "quantidade_elementos": ([], inteiro)},
+         "Elemento": {"com_classe": ([texto], T("Elemento")),
+                      "com_identificador": ([texto], T("Elemento")),
+                      "com_estilo": ([T("Estilo")], T("Elemento")),
+                      "para_html": ([], texto),
+                      "quantidade_elementos": ([], inteiro)},
+         "Estilo": {"com_declaracao": ([texto, texto], T("Estilo")),
+                    "para_css": ([], texto)},
+         "Interação": {"para_javascript": ([], texto)},
+         "Fonte": {"largura": ([texto, flut], flut),
+                   "ascendente": ([flut], flut),
+                   "descendente": ([flut], flut),
+                   "altura_linha": ([flut], flut),
+                   "quantidade_glifos": ([], inteiro),
+                   "unidades_por_em": ([], inteiro),
+                   "selo": ([], inteiro)},
          "Gradiente": {"cor_em": ([flut], cor),
                        "é_radial": ([], logico)},
          "Ponto": {"somar": ([vetor], ponto),
@@ -2204,7 +2515,21 @@ def assinatura_metodo(tipo, nome):
                     "sobrepor": ([imagem, inteiro, inteiro, flut],
                                  imagem),
                     "texto": ([texto, inteiro, inteiro, inteiro,
-                               cor], imagem)},
+                               cor], imagem),
+                    "texto_vetorial": ([texto, flut, flut, flut,
+                                        flut, flut, cor], imagem),
+                    "texto_fonte": ([T("Fonte"), texto, flut, flut,
+                                     flut, cor], imagem),
+                    "gradiente_vertical": ([cor, cor], imagem),
+                    "gradiente_retângulo": ([flut, flut, flut,
+                                             flut, cor, cor],
+                                            imagem),
+                    "retângulo_arredondado": ([flut, flut, flut,
+                                               flut, flut, cor],
+                                              imagem),
+                    "cartão": ([flut, flut, flut, flut, flut,
+                                cor, cor], imagem),
+                    "transicionar": ([imagem, flut], imagem)},
          "MontadorDeImagem": {
                     "largura": ([], inteiro),
                     "altura": ([], inteiro),
@@ -2224,7 +2549,24 @@ def assinatura_metodo(tipo, nome):
                                   T("Unidade")),
                     "polígono": ([T("Lista", ponto), cor], T("Unidade")),
                     "camada": ([imagem, mistura, flut], T("Unidade")),
-                    "congelar": ([], imagem)},
+                    "congelar": ([], imagem),
+                    "texto_vetorial": ([texto, flut, flut, flut,
+                                        flut, flut, cor],
+                                       T("Unidade")),
+                    "texto_fonte": ([T("Fonte"), texto, flut, flut,
+                                     flut, cor], T("Unidade")),
+                    "gradiente_vertical": ([cor, cor],
+                                           T("Unidade")),
+                    "gradiente_retângulo": ([flut, flut, flut,
+                                             flut, cor, cor],
+                                            T("Unidade")),
+                    "retângulo_arredondado": ([flut, flut, flut,
+                                               flut, flut, cor],
+                                              T("Unidade")),
+                    "cartão": ([flut, flut, flut, flut, flut,
+                                cor, cor], T("Unidade")),
+                    "transicionar": ([imagem, flut],
+                                     T("Unidade"))},
          "Ruído": {"valor2d": ([flut, flut], flut),
                    "fbm": ([flut, flut, inteiro], flut),
                    "semente": ([], inteiro),
@@ -2389,7 +2731,10 @@ def assinatura_metodo(tipo, nome):
                   "é_finito": ([], logico),
                   "é_infinito": ([], logico),
                   "é_não_número": ([], logico),
-                  "suavizar": ([], flut)}
+                  "suavizar": ([], flut),
+                  "suavizar_entrada": ([], flut),
+                  "suavizar_saída": ([], flut),
+                  "suavizar_entrada_saída": ([], flut)}
         for simples in ("seno","cosseno","tangente","arco_seno",
                         "arco_cosseno","arco_tangente","exponencial",
                         "logaritmo","logaritmo10","logaritmo2",
@@ -2491,6 +2836,8 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
      ("Transformação", "cisalhar"): ([flut, flut],
                                      T("Transformação")),
      ("Imagem", "criar"): ([inteiro, inteiro, cor], T("Imagem")),
+     ("Imagem", "largura_texto_vetorial"): ([texto, flut, flut],
+                                            flut),
      ("Imagem", "de_grade"): ([T("Grade", cor)], T("Imagem")),
      ("Ruído", "com_semente"): ([inteiro], T("Ruído")),
      ("Mistura", "normal"): ([], T("Mistura")),
@@ -2555,8 +2902,89 @@ def assinatura_de_tipo(tipo_nome, nome, esperado, subst):
                                    T("Vetor3"), flut, flut, flut],
                                   T("Câmera")),
      ("Cena", "de"): ([cor], T("Cena")),
+     ("Vídeo", "montador"): ([T("Imagem"), inteiro],
+                            T("MontadorDeVídeo")),
+     ("Vídeo", "renderizar"): (
+        [inteiro, inteiro,
+         ("funcao", (inteiro,), T("Imagem"))], T("Vídeo")),
      ("Vídeo", "de"): ([T("Lista", T("Imagem")), inteiro],
                        T("Vídeo")),
+     # fatia 22 (7.15): fonte entra como dado (Octetos), sem
+     # capacidade nova; quem lê o arquivo é LeituraDeArquivos
+     ("Fonte", "de"): ([T("Octetos")],
+                       T("Resultado", T("Fonte"),
+                         ("usuario", "ErroDeFonte"))),
+     # fatia web (7.16): construtores fechados, sem HTML/JS solto
+     ("Página", "de"): ([texto, texto, T("Lista", T("Elemento"))],
+                        T("Página")),
+     ("Elemento", "título"): ([inteiro, texto], T("Elemento")),
+     ("Elemento", "parágrafo"): ([texto], T("Elemento")),
+     ("Elemento", "ligação"): ([texto, texto], T("Elemento")),
+     ("Elemento", "botão"): ([texto, texto], T("Elemento")),
+     ("Elemento", "imagem"): ([texto, texto], T("Elemento")),
+     ("Elemento", "lista"): ([T("Lista", texto)], T("Elemento")),
+     ("Elemento", "cartão"): ([texto, texto], T("Elemento")),
+     ("Elemento", "cabeçalho"): ([T("Lista", T("Elemento"))],
+                                  T("Elemento")),
+     ("Elemento", "navegação"): ([T("Lista", T("Elemento"))],
+                                  T("Elemento")),
+     ("Elemento", "conteúdo_principal"): (
+         [T("Lista", T("Elemento"))], T("Elemento")),
+     ("Elemento", "seção"): ([texto, T("Lista", T("Elemento"))],
+                              T("Elemento")),
+     ("Elemento", "rodapé"): ([T("Lista", T("Elemento"))],
+                               T("Elemento")),
+     ("Elemento", "formulário"): ([texto, T("Lista", T("Elemento"))],
+                                   T("Elemento")),
+     ("Elemento", "campo"): ([texto, texto, texto], T("Elemento")),
+     ("Elemento", "área_de_texto"): ([texto, texto], T("Elemento")),
+     ("Elemento", "código"): ([texto], T("Elemento")),
+     ("Elemento", "vídeo"): ([texto, texto], T("Elemento")),
+     ("Estilo", "vazio"): ([], T("Estilo")),
+     ("Estilo", "de"): ([T("Mapa", texto, texto)], T("Estilo")),
+     ("Interação", "alternar_classe"): ([texto, texto, texto],
+                                         T("Interação")),
+     ("Interação", "contador"): ([texto, texto, inteiro],
+                                  T("Interação")),
+     ("Interação", "mostrar_mensagem"): ([texto, texto, texto],
+                                          T("Interação")),
+     ("Interação", "filtrar_lista"): ([texto, texto],
+                                       T("Interação")),
+     ("Interação", "alternar_tema"): ([texto], T("Interação")),
+     # fatia dados (7.17): consulta como dado fechado
+     ("Consulta", "campo"): ([texto], T("Consulta")),
+     ("Consulta", "campo_com"): (
+         [texto, T("Lista", T("Consulta"))], T("Consulta")),
+     ("Consulta", "quando"): (
+         [texto, T("Lista", T("Consulta"))], T("Consulta")),
+     ("Consulta", "analisar"): (
+         [texto], T("Resultado", T("Lista", T("Consulta")),
+                    ("usuario", "ErroDeConsulta"))),
+     # fatia serviço (7.18): pedido/resposta/rota como dado
+     ("PedidoDoServiço", "de"): ([texto, texto, texto], T("PedidoDoServiço")),
+     ("RespostaDoServiço", "json"): ([inteiro, texto], T("RespostaDoServiço")),
+     ("RespostaDoServiço", "texto"): ([inteiro, texto], T("RespostaDoServiço")),
+     ("RespostaDoServiço", "página"): ([T("Página")], T("RespostaDoServiço")),
+     ("RespostaDoServiço", "erro"): ([inteiro, texto], T("RespostaDoServiço")),
+     ("RotaDoServiço", "obter"): ([texto, ("funcao", (T("PedidoDoServiço"),),
+                                  T("RespostaDoServiço"))], T("RotaDoServiço")),
+     ("RotaDoServiço", "enviar"): ([texto, ("funcao", (T("PedidoDoServiço"),),
+                                   T("RespostaDoServiço"))], T("RotaDoServiço")),
+     ("RotaDoServiço", "substituir"): ([texto, ("funcao", (T("PedidoDoServiço"),),
+                                       T("RespostaDoServiço"))],
+                              T("RotaDoServiço")),
+     ("RotaDoServiço", "apagar"): ([texto, ("funcao", (T("PedidoDoServiço"),),
+                                   T("RespostaDoServiço"))], T("RotaDoServiço")),
+     ("RotaDoServiço", "corrigir"): ([texto, ("funcao", (T("PedidoDoServiço"),),
+                                     T("RespostaDoServiço"))], T("RotaDoServiço")),
+     ("ServiçoDeRede", "de"): ([T("Lista", T("RotaDoServiço"))], T("ServiçoDeRede")),
+     # fatia jogo (7.19): tela, jogo de coleta e interação dele
+     ("Elemento", "tela"): ([texto, texto, inteiro, inteiro],
+                            T("Elemento")),
+     ("Jogo", "coleta"): ([texto, inteiro, inteiro, inteiro,
+                           inteiro], T("Jogo")),
+     ("Interação", "jogo"): ([T("Jogo"), texto, texto, texto],
+                             T("Interação")),
      ("Octetos", "de_inteiro16"): ([inteiro, logico], T("Octetos")),
      ("Octetos", "de_inteiro32"): ([inteiro, logico], T("Octetos")),
      ("Octetos", "de_inteiro64"): ([inteiro, logico], T("Octetos")),
@@ -3474,56 +3902,3143 @@ class CenaValor:
         return hash(("Cena", self.fundo, self.formas, self.luzes))
 
 class VideoValor:
-    # fatia 20: quadros + ritmo como dado; ritmo preso 1-60
-    __slots__ = ("quadros", "quadros_por_segundo")
+    # fatia 20: quadros + ritmo como dado; ritmo preso 1-60.
+    # fatia vídeo-rápido: guarda partes — primeiro quadro
+    # inteiro, seguintes só o recorte do que mudou — em vez
+    # de acumular quadro inteiro por quadro na memória
+    __slots__ = ("partes", "_largura", "_altura",
+                 "quadros_por_segundo")
     def __init__(self, quadros, quadros_por_segundo):
-        self.quadros = tuple(quadros)
+        quadros = tuple(quadros)
+        self._largura = quadros[0].largura if quadros else 0
+        self._altura = quadros[0].altura if quadros else 0
+        partes, anterior = [], None
+        for quadro in quadros:
+            parte, anterior = _video_parte(
+                anterior, quadro, self._largura, self._altura)
+            partes.append(parte)
+        self.partes = tuple(partes)
         self.quadros_por_segundo = max(
             1, min(60, quadros_por_segundo))
+    @classmethod
+    def de_partes(cls, partes, largura, altura, ritmo):
+        video = cls.__new__(cls)
+        video.partes = tuple(partes)
+        video._largura, video._altura = largura, altura
+        video.quadros_por_segundo = max(1, min(60, ritmo))
+        return video
     @property
     def largura(self):
-        return self.quadros[0].largura if self.quadros else 0
+        return self._largura if self.partes else 0
     @property
     def altura(self):
-        return self.quadros[0].altura if self.quadros else 0
+        return self._altura if self.partes else 0
+    @property
+    def quantidade(self):
+        return len(self.partes)
+    @property
+    def quadros(self):
+        return tuple(self.quadros_iter())
+    def quadros_iter(self):
+        return _video_reconstroi(self.partes, self._largura,
+                                 self._altura)
+    def quadro_em(self, indice):
+        quadro = None
+        for quadro in _video_reconstroi(
+                self.partes, self._largura, self._altura,
+                ate=indice):
+            pass
+        return quadro
     def __eq__(self, outro):
         return isinstance(outro, VideoValor) and \
-            self.quadros == outro.quadros and \
+            self.partes == outro.partes and \
+            self._largura == outro._largura and \
+            self._altura == outro._altura and \
             self.quadros_por_segundo == outro.quadros_por_segundo
     def __hash__(self):
-        return hash(("Vídeo", self.quadros,
-                     self.quadros_por_segundo))
+        return hash(("Vídeo", self.partes, self._largura,
+                     self._altura, self.quadros_por_segundo))
 
-def _gif_indices(quadro, largura, altura):
-    # paleta fixa cubo 3-3-2 + pontilhamento Floyd-Steinberg
-    # determinístico, idêntico nos dois motores
-    erros = [[0.0, 0.0, 0.0] for _ in range(largura * altura)]
-    indices = []
-    niveis_rg = [i * 255 // 7 for i in range(8)]
-    niveis_b = [i * 255 // 3 for i in range(4)]
+# ---------------- fatia web (7.16): página como dado ----------------
+# HTML/CSS/JS são saída gerada, nunca entrada solta: texto é
+# escapado, destino perigoso vira "#", declaração de estilo fora
+# da forma segura é descartada e interação é construtor fechado
+# (sem JavaScript livre). Página/Elemento/Estilo/Interação são
+# valores imutáveis; com_* devolve valor novo.
+def _web_escapar(texto):
+    return (str(texto).replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+def _web_destino(destino):
+    d = str(destino).strip()
+    baixo = d.lower()
+    if baixo.startswith(("https://", "http://", "mailto:", "#",
+                         "/", "./", "../", "data:image/")):
+        return d
+    if ":" not in d and not d.startswith("//"):
+        return d
+    return "#"
+
+def _web_nome_seguro(nome):
+    # identificador/classe: letras, dígitos, hífen e sublinhado;
+    # o resto some (nunca quebra atributo nem seletor)
+    limpo = "".join(c for c in str(nome).strip()
+                    if c.isalnum() or c in "-_")
+    return limpo or "elemento"
+
+def _web_declaracao(propriedade, valor):
+    prop = str(propriedade).strip().lower()
+    val = str(valor).strip()
+    if not re.fullmatch(r"[a-z][a-z0-9-]*", prop):
+        return None
+    if not val or any(c in val for c in ";{}<>"):
+        return None
+    if "expression(" in val.lower() or "javascript:" in val.lower():
+        return None
+    return (prop, val)
+
+class EstiloValor:
+    __slots__ = ("declaracoes",)
+    def __init__(self, declaracoes=()):
+        vistas = {}
+        for prop, val in declaracoes:
+            d = _web_declaracao(prop, val)
+            if d is not None:
+                vistas[d[0]] = d[1]
+        self.declaracoes = tuple(sorted(vistas.items()))
+    def com(self, propriedade, valor):
+        return EstiloValor(self.declaracoes + ((propriedade, valor),))
+    def para_css(self):
+        return "".join(f"{p}: {v}; " for p, v in self.declaracoes).strip()
+    def __eq__(self, outro):
+        return isinstance(outro, EstiloValor) and \
+            self.declaracoes == outro.declaracoes
+    def __hash__(self):
+        return hash(("Estilo", self.declaracoes))
+
+class ElementoValor:
+    # tipo fechado; texto/destino/identificador conforme o tipo,
+    # filhos são Elemento, classes e estilo viajam no valor
+    __slots__ = ("tipo", "texto", "extra", "filhos", "classes",
+                 "estilo", "nivel", "identificador",
+                 "largura", "altura")
+    def __init__(self, tipo, texto="", extra="", filhos=(),
+                 classes=(), estilo=None, nivel=0, identificador="",
+                 largura=0, altura=0):
+        self.tipo, self.texto, self.extra = tipo, str(texto), str(extra)
+        self.filhos = tuple(filhos)
+        self.classes = tuple(classes)
+        self.estilo = estilo or EstiloValor()
+        self.nivel = nivel
+        self.identificador = str(identificador)
+        self.largura, self.altura = int(largura), int(altura)
+    def _copia(self, classes=None, estilo=None, identificador=None):
+        return ElementoValor(
+            self.tipo, self.texto, self.extra, self.filhos,
+            self.classes if classes is None else classes,
+            self.estilo if estilo is None else estilo, self.nivel,
+            self.identificador if identificador is None
+            else identificador, self.largura, self.altura)
+    def quantidade(self):
+        return 1 + sum(f.quantidade() for f in self.filhos)
+    def _atributos(self, identificador=None):
+        partes = []
+        identificador = identificador or self.identificador
+        if identificador:
+            partes.append(f'id="{_web_escapar(_web_nome_seguro(identificador))}"')
+        if self.classes:
+            cls = " ".join(_web_nome_seguro(c) for c in self.classes)
+            partes.append(f'class="{_web_escapar(cls)}"')
+        css = self.estilo.para_css()
+        if css:
+            partes.append(f'style="{_web_escapar(css)}"')
+        return (" " + " ".join(partes)) if partes else ""
+    def para_html(self):
+        t, filhos = self.tipo, "".join(f.para_html() for f in self.filhos)
+        if t == "título":
+            nivel = max(1, min(6, self.nivel))
+            return f"<h{nivel}{self._atributos()}>{_web_escapar(self.texto)}</h{nivel}>"
+        if t == "parágrafo":
+            return f"<p{self._atributos()}>{_web_escapar(self.texto)}</p>"
+        if t == "ligação":
+            return (f'<a href="{_web_escapar(_web_destino(self.extra))}"'
+                    f"{self._atributos()}>{_web_escapar(self.texto)}</a>")
+        if t == "botão":
+            return (f'<button type="button"{self._atributos(self.extra)}>'
+                    f"{_web_escapar(self.texto)}</button>")
+        if t == "imagem":
+            return (f'<img src="{_web_escapar(_web_destino(self.extra))}" '
+                    f'alt="{_web_escapar(self.texto)}" loading="lazy"'
+                    f"{self._atributos()}>")
+        if t == "código":
+            return (f"<pre{self._atributos()}><code>"
+                    f"{_web_escapar(self.texto)}</code></pre>")
+        if t == "tela":
+            largura = max(240, min(1280, self.largura))
+            altura = max(180, min(960, self.altura))
+            return (f'<canvas id="{_web_escapar(_web_nome_seguro(self.texto))}" '
+                    f'width="{largura}" height="{altura}" tabindex="0" '
+                    f'role="img" aria-label="{_web_escapar(self.extra)}"'
+                    f"{self._atributos()}></canvas>")
+        if t == "vídeo":
+            return (f'<video controls preload="metadata" '
+                    f'src="{_web_escapar(_web_destino(self.extra))}" '
+                    f'aria-label="{_web_escapar(self.texto)}"'
+                    f"{self._atributos()}></video>")
+        if t == "lista":
+            itens = "".join(f"<li>{_web_escapar(i)}</li>"
+                            for i in self.filhos_texto())
+            return f"<ul{self._atributos(self.extra or None)}>{itens}</ul>"
+        if t == "cartão":
+            cls = self._copia(classes=self.classes + ("cartão",))
+            return (f"<article{cls._atributos()}>"
+                    f"<h3>{_web_escapar(self.texto)}</h3>"
+                    f"<p>{_web_escapar(self.extra)}</p></article>")
+        if t == "campo":
+            tipos = {"texto": "text", "correio": "email",
+                     "email": "email", "senha": "password",
+                     "número": "number", "numero": "number",
+                     "data": "date", "telefone": "tel",
+                     "busca": "search"}
+            tipo_html = tipos.get(self.extra.strip().lower(), "text")
+            ident = _web_nome_seguro(self.texto)
+            return (f'<label for="{ident}">{_web_escapar(self.filhos_texto()[0])}</label>'
+                    f'<input id="{ident}" name="{ident}" type="{tipo_html}"'
+                    f"{self._atributos()}>")
+        if t == "área_de_texto":
+            ident = _web_nome_seguro(self.texto)
+            return (f'<label for="{ident}">{_web_escapar(self.extra)}</label>'
+                    f'<textarea id="{ident}" name="{ident}" rows="4"'
+                    f"{self._atributos()}></textarea>")
+        marcas = {"cabeçalho": "header", "navegação": "nav",
+                  "conteúdo_principal": "main", "rodapé": "footer"}
+        if t in marcas:
+            marca = marcas[t]
+            rotulo = ' aria-label="Navegação"' if t == "navegação" else ""
+            return f"<{marca}{rotulo}{self._atributos()}>{filhos}</{marca}>"
+        if t == "seção":
+            return (f"<section{self._atributos(self.texto)}>"
+                    f"{filhos}</section>")
+        if t == "formulário":
+            return (f'<form{self._atributos(self.texto)} method="post">'
+                    f"{filhos}</form>")
+        return f"<div{self._atributos()}>{_web_escapar(self.texto)}{filhos}</div>"
+    def filhos_texto(self):
+        # lista/campo guardam textos em filhos como Elemento de texto
+        return tuple(f.texto for f in self.filhos)
+    def __eq__(self, outro):
+        return isinstance(outro, ElementoValor) and \
+            (self.tipo, self.texto, self.extra, self.filhos,
+             self.classes, self.estilo, self.nivel,
+             self.identificador, self.largura, self.altura) == \
+            (outro.tipo, outro.texto, outro.extra, outro.filhos,
+             outro.classes, outro.estilo, outro.nivel,
+             outro.identificador, outro.largura, outro.altura)
+    def __hash__(self):
+        return hash(("Elemento", self.tipo, self.texto, self.extra,
+                     self.filhos, self.classes, self.estilo, self.nivel,
+                     self.identificador, self.largura, self.altura))
+
+def _web_js_texto(texto):
+    return json.dumps(str(texto), ensure_ascii=False)
+
+class InteracaoValor:
+    __slots__ = ("tipo", "a", "b", "c", "numero", "jogo")
+    def __init__(self, tipo, a="", b="", c="", numero=0, jogo=None):
+        self.tipo, self.a, self.b, self.c = tipo, str(a), str(b), str(c)
+        self.numero = numero
+        self.jogo = jogo
+    def para_javascript(self):
+        if self.tipo == "jogo" and self.jogo is not None:
+            return _jogo_javascript(self.jogo, self.a, self.b,
+                                    self.c)
+        a = _web_js_texto(_web_nome_seguro(self.a))
+        b = _web_js_texto(_web_nome_seguro(self.b))
+        if self.tipo == "alternar_classe":
+            classe = _web_js_texto(_web_nome_seguro(self.c))
+            return ("(()=>{const botao=document.getElementById(" + a + ");"
+                    "const alvo=document.getElementById(" + b + ");"
+                    "if(!botao||!alvo)return;"
+                    "botao.setAttribute('aria-expanded','false');"
+                    "botao.addEventListener('click',()=>{"
+                    "const aberto=alvo.classList.toggle(" + classe + ");"
+                    "botao.setAttribute('aria-expanded',String(aberto));});})();")
+        if self.tipo == "contador":
+            return ("(()=>{const botao=document.getElementById(" + a + ");"
+                    "const alvo=document.getElementById(" + b + ");"
+                    "if(!botao||!alvo)return;let valor=" + str(int(self.numero)) + ";"
+                    "alvo.textContent=String(valor);"
+                    "botao.addEventListener('click',()=>{valor+=1;"
+                    "alvo.textContent=String(valor);});})();")
+        if self.tipo == "mostrar_mensagem":
+            mensagem = _web_js_texto(self.c)
+            return ("(()=>{const form=document.getElementById(" + a + ");"
+                    "const alvo=document.getElementById(" + b + ");"
+                    "if(!form||!alvo)return;"
+                    "form.addEventListener('submit',(evento)=>{"
+                    "evento.preventDefault();alvo.textContent=" + mensagem + ";"
+                    "alvo.setAttribute('role','status');});})();")
+        if self.tipo == "filtrar_lista":
+            return ("(()=>{const campo=document.getElementById(" + a + ");"
+                    "const lista=document.getElementById(" + b + ");"
+                    "if(!campo||!lista)return;"
+                    "campo.addEventListener('input',()=>{"
+                    "const busca=campo.value.toLocaleLowerCase('pt-BR');"
+                    "for(const item of lista.querySelectorAll('li')){"
+                    "item.hidden=!item.textContent.toLocaleLowerCase('pt-BR')"
+                    ".includes(busca);}});})();")
+        if self.tipo == "alternar_tema":
+            return ("(()=>{const botao=document.getElementById(" + a + ");"
+                    "if(!botao)return;"
+                    "botao.addEventListener('click',()=>{"
+                    "const raiz=document.documentElement;"
+                    "const escuro=raiz.dataset.tema!=='escuro';"
+                    "raiz.dataset.tema=escuro?'escuro':'claro';"
+                    "botao.setAttribute('aria-pressed',String(escuro));});})();")
+        return ""
+    def __eq__(self, outro):
+        return isinstance(outro, InteracaoValor) and \
+            (self.tipo, self.a, self.b, self.c, self.numero,
+             self.jogo) == (outro.tipo, outro.a, outro.b, outro.c,
+                            outro.numero, outro.jogo)
+    def __hash__(self):
+        return hash(("Interação", self.tipo, self.a, self.b, self.c,
+                     self.numero, self.jogo))
+
+class PaginaValor:
+    __slots__ = ("titulo", "descricao", "corpo", "estilos",
+                 "interacoes", "tema")
+    def __init__(self, titulo, descricao, corpo, estilos=(),
+                 interacoes=(), tema=None):
+        self.titulo, self.descricao = str(titulo), str(descricao)
+        self.corpo = tuple(corpo)
+        self.estilos = tuple(estilos)      # (classe, EstiloValor)
+        self.interacoes = tuple(interacoes)
+        self.tema = tema                   # (fundo, texto, destaque) Cor
+    def _copia(self, estilos=None, interacoes=None, tema=None):
+        return PaginaValor(
+            self.titulo, self.descricao, self.corpo,
+            self.estilos if estilos is None else estilos,
+            self.interacoes if interacoes is None else interacoes,
+            self.tema if tema is None else tema)
+    def quantidade(self):
+        return sum(e.quantidade() for e in self.corpo)
+    def para_css(self):
+        if self.tema is not None:
+            fundo, texto, destaque = (
+                "#%02X%02X%02X" % c.canais()[:3] for c in self.tema)
+        else:
+            fundo, texto, destaque = "#101014", "#f5f0e6", "#d4af37"
+        base = (
+            ":root{color-scheme:light dark;--fundo:" + fundo +
+            ";--texto:" + texto + ";--destaque:" + destaque +
+            ";--cartao:color-mix(in srgb,var(--fundo) 88%,var(--texto))}"
+            "html[data-tema='claro']{--fundo:#faf7ef;--texto:#1c1a17;"
+            "--destaque:#8a6d1f}"
+            "html[data-tema='escuro']{--fundo:#101014;--texto:#f5f0e6;"
+            "--destaque:#d4af37}"
+            "*{box-sizing:border-box}"
+            "body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;"
+            "background:var(--fundo);color:var(--texto);line-height:1.6}"
+            "header,footer{padding:1rem clamp(1rem,5vw,3rem)}"
+            "header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;"
+            "justify-content:space-between}"
+            "nav{display:flex;flex-wrap:wrap;gap:1rem}"
+            "main{max-width:72rem;margin:0 auto;padding:1rem clamp(1rem,5vw,3rem) 3rem}"
+            "section{margin-block:2.5rem}"
+            "a{color:var(--destaque)}"
+            "img{max-width:100%;height:auto;border-radius:.75rem}"
+            ".grade{display:grid;gap:1rem;"
+            "grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr))}"
+            ".cartão{background:var(--cartao);border:1px solid "
+            "color-mix(in srgb,var(--texto) 18%,transparent);"
+            "border-radius:1rem;padding:1.25rem}"
+            "button{background:var(--destaque);color:#141310;border:0;"
+            "border-radius:999px;padding:.65rem 1.2rem;font:inherit;"
+            "font-weight:700;cursor:pointer}"
+            "label{display:block;font-weight:600;margin-top:1rem}"
+            "input,textarea{width:100%;padding:.65rem .8rem;border-radius:.6rem;"
+            "border:1px solid color-mix(in srgb,var(--texto) 35%,transparent);"
+            "background:transparent;color:inherit;font:inherit}"
+            "pre{background:var(--superficie,#1a1714);border:1px solid var(--destaque);"
+            "border-radius:1rem;padding:1.25rem;overflow-x:auto;line-height:1.6}"
+            "code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}"
+            "video{width:min(100%,26rem);border-radius:1rem;border:1px solid var(--destaque);"
+            "display:block;margin:1rem auto;background:#000}"
+            ":focus-visible{outline:3px solid var(--destaque);outline-offset:2px}"
+            ".oculto{display:none}"
+            "@media (max-width:40rem){header{flex-direction:column;"
+            "align-items:flex-start}nav{flex-direction:column;gap:.5rem}"
+            "main{padding-inline:1rem}}"
+            "@media (prefers-reduced-motion:reduce){*{transition:none!important;"
+            "animation:none!important;scroll-behavior:auto!important}}")
+        extras = "".join(
+            "." + _web_nome_seguro(classe) + "{" + estilo.para_css() + "}"
+            for classe, estilo in self.estilos if estilo.para_css())
+        return base + extras
+    def para_javascript(self):
+        return "\n".join(i.para_javascript() for i in self.interacoes)
+    def para_html(self):
+        corpo = "".join(e.para_html() for e in self.corpo)
+        script = self.para_javascript()
+        bloco_script = ("<script>\n" + script + "\n</script>") if script else ""
+        return ("<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n"
+                "<meta charset=\"utf-8\">\n"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+                f"<title>{_web_escapar(self.titulo)}</title>\n"
+                f'<meta name="description" content="{_web_escapar(self.descricao)}">\n'
+                f"<style>\n{self.para_css()}\n</style>\n</head>\n<body>\n"
+                f"{corpo}\n{bloco_script}\n</body>\n</html>\n")
+    def __eq__(self, outro):
+        return isinstance(outro, PaginaValor) and \
+            (self.titulo, self.descricao, self.corpo, self.estilos,
+             self.interacoes, self.tema) == \
+            (outro.titulo, outro.descricao, outro.corpo, outro.estilos,
+             outro.interacoes, outro.tema)
+    def __hash__(self):
+        return hash(("Página", self.titulo, self.descricao, self.corpo,
+                     self.estilos, self.interacoes, self.tema))
+
+
+# ---------------- dado tipado e consulta (fatia dados, 7.17) ----
+# JSON/XML/YAML e consulta estilo GraphQL traduzidos como dado
+# conferido contra o tipo declarado (registro/variante/distinto/
+# coleção/escalar do núcleo). Nunca mapa solto: analisar devolve o
+# próprio tipo ou ErroDeDado com caminho; consulta desconhecida é
+# ErroDeConsulta, nunca campo ignorado em silêncio. A árvore
+# genérica de análise é interna do motor e não vaza para o
+# programa — não existe tipo qualquer na língua.
+class _DadoFalha(Exception):
+    def __init__(self, variante, detalhe):
+        self.variante, self.detalhe = variante, detalhe
+
+def _falha_dado(variante, detalhe):
+    raise _DadoFalha(variante, detalhe)
+
+class ConsultaValor:
+    """Seleção de consulta como dado fechado: campo com apelido,
+    argumentos nomeados e subseleção, ou fragmento `quando
+    Construtor` sobre variante. Construir não valida contra tipo
+    nenhum; validar é do consultar, contra o tipo do receptor."""
+    __slots__ = ("nome", "apelido", "argumentos", "filhos", "quando")
+    def __init__(self, nome="", apelido="", argumentos=(),
+                 filhos=(), quando=""):
+        self.nome, self.apelido = str(nome), str(apelido)
+        self.argumentos = tuple(argumentos)  # (nome, (tipo, valor))
+        self.filhos = tuple(filhos)
+        self.quando = str(quando)
+    def para_texto(self):
+        if self.quando:
+            dentro = " ".join(f.para_texto() for f in self.filhos)
+            return f"... quando {self.quando} {{ {dentro} }}"
+        texto = (f"{self.apelido}: " if self.apelido else "") + self.nome
+        if self.argumentos:
+            partes = []
+            for nome, (tipo_arg, valor) in self.argumentos:
+                if tipo_arg == "texto":
+                    partes.append(f"{nome}: " +
+                                  json.dumps(valor, ensure_ascii=False))
+                elif tipo_arg == "lógico":
+                    partes.append(f"{nome}: " +
+                                  ("verdadeiro" if valor else "falso"))
+                elif tipo_arg == "variável":
+                    partes.append(f"{nome}: ${valor}")
+                else:
+                    partes.append(f"{nome}: {valor}")
+            texto += "(" + ", ".join(partes) + ")"
+        if self.filhos:
+            dentro = " ".join(f.para_texto() for f in self.filhos)
+            texto += f" {{ {dentro} }}"
+        return texto
+    def __eq__(self, outro):
+        return isinstance(outro, ConsultaValor) and \
+            (self.nome, self.apelido, self.argumentos, self.filhos,
+             self.quando) == (outro.nome, outro.apelido,
+                              outro.argumentos, outro.filhos,
+                              outro.quando)
+    def __hash__(self):
+        return hash(("Consulta", self.nome, self.apelido,
+                     self.argumentos, self.filhos, self.quando))
+
+def _tipo_ref_simples(ref):
+    if ref[0] == "funcao_tipo":
+        return ("funcao", tuple(_tipo_ref_simples(p) for p in ref[1]),
+                _tipo_ref_simples(ref[2]))
+    _, nome, args, _l, _c = ref
+    if nome in TIPOS_NUCLEO or nome in CAPACIDADES:
+        return (nome,) + tuple(_tipo_ref_simples(a) for a in args)
+    return ("usuario", nome)
+
+def _corpo_tipo_modulo(modulo, nome, vistos=None):
+    if modulo is None:
+        return None
+    if nome in modulo.tipos:
+        return modulo.tipos[nome][0]
+    vistos = vistos if vistos is not None else set()
+    for outro in modulo.importados.values():
+        if id(outro) in vistos:
+            continue
+        vistos.add(id(outro))
+        corpo = _corpo_tipo_modulo(outro, nome, vistos)
+        if corpo is not None:
+            return corpo
+    return None
+
+_PROF_DADO = 256
+
+def _confere_prof(prof, caminho):
+    if prof > _PROF_DADO:
+        _falha_dado("FormatoInválido",
+                    f"{caminho}: aninhamento além de {_PROF_DADO} "
+                    "níveis recusado")
+
+def _decimal_texto(valor):
+    return format(valor, "f")
+
+def _flutuante_texto(valor, caminho):
+    if not math.isfinite(valor):
+        _falha_dado("NãoRepresentável",
+                    f"{caminho}: Flutuante não finito não tem "
+                    "representação em dado de intercâmbio")
+    return repr(valor)
+
+def _data_texto(valor):
+    return valor.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def _analisa_data(texto, caminho):
+    for formato in ("%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(texto, formato).replace(
+                tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    _falha_dado("TipoDiferente",
+                f"{caminho}: esperado Data ISO 8601 UTC, "
+                f"encontrado {texto!r}")
+
+def _analisa_inteiro_texto(texto, caminho, rotulo="Inteiro"):
+    if not re.fullmatch(r"-?(0|[1-9]\d*)", texto or ""):
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado {rotulo}, "
+                    f"encontrado {texto!r}")
+    valor = int(texto)
+    if not (INT_MIN <= valor <= INT_MAX):
+        _falha_dado("ForaDoIntervalo",
+                    f"{caminho}: {rotulo} fora de 64 bits: {texto}")
+    return valor
+
+def _analisa_decimal_texto(texto, caminho):
+    if not re.fullmatch(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?",
+                        texto or ""):
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Decimal, "
+                    f"encontrado {texto!r}")
+    valor = Decimal(texto)
+    if len(valor.as_tuple().digits) > 38:
+        _falha_dado("ForaDoIntervalo",
+                    f"{caminho}: Decimal além de 38 dígitos "
+                    f"significativos: {texto}")
+    return valor
+
+def _analisa_flutuante_texto(texto, caminho):
+    if not re.fullmatch(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?",
+                        texto or ""):
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Flutuante, "
+                    f"encontrado {texto!r}")
+    valor = float(texto)
+    if math.isinf(valor):
+        _falha_dado("ForaDoIntervalo",
+                    f"{caminho}: Flutuante fora do intervalo: {texto}")
+    return valor
+
+def _analisa_octetos_texto(texto, caminho):
+    if len(texto) % 2 or not re.fullmatch(r"[0-9a-fA-F]*", texto):
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Octetos em hexadecimal, "
+                    f"encontrado {texto!r}")
+    return bytes.fromhex(texto)
+
+def _analisa_cor_texto(texto, caminho):
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", texto):
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Cor #RRGGBBAA, "
+                    f"encontrado {texto!r}")
+    canais = [int(texto[i:i + 2], 16)
+              for i in range(1, len(texto), 2)]
+    if len(canais) == 3:
+        canais.append(255)
+    return CorValor(*canais)
+
+def _campos_de(modulo, nome):
+    corpo = _corpo_tipo_modulo(modulo, nome)
+    return [(campo, _tipo_ref_simples(ref))
+            for campo, ref in corpo[1]]
+
+def _variantes_de(modulo, nome):
+    corpo = _corpo_tipo_modulo(modulo, nome)
+    return {construtor: [_tipo_ref_simples(r) for r in refs]
+            for construtor, refs in corpo[1]}
+
+# ---- JSON tipado ----
+def _json_de(valor, tipo, modulo, caminho="$", prof=0):
+    _confere_prof(prof, caminho)
+    if tipo[0] == "var":
+        tipo = _tipo_inferido_dado(valor)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return _json_de(valor[2], _tipo_ref_simples(corpo[1]),
+                            modulo, caminho, prof + 1)
+        if corpo[0] == "registro":
+            partes = []
+            for campo, tipo_campo in _campos_de(modulo, tipo[1]):
+                partes.append(
+                    json.dumps(campo, ensure_ascii=False) + ":" +
+                    _json_de(valor[2][campo], tipo_campo, modulo,
+                             caminho + "." + campo, prof + 1))
+            return "{" + ",".join(partes) + "}"
+        valores = ",".join(
+            _json_de(v, t, modulo, f"{caminho}.valores[{i}]",
+                     prof + 1)
+            for i, (v, t) in enumerate(zip(
+                valor[3], _variantes_de(modulo, tipo[1])[valor[2]])))
+        return ('{"construtor":' +
+                json.dumps(valor[2], ensure_ascii=False) +
+                ',"valores":[' + valores + "]}")
+    if nome == "Opcional":
+        if valor[2] == "Nenhum":
+            return "null"
+        return _json_de(valor[3][0], tipo[1], modulo, caminho,
+                        prof + 1)
+    if nome == "Resultado":
+        if valor[2] == "Certo":
+            return '{"certo":' + _json_de(
+                valor[3][0], tipo[1], modulo, caminho + ".certo",
+                prof + 1) + "}"
+        return '{"erro":' + _json_de(
+            valor[3][0], tipo[2], modulo, caminho + ".erro",
+            prof + 1) + "}"
+    if nome in ("Lista", "Conjunto"):
+        itens = list(valor)
+        if nome == "Conjunto":
+            itens.sort(key=lambda v: _json_de(
+                v, tipo[1], modulo, caminho, prof + 1))
+        return "[" + ",".join(
+            _json_de(v, tipo[1], modulo, f"{caminho}[{i}]",
+                     prof + 1)
+            for i, v in enumerate(itens)) + "]"
+    if nome == "Grade":
+        itens = ",".join(
+            _json_de(v, tipo[1], modulo, f"{caminho}.itens[{i}]",
+                     prof + 1)
+            for i, v in enumerate(valor.dados))
+        return (f'{{"largura":{valor.largura},'
+                f'"altura":{valor.altura},"itens":[{itens}]}}')
+    if nome == "Mapa":
+        partes = []
+        for chave in sorted(valor, key=chave_ordenacao):
+            chave_texto = chave[2] if isinstance(chave, tuple) \
+                and chave[0] == "distinto" else chave
+            partes.append(
+                json.dumps(str(chave_texto), ensure_ascii=False) +
+                ":" + _json_de(valor[chave], tipo[2], modulo,
+                               caminho + "." + str(chave_texto),
+                               prof + 1))
+        return "{" + ",".join(partes) + "}"
+    if nome in ("Ponto", "Vetor"):
+        return ('{"x":' + _flutuante_texto(valor.x, caminho + ".x") +
+                ',"y":' + _flutuante_texto(valor.y, caminho + ".y") +
+                "}")
+    if nome in ("Ponto3", "Vetor3"):
+        return ('{"x":' + _flutuante_texto(valor.x, caminho + ".x") +
+                ',"y":' + _flutuante_texto(valor.y, caminho + ".y") +
+                ',"z":' + _flutuante_texto(valor.z, caminho + ".z") +
+                "}")
+    if nome == "Intervalo":
+        return (f'{{"início":{valor.inicio},"fim":{valor.fim},'
+                f'"passo":{valor.passo}}}')
+    if nome == "Texto":
+        return json.dumps(valor, ensure_ascii=False)
+    if nome == "Lógico":
+        return "true" if valor else "false"
+    if nome in ("Inteiro", "Duração"):
+        return str(valor)
+    if nome == "Decimal":
+        return _decimal_texto(valor)
+    if nome == "Flutuante":
+        return _flutuante_texto(valor, caminho)
+    if nome == "Octetos":
+        return json.dumps(valor.hex())
+    if nome == "Data":
+        return json.dumps(_data_texto(valor))
+    if nome == "Cor":
+        return json.dumps("#%02X%02X%02X%02X" % valor.canais())
+    if nome == "Unidade":
+        return "null"
+    _falha_dado("NãoRepresentável",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "JSON (seção 7.17)")
+
+def _tipo_inferido_dado(valor):
+    # só para variável de tipo não resolvida (coleção vazia):
+    # o valor já carrega a própria etiqueta
+    if isinstance(valor, tuple) and valor and \
+            valor[0] in ("registro", "variante", "distinto"):
+        return ("usuario", valor[1])
+    if isinstance(valor, bool):
+        return T("Lógico")
+    if isinstance(valor, int):
+        return T("Inteiro")
+    if isinstance(valor, Decimal):
+        return T("Decimal")
+    if isinstance(valor, float):
+        return T("Flutuante")
+    if isinstance(valor, str):
+        return T("Texto")
+    if isinstance(valor, bytes):
+        return T("Octetos")
+    if isinstance(valor, tuple):
+        return T("Lista", ("var", 0))
+    if isinstance(valor, dict):
+        return T("Mapa", T("Texto"), ("var", 0))
+    return T("Unidade")
+
+class _LeitorJson:
+    def __init__(self, texto):
+        self.texto, self.pos = texto, 0
+    def falha(self, detalhe):
+        _falha_dado("FormatoInválido",
+                    f"JSON inválido na posição {self.pos + 1}: "
+                    f"{detalhe}")
+    def espacos(self):
+        while self.pos < len(self.texto) and \
+                self.texto[self.pos] in " \t\n\r":
+            self.pos += 1
+    def valor(self, prof=0):
+        _confere_prof(prof, "$")
+        self.espacos()
+        if self.pos >= len(self.texto):
+            self.falha("fim inesperado")
+        c = self.texto[self.pos]
+        if c == "{":
+            return self.objeto(prof)
+        if c == "[":
+            return self.lista(prof)
+        if c == '"':
+            return ("texto", self.texto_json())
+        if self.texto.startswith("true", self.pos):
+            self.pos += 4
+            return ("lógico", True)
+        if self.texto.startswith("false", self.pos):
+            self.pos += 5
+            return ("lógico", False)
+        if self.texto.startswith("null", self.pos):
+            self.pos += 4
+            return ("nulo",)
+        m = re.match(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?",
+                     self.texto[self.pos:])
+        if m:
+            self.pos += len(m.group(0))
+            return ("número", m.group(0))
+        self.falha(f"caractere inesperado {c!r}")
+    def objeto(self, prof):
+        self.pos += 1
+        pares, vistas = [], set()
+        self.espacos()
+        if self.pos < len(self.texto) and \
+                self.texto[self.pos] == "}":
+            self.pos += 1
+            return ("objeto", pares)
+        while True:
+            self.espacos()
+            if self.pos >= len(self.texto) or \
+                    self.texto[self.pos] != '"':
+                self.falha("esperado nome de campo entre aspas")
+            chave = self.texto_json()
+            if chave in vistas:
+                _falha_dado("Duplicado",
+                            f"$: campo repetido {chave!r} em objeto "
+                            "JSON")
+            vistas.add(chave)
+            self.espacos()
+            if self.pos >= len(self.texto) or \
+                    self.texto[self.pos] != ":":
+                self.falha("esperado ':' depois do campo")
+            self.pos += 1
+            pares.append((chave, self.valor(prof + 1)))
+            self.espacos()
+            if self.pos < len(self.texto) and \
+                    self.texto[self.pos] == ",":
+                self.pos += 1
+                continue
+            if self.pos < len(self.texto) and \
+                    self.texto[self.pos] == "}":
+                self.pos += 1
+                return ("objeto", pares)
+            self.falha("esperado ',' ou '}' em objeto")
+    def lista(self, prof):
+        self.pos += 1
+        itens = []
+        self.espacos()
+        if self.pos < len(self.texto) and \
+                self.texto[self.pos] == "]":
+            self.pos += 1
+            return ("lista", itens)
+        while True:
+            itens.append(self.valor(prof + 1))
+            self.espacos()
+            if self.pos < len(self.texto) and \
+                    self.texto[self.pos] == ",":
+                self.pos += 1
+                continue
+            if self.pos < len(self.texto) and \
+                    self.texto[self.pos] == "]":
+                self.pos += 1
+                return ("lista", itens)
+            self.falha("esperado ',' ou ']' em lista")
+    def texto_json(self):
+        inicio = self.pos
+        self.pos += 1
+        saida = []
+        while self.pos < len(self.texto):
+            c = self.texto[self.pos]
+            if c == '"':
+                self.pos += 1
+                return "".join(saida)
+            if ord(c) < 0x20:
+                self.falha("caractere de controle cru em texto")
+            if c == "\\":
+                self.pos += 1
+                if self.pos >= len(self.texto):
+                    break
+                esc = self.texto[self.pos]
+                simples = {'"': '"', "\\": "\\", "/": "/",
+                           "b": "\b", "f": "\f", "n": "\n",
+                           "r": "\r", "t": "\t"}
+                if esc in simples:
+                    saida.append(simples[esc])
+                    self.pos += 1
+                    continue
+                if esc == "u":
+                    hex4 = self.texto[self.pos + 1:self.pos + 5]
+                    if not re.fullmatch(r"[0-9a-fA-F]{4}", hex4):
+                        self.falha("escape \\u inválido")
+                    codigo = int(hex4, 16)
+                    self.pos += 5
+                    if 0xD800 <= codigo <= 0xDBFF and \
+                            self.texto[self.pos:self.pos + 2] == "\\u":
+                        hex4b = self.texto[self.pos + 2:
+                                           self.pos + 6]
+                        if re.fullmatch(r"[0-9a-fA-F]{4}", hex4b):
+                            baixo = int(hex4b, 16)
+                            if 0xDC00 <= baixo <= 0xDFFF:
+                                codigo = 0x10000 + \
+                                    ((codigo - 0xD800) << 10) + \
+                                    (baixo - 0xDC00)
+                                self.pos += 6
+                    if 0xD800 <= codigo <= 0xDFFF:
+                        self.falha("surrogado solto em texto")
+                    saida.append(chr(codigo))
+                    continue
+                self.falha(f"escape inválido \\{esc}")
+            saida.append(c)
+            self.pos += 1
+        self.pos = inicio
+        self.falha("texto sem fechamento")
+
+def _analisa_json(texto):
+    leitor = _LeitorJson(texto)
+    no = leitor.valor()
+    leitor.espacos()
+    if leitor.pos != len(texto):
+        leitor.falha("conteúdo depois do valor JSON")
+    return no
+
+def _espera_no(no, especie, tipo, caminho):
+    if no[0] != especie:
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado {nome_tipo(tipo)}, "
+                    f"encontrado {_especie_texto(no)}")
+
+def _especie_texto(no):
+    return {"objeto": "objeto", "lista": "lista",
+            "texto": "texto", "número": "número " + no[1],
+            "lógico": "lógico", "nulo": "null",
+            "escalar": "escalar " + repr(no[1]),
+            "mapa": "mapa", "elemento": "elemento <" + no[1] + ">"
+            }.get(no[0], no[0])
+
+def _objeto_campos(no, esperados, caminho, tipo):
+    _espera_no(no, "objeto", tipo, caminho)
+    dados = dict(no[1])
+    for campo in esperados:
+        if campo not in dados:
+            _falha_dado("CampoAusente",
+                        f"{caminho}.{campo}: campo obrigatório "
+                        f"ausente em {nome_tipo(tipo)}")
+    for campo in dados:
+        if campo not in esperados:
+            _falha_dado("CampoDesconhecido",
+                        f"{caminho}.{campo}: campo não existe em "
+                        f"{nome_tipo(tipo)}")
+    return dados
+
+def _chave_mapa_de_texto(texto, tipo_chave, modulo, caminho):
+    if tipo_chave[0] == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo_chave[1])
+        interno = _chave_mapa_de_texto(
+            texto, _tipo_ref_simples(corpo[1]), modulo, caminho)
+        return ("distinto", tipo_chave[1], interno)
+    if tipo_chave == T("Inteiro"):
+        return _analisa_inteiro_texto(texto, caminho,
+                                      "chave Inteiro")
+    return texto
+
+def _de_json_no(no, tipo, modulo, caminho="$", prof=0):
+    _confere_prof(prof, caminho)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return ("distinto", tipo[1], _de_json_no(
+                no, _tipo_ref_simples(corpo[1]), modulo, caminho,
+                prof + 1))
+        if corpo[0] == "registro":
+            campos = _campos_de(modulo, tipo[1])
+            dados = _objeto_campos(
+                no, [c for c, _t in campos], caminho, tipo)
+            return ("registro", tipo[1], {
+                campo: _de_json_no(dados[campo], tipo_campo,
+                                   modulo, caminho + "." + campo,
+                                   prof + 1)
+                for campo, tipo_campo in campos})
+        dados = _objeto_campos(no, ["construtor", "valores"],
+                               caminho, tipo)
+        _espera_no(dados["construtor"], "texto", T("Texto"),
+                   caminho + ".construtor")
+        construtor = dados["construtor"][1]
+        variantes = _variantes_de(modulo, tipo[1])
+        if construtor not in variantes:
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: construtor {construtor!r} não "
+                        f"existe em {tipo[1]}")
+        _espera_no(dados["valores"], "lista",
+                   T("Lista", T("Texto")), caminho + ".valores")
+        valores = dados["valores"][1]
+        tipos = variantes[construtor]
+        if len(valores) != len(tipos):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}.valores: {construtor} espera "
+                        f"{len(tipos)} valor(es), encontrados "
+                        f"{len(valores)}")
+        return ("variante", tipo[1], construtor, tuple(
+            _de_json_no(v, t, modulo,
+                        f"{caminho}.valores[{i}]", prof + 1)
+            for i, (v, t) in enumerate(zip(valores, tipos))))
+    if nome == "Opcional":
+        if no[0] == "nulo":
+            return NENHUM
+        return algum(_de_json_no(no, tipo[1], modulo, caminho,
+                                 prof + 1))
+    if nome == "Resultado":
+        _espera_no(no, "objeto", tipo, caminho)
+        if len(no[1]) != 1 or no[1][0][0] not in ("certo", "erro"):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado Resultado como "
+                        '{"certo":...} ou {"erro":...}')
+        chave, conteudo = no[1][0]
+        if chave == "certo":
+            return certo(_de_json_no(conteudo, tipo[1], modulo,
+                                     caminho + ".certo", prof + 1))
+        return erro_v(_de_json_no(conteudo, tipo[2], modulo,
+                                  caminho + ".erro", prof + 1))
+    if nome in ("Lista", "Conjunto"):
+        _espera_no(no, "lista", tipo, caminho)
+        valores = [_de_json_no(v, tipo[1], modulo,
+                               f"{caminho}[{i}]", prof + 1)
+                   for i, v in enumerate(no[1])]
+        if nome == "Lista":
+            return tuple(valores)
+        resultado = set()
+        for v in valores:
+            if v in resultado:
+                _falha_dado("Duplicado",
+                            f"{caminho}: elemento repetido em "
+                            "Conjunto")
+            resultado.add(v)
+        return frozenset(resultado)
+    if nome == "Grade":
+        dados = _objeto_campos(no, ["largura", "altura", "itens"],
+                               caminho, tipo)
+        largura = _de_json_no(dados["largura"], T("Inteiro"),
+                              modulo, caminho + ".largura", prof + 1)
+        altura = _de_json_no(dados["altura"], T("Inteiro"),
+                             modulo, caminho + ".altura", prof + 1)
+        _espera_no(dados["itens"], "lista", tipo,
+                   caminho + ".itens")
+        if largura < 0 or altura < 0 or \
+                len(dados["itens"][1]) != largura * altura:
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: itens não fecham largura × "
+                        "altura da Grade")
+        return GradeValor(largura, altura, tuple(
+            _de_json_no(v, tipo[1], modulo,
+                        f"{caminho}.itens[{i}]", prof + 1)
+            for i, v in enumerate(dados["itens"][1])))
+    if nome == "Mapa":
+        _espera_no(no, "objeto", tipo, caminho)
+        return {_chave_mapa_de_texto(chave, tipo[1], modulo,
+                                     caminho): _de_json_no(
+                    conteudo, tipo[2], modulo,
+                    caminho + "." + chave, prof + 1)
+                for chave, conteudo in no[1]}
+    if nome in ("Ponto", "Vetor", "Ponto3", "Vetor3"):
+        eixos = ["x", "y"] + (["z"] if nome.endswith("3") else [])
+        dados = _objeto_campos(no, eixos, caminho, tipo)
+        coords = [_de_json_no(dados[e], T("Flutuante"), modulo,
+                              caminho + "." + e, prof + 1)
+                  for e in eixos]
+        classe = {"Ponto": PontoValor, "Vetor": VetorValor,
+                  "Ponto3": Ponto3Valor,
+                  "Vetor3": Vetor3Valor}[nome]
+        return classe(*coords)
+    if nome == "Intervalo":
+        dados = _objeto_campos(no, ["início", "fim", "passo"],
+                               caminho, tipo)
+        return IntervaloValor(*[
+            _de_json_no(dados[c], T("Inteiro"), modulo,
+                        caminho + "." + c, prof + 1)
+            for c in ("início", "fim", "passo")])
+    if nome == "Texto":
+        _espera_no(no, "texto", tipo, caminho)
+        return no[1]
+    if nome == "Lógico":
+        _espera_no(no, "lógico", tipo, caminho)
+        return no[1]
+    if nome in ("Inteiro", "Duração"):
+        _espera_no(no, "número", tipo, caminho)
+        return _analisa_inteiro_texto(no[1], caminho, nome)
+    if nome == "Decimal":
+        _espera_no(no, "número", tipo, caminho)
+        return _analisa_decimal_texto(no[1], caminho)
+    if nome == "Flutuante":
+        _espera_no(no, "número", tipo, caminho)
+        return _analisa_flutuante_texto(no[1], caminho)
+    if nome == "Octetos":
+        _espera_no(no, "texto", tipo, caminho)
+        return _analisa_octetos_texto(no[1], caminho)
+    if nome == "Data":
+        _espera_no(no, "texto", tipo, caminho)
+        return _analisa_data(no[1], caminho)
+    if nome == "Cor":
+        _espera_no(no, "texto", tipo, caminho)
+        return _analisa_cor_texto(no[1], caminho)
+    if nome == "Unidade":
+        _espera_no(no, "nulo", tipo, caminho)
+        return UNIDADE
+    _falha_dado("TipoDiferente",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "JSON (seção 7.17)")
+
+
+# ---- XML tipado ----
+def _xml_escapar(texto):
+    return (str(texto).replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;").replace('"', "&quot;"))
+
+def _xml_partes(valor, tipo, modulo, caminho, prof):
+    """(atributos dict, conteúdo) do elemento que guarda valor."""
+    _confere_prof(prof, caminho)
+    if tipo[0] == "var":
+        tipo = _tipo_inferido_dado(valor)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return _xml_partes(valor[2],
+                               _tipo_ref_simples(corpo[1]), modulo,
+                               caminho, prof + 1)
+        if corpo[0] == "registro":
+            conteudo = "".join(
+                _xml_elemento(campo, valor[2][campo], tipo_campo,
+                              modulo, caminho + "." + campo,
+                              prof + 1)
+                for campo, tipo_campo in _campos_de(modulo, tipo[1]))
+            return {}, conteudo
+        tipos = _variantes_de(modulo, tipo[1])[valor[2]]
+        conteudo = "".join(
+            _xml_elemento("valor", v, t, modulo,
+                          f"{caminho}.valores[{i}]", prof + 1)
+            for i, (v, t) in enumerate(zip(valor[3], tipos)))
+        return {"construtor": valor[2]}, conteudo
+    if nome == "Opcional":
+        if valor[2] == "Nenhum":
+            return {"ausente": "sim"}, ""
+        return _xml_partes(valor[3][0], tipo[1], modulo, caminho,
+                           prof + 1)
+    if nome == "Resultado":
+        rotulo = "certo" if valor[2] == "Certo" else "erro"
+        tipo_interno = tipo[1] if rotulo == "certo" else tipo[2]
+        atributos, conteudo = _xml_partes(
+            valor[3][0], tipo_interno, modulo,
+            caminho + "." + rotulo, prof + 1)
+        return {"resultado": rotulo, **atributos}, conteudo
+    if nome in ("Lista", "Conjunto"):
+        itens = list(valor)
+        if nome == "Conjunto":
+            itens.sort(key=lambda v: _json_de(
+                v, tipo[1], modulo, caminho, prof + 1))
+        return {}, "".join(
+            _xml_elemento("item", v, tipo[1], modulo,
+                          f"{caminho}[{i}]", prof + 1)
+            for i, v in enumerate(itens))
+    if nome == "Grade":
+        conteudo = "".join(
+            _xml_elemento("item", v, tipo[1], modulo,
+                          f"{caminho}.itens[{i}]", prof + 1)
+            for i, v in enumerate(valor.dados))
+        return ({"largura": str(valor.largura),
+                 "altura": str(valor.altura)}, conteudo)
+    if nome == "Mapa":
+        partes = []
+        for chave in sorted(valor, key=chave_ordenacao):
+            chave_texto = chave[2] if isinstance(chave, tuple) \
+                and chave[0] == "distinto" else chave
+            atributos, conteudo = _xml_partes(
+                valor[chave], tipo[2], modulo,
+                caminho + "." + str(chave_texto), prof + 1)
+            atributos = {"chave": str(chave_texto), **atributos}
+            partes.append(_xml_monta("entrada", atributos,
+                                     conteudo))
+        return {}, "".join(partes)
+    if nome in ("Ponto", "Vetor", "Ponto3", "Vetor3"):
+        eixos = [("x", valor.x), ("y", valor.y)]
+        if nome.endswith("3"):
+            eixos.append(("z", valor.z))
+        return {}, "".join(
+            _xml_elemento(eixo, coord, T("Flutuante"), modulo,
+                          caminho + "." + eixo, prof + 1)
+            for eixo, coord in eixos)
+    if nome == "Intervalo":
+        return {}, "".join(
+            _xml_elemento(campo, numero, T("Inteiro"), modulo,
+                          caminho + "." + campo, prof + 1)
+            for campo, numero in (("início", valor.inicio),
+                                  ("fim", valor.fim),
+                                  ("passo", valor.passo)))
+    escalares = {
+        "Texto": lambda: valor,
+        "Lógico": lambda: "verdadeiro" if valor else "falso",
+        "Inteiro": lambda: str(valor),
+        "Duração": lambda: str(valor),
+        "Decimal": lambda: _decimal_texto(valor),
+        "Flutuante": lambda: _flutuante_texto(valor, caminho),
+        "Octetos": lambda: valor.hex(),
+        "Data": lambda: _data_texto(valor),
+        "Cor": lambda: "#%02X%02X%02X%02X" % valor.canais(),
+        "Unidade": lambda: "",
+    }
+    if nome in escalares:
+        return {}, _xml_escapar(escalares[nome]())
+    _falha_dado("NãoRepresentável",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "XML (seção 7.17)")
+
+def _xml_monta(nome, atributos, conteudo):
+    attrs = "".join(f' {chave}="{_xml_escapar(valor)}"'
+                    for chave, valor in atributos.items())
+    if conteudo == "":
+        return f"<{nome}{attrs}/>"
+    return f"<{nome}{attrs}>{conteudo}</{nome}>"
+
+def _xml_elemento(nome, valor, tipo, modulo, caminho, prof):
+    atributos, conteudo = _xml_partes(valor, tipo, modulo,
+                                      caminho, prof)
+    return _xml_monta(nome, atributos, conteudo)
+
+def _xml_de(valor, tipo, modulo):
+    raiz = tipo[1] if tipo[0] == "usuario" else "valor"
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n' +
+            _xml_elemento(raiz, valor, tipo, modulo, "$", 0) +
+            "\n")
+
+class _LeitorXml:
+    # subconjunto seguro: elemento/atributo/texto/CDATA/entidade
+    # nomeada e numérica; DOCTYPE é recusado (entidade externa
+    # nunca entra), comentário e instrução são ignorados
+    def __init__(self, texto):
+        self.texto, self.pos = texto, 0
+    def falha(self, detalhe):
+        _falha_dado("FormatoInválido",
+                    f"XML inválido na posição {self.pos + 1}: "
+                    f"{detalhe}")
+    def documento(self):
+        self.ignora_misc()
+        no = self.elemento(0)
+        self.ignora_misc()
+        if self.pos != len(self.texto):
+            self.falha("conteúdo depois do elemento raiz")
+        return no
+    def ignora_misc(self):
+        while True:
+            while self.pos < len(self.texto) and \
+                    self.texto[self.pos] in " \t\n\r":
+                self.pos += 1
+            if self.texto.startswith("<?", self.pos):
+                fim = self.texto.find("?>", self.pos)
+                if fim < 0:
+                    self.falha("instrução sem fechamento")
+                self.pos = fim + 2
+                continue
+            if self.texto.startswith("<!--", self.pos):
+                fim = self.texto.find("-->", self.pos)
+                if fim < 0:
+                    self.falha("comentário sem fechamento")
+                self.pos = fim + 3
+                continue
+            if self.texto.startswith("<!", self.pos):
+                self.falha("DOCTYPE não é aceito em dado tipado")
+            return
+    def nome_xml(self):
+        m = re.match(r"[^\s<>/=!?]+", self.texto[self.pos:])
+        if not m or not (m.group(0)[0].isalpha() or
+                         m.group(0)[0] == "_"):
+            self.falha("nome de elemento inválido")
+        self.pos += len(m.group(0))
+        return m.group(0)
+    def entidades(self, texto):
+        def troca(m):
+            corpo = m.group(1)
+            nomeadas = {"lt": "<", "gt": ">", "amp": "&",
+                        "quot": '"', "apos": "'"}
+            if corpo in nomeadas:
+                return nomeadas[corpo]
+            if corpo.startswith("#x") or corpo.startswith("#X"):
+                try:
+                    return chr(int(corpo[2:], 16))
+                except (ValueError, OverflowError):
+                    self.falha("referência numérica inválida")
+            if corpo.startswith("#"):
+                try:
+                    return chr(int(corpo[1:]))
+                except (ValueError, OverflowError):
+                    self.falha("referência numérica inválida")
+            self.falha(f"entidade desconhecida &{corpo};")
+        return re.sub(r"&([^;\s]+);", troca, texto)
+    def elemento(self, prof):
+        _confere_prof(prof, "$")
+        if not self.texto.startswith("<", self.pos) or \
+                self.texto.startswith("</", self.pos):
+            self.falha("esperado elemento")
+        self.pos += 1
+        nome = self.nome_xml()
+        atributos = {}
+        while True:
+            while self.pos < len(self.texto) and \
+                    self.texto[self.pos] in " \t\n\r":
+                self.pos += 1
+            if self.texto.startswith("/>", self.pos):
+                self.pos += 2
+                return ("elemento", nome, atributos, [], "")
+            if self.pos < len(self.texto) and \
+                    self.texto[self.pos] == ">":
+                self.pos += 1
+                break
+            atributo = self.nome_xml()
+            if atributo in atributos:
+                _falha_dado("Duplicado",
+                            f"$: atributo repetido {atributo!r} "
+                            f"em <{nome}>")
+            while self.pos < len(self.texto) and \
+                    self.texto[self.pos] in " \t\n\r":
+                self.pos += 1
+            if self.pos >= len(self.texto) or \
+                    self.texto[self.pos] != "=":
+                self.falha("esperado '=' em atributo")
+            self.pos += 1
+            while self.pos < len(self.texto) and \
+                    self.texto[self.pos] in " \t\n\r":
+                self.pos += 1
+            if self.pos >= len(self.texto) or \
+                    self.texto[self.pos] not in "\"'":
+                self.falha("valor de atributo entre aspas")
+            aspas = self.texto[self.pos]
+            fim = self.texto.find(aspas, self.pos + 1)
+            if fim < 0:
+                self.falha("atributo sem fechamento")
+            atributos[atributo] = self.entidades(
+                self.texto[self.pos + 1:fim])
+            self.pos = fim + 1
+        filhos, textos = [], []
+        while True:
+            if self.pos >= len(self.texto):
+                self.falha(f"elemento <{nome}> sem fechamento")
+            if self.texto.startswith("</", self.pos):
+                self.pos += 2
+                fechamento = self.nome_xml()
+                while self.pos < len(self.texto) and \
+                        self.texto[self.pos] in " \t\n\r":
+                    self.pos += 1
+                if self.pos >= len(self.texto) or \
+                        self.texto[self.pos] != ">":
+                    self.falha("fechamento inválido")
+                self.pos += 1
+                if fechamento != nome:
+                    self.falha(f"fechamento </{fechamento}> não "
+                               f"casa com <{nome}>")
+                return ("elemento", nome, atributos, filhos,
+                        "".join(textos))
+            if self.texto.startswith("<![CDATA[", self.pos):
+                fim = self.texto.find("]]>", self.pos)
+                if fim < 0:
+                    self.falha("CDATA sem fechamento")
+                textos.append(self.texto[self.pos + 9:fim])
+                self.pos = fim + 3
+                continue
+            if self.texto.startswith("<!--", self.pos) or \
+                    self.texto.startswith("<?", self.pos):
+                self.ignora_misc()
+                continue
+            if self.texto.startswith("<!", self.pos):
+                self.falha("DOCTYPE não é aceito em dado tipado")
+            if self.texto[self.pos] == "<":
+                filhos.append(self.elemento(prof + 1))
+                continue
+            fim = self.texto.find("<", self.pos)
+            if fim < 0:
+                self.falha(f"elemento <{nome}> sem fechamento")
+            textos.append(self.entidades(
+                self.texto[self.pos:fim]))
+            self.pos = fim
+
+def _xml_atributos(no, permitidos, caminho):
+    for atributo in no[2]:
+        if atributo not in permitidos:
+            _falha_dado("CampoDesconhecido",
+                        f"{caminho}@{atributo}: atributo não "
+                        "existe neste tipo")
+
+def _xml_sem_texto_misto(no, caminho):
+    if no[3] and no[4].strip():
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: texto misto com elementos não "
+                    "tem tipo declarado")
+
+def _xml_filhos_campos(no, esperados, caminho, tipo):
+    _xml_sem_texto_misto(no, caminho)
+    dados = {}
+    for filho in no[3]:
+        if filho[1] in dados:
+            _falha_dado("Duplicado",
+                        f"{caminho}.{filho[1]}: campo repetido")
+        dados[filho[1]] = filho
+    for campo in esperados:
+        if campo not in dados:
+            _falha_dado("CampoAusente",
+                        f"{caminho}.{campo}: campo obrigatório "
+                        f"ausente em {nome_tipo(tipo)}")
+    for campo in dados:
+        if campo not in esperados:
+            _falha_dado("CampoDesconhecido",
+                        f"{caminho}.{campo}: campo não existe em "
+                        f"{nome_tipo(tipo)}")
+    return dados
+
+def _de_xml_no(no, tipo, modulo, caminho="$", prof=0):
+    _confere_prof(prof, caminho)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return ("distinto", tipo[1], _de_xml_no(
+                no, _tipo_ref_simples(corpo[1]), modulo, caminho,
+                prof + 1))
+        if corpo[0] == "registro":
+            _xml_atributos(no, (), caminho)
+            campos = _campos_de(modulo, tipo[1])
+            dados = _xml_filhos_campos(
+                no, [c for c, _t in campos], caminho, tipo)
+            return ("registro", tipo[1], {
+                campo: _de_xml_no(dados[campo], tipo_campo,
+                                  modulo, caminho + "." + campo,
+                                  prof + 1)
+                for campo, tipo_campo in campos})
+        _xml_atributos(no, ("construtor",), caminho)
+        _xml_sem_texto_misto(no, caminho)
+        construtor = no[2].get("construtor")
+        variantes = _variantes_de(modulo, tipo[1])
+        if construtor not in variantes:
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: construtor {construtor!r} "
+                        f"não existe em {tipo[1]}")
+        tipos = variantes[construtor]
+        if len(no[3]) != len(tipos) or \
+                any(f[1] != "valor" for f in no[3]):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: {construtor} espera "
+                        f"{len(tipos)} elemento(s) <valor>")
+        return ("variante", tipo[1], construtor, tuple(
+            _de_xml_no(f, t, modulo, f"{caminho}.valores[{i}]",
+                       prof + 1)
+            for i, (f, t) in enumerate(zip(no[3], tipos))))
+    if nome == "Opcional":
+        if no[2].get("ausente") == "sim":
+            _xml_atributos(no, ("ausente",), caminho)
+            if no[3] or no[4].strip():
+                _falha_dado("TipoDiferente",
+                            f"{caminho}: ausente=\"sim\" com "
+                            "conteúdo")
+            return NENHUM
+        return algum(_de_xml_no(no, tipo[1], modulo, caminho,
+                                prof + 1))
+    if nome == "Resultado":
+        rotulo = no[2].get("resultado")
+        if rotulo not in ("certo", "erro"):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado atributo "
+                        'resultado="certo" ou resultado="erro"')
+        interno = ("elemento", no[1],
+                   {k: v for k, v in no[2].items()
+                    if k != "resultado"}, no[3], no[4])
+        tipo_interno = tipo[1] if rotulo == "certo" else tipo[2]
+        valor = _de_xml_no(interno, tipo_interno, modulo,
+                           caminho + "." + rotulo, prof + 1)
+        return certo(valor) if rotulo == "certo" else erro_v(valor)
+    if nome in ("Lista", "Conjunto"):
+        _xml_atributos(no, (), caminho)
+        _xml_sem_texto_misto(no, caminho)
+        if any(f[1] != "item" for f in no[3]):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado só elementos <item>")
+        valores = [_de_xml_no(f, tipo[1], modulo,
+                              f"{caminho}[{i}]", prof + 1)
+                   for i, f in enumerate(no[3])]
+        if nome == "Lista":
+            return tuple(valores)
+        resultado = set()
+        for v in valores:
+            if v in resultado:
+                _falha_dado("Duplicado",
+                            f"{caminho}: elemento repetido em "
+                            "Conjunto")
+            resultado.add(v)
+        return frozenset(resultado)
+    if nome == "Grade":
+        _xml_atributos(no, ("largura", "altura"), caminho)
+        _xml_sem_texto_misto(no, caminho)
+        largura = _analisa_inteiro_texto(
+            no[2].get("largura", ""), caminho + "@largura")
+        altura = _analisa_inteiro_texto(
+            no[2].get("altura", ""), caminho + "@altura")
+        if largura < 0 or altura < 0 or \
+                len(no[3]) != largura * altura or \
+                any(f[1] != "item" for f in no[3]):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: itens não fecham largura × "
+                        "altura da Grade")
+        return GradeValor(largura, altura, tuple(
+            _de_xml_no(f, tipo[1], modulo,
+                       f"{caminho}.itens[{i}]", prof + 1)
+            for i, f in enumerate(no[3])))
+    if nome == "Mapa":
+        _xml_atributos(no, (), caminho)
+        _xml_sem_texto_misto(no, caminho)
+        resultado = {}
+        for entrada in no[3]:
+            if entrada[1] != "entrada" or \
+                    "chave" not in entrada[2]:
+                _falha_dado("TipoDiferente",
+                            f"{caminho}: esperado "
+                            '<entrada chave="...">')
+            chave_texto = entrada[2]["chave"]
+            chave = _chave_mapa_de_texto(chave_texto, tipo[1],
+                                         modulo, caminho)
+            if chave in resultado:
+                _falha_dado("Duplicado",
+                            f"{caminho}.{chave_texto}: chave "
+                            "repetida em Mapa")
+            interno = ("elemento", entrada[1],
+                       {k: v for k, v in entrada[2].items()
+                        if k != "chave"}, entrada[3], entrada[4])
+            resultado[chave] = _de_xml_no(
+                interno, tipo[2], modulo,
+                caminho + "." + chave_texto, prof + 1)
+        return resultado
+    if nome in ("Ponto", "Vetor", "Ponto3", "Vetor3", "Intervalo"):
+        _xml_atributos(no, (), caminho)
+        if nome == "Intervalo":
+            campos = ["início", "fim", "passo"]
+            dados = _xml_filhos_campos(no, campos, caminho, tipo)
+            return IntervaloValor(*[
+                _de_xml_no(dados[c], T("Inteiro"), modulo,
+                           caminho + "." + c, prof + 1)
+                for c in campos])
+        eixos = ["x", "y"] + (["z"] if nome.endswith("3") else [])
+        dados = _xml_filhos_campos(no, eixos, caminho, tipo)
+        classe = {"Ponto": PontoValor, "Vetor": VetorValor,
+                  "Ponto3": Ponto3Valor,
+                  "Vetor3": Vetor3Valor}[nome]
+        return classe(*[_de_xml_no(dados[e], T("Flutuante"),
+                                   modulo, caminho + "." + e,
+                                   prof + 1) for e in eixos])
+    _xml_atributos(no, (), caminho)
+    if no[3]:
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado {nome_tipo(tipo)} como "
+                    "texto, encontrados elementos filhos")
+    texto = no[4]
+    if nome == "Texto":
+        return texto
+    if nome == "Unidade":
+        if texto.strip():
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado Unidade vazia")
+        return UNIDADE
+    limpo = texto.strip()
+    if nome == "Lógico":
+        if limpo == "verdadeiro":
+            return True
+        if limpo == "falso":
+            return False
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Lógico "
+                    f"verdadeiro/falso, encontrado {limpo!r}")
+    if nome in ("Inteiro", "Duração"):
+        return _analisa_inteiro_texto(limpo, caminho, nome)
+    if nome == "Decimal":
+        return _analisa_decimal_texto(limpo, caminho)
+    if nome == "Flutuante":
+        return _analisa_flutuante_texto(limpo, caminho)
+    if nome == "Octetos":
+        return _analisa_octetos_texto(limpo, caminho)
+    if nome == "Data":
+        return _analisa_data(limpo, caminho)
+    if nome == "Cor":
+        return _analisa_cor_texto(limpo, caminho)
+    _falha_dado("TipoDiferente",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "XML (seção 7.17)")
+
+def _analisa_xml(texto, tipo, modulo):
+    no = _LeitorXml(texto).documento()
+    raiz = tipo[1] if tipo[0] == "usuario" else "valor"
+    if no[1] != raiz:
+        _falha_dado("TipoDiferente",
+                    f"$: esperado elemento raiz <{raiz}>, "
+                    f"encontrado <{no[1]}>")
+    return _de_xml_no(no, tipo, modulo)
+
+# ---- YAML tipado (subconjunto seguro) ----
+def _yaml_escalar(valor, tipo, modulo, caminho):
+    """Texto escalar canônico ou None se o valor é bloco."""
+    if tipo[0] == "var":
+        tipo = _tipo_inferido_dado(valor)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return _yaml_escalar(valor[2],
+                                 _tipo_ref_simples(corpo[1]),
+                                 modulo, caminho)
+        return None
+    if nome == "Opcional":
+        if valor[2] == "Nenhum":
+            return "~"
+        return _yaml_escalar(valor[3][0], tipo[1], modulo,
+                             caminho)
+    if nome in ("Lista", "Conjunto") and not valor:
+        return "[]"
+    if nome == "Mapa" and not valor:
+        return "{}"
+    if nome == "Texto":
+        return json.dumps(valor, ensure_ascii=False)
+    if nome == "Lógico":
+        return "true" if valor else "false"
+    if nome in ("Inteiro", "Duração"):
+        return str(valor)
+    if nome == "Decimal":
+        return _decimal_texto(valor)
+    if nome == "Flutuante":
+        return _flutuante_texto(valor, caminho)
+    if nome == "Octetos":
+        return json.dumps(valor.hex())
+    if nome == "Data":
+        return json.dumps(_data_texto(valor))
+    if nome == "Cor":
+        return json.dumps("#%02X%02X%02X%02X" % valor.canais())
+    if nome == "Unidade":
+        return "~"
+    return None
+
+def _yaml_linhas(valor, tipo, modulo, caminho, prof):
+    _confere_prof(prof, caminho)
+    escalar = _yaml_escalar(valor, tipo, modulo, caminho)
+    if escalar is not None:
+        return [escalar]
+    if tipo[0] == "var":
+        tipo = _tipo_inferido_dado(valor)
+    nome = tipo[0]
+    pares = None
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "registro":
+            pares = [(campo, valor[2][campo], tipo_campo)
+                     for campo, tipo_campo in
+                     _campos_de(modulo, tipo[1])]
+        else:
+            tipos = _variantes_de(modulo, tipo[1])[valor[2]]
+            pares = [("construtor", valor[2], T("Texto")),
+                     ("valores", valor[3],
+                      T("Lista", ("var", 0)))]
+            # valores posicionais têm tipos distintos: bloco
+            # montado à mão abaixo
+            linhas = ["construtor: " +
+                      json.dumps(valor[2], ensure_ascii=False)]
+            if not tipos:
+                linhas.append("valores: []")
+            else:
+                linhas.append("valores:")
+                for i, (v, t) in enumerate(zip(valor[3], tipos)):
+                    linhas += ["  " + linha for linha in
+                               _yaml_item(
+                                   v, t, modulo,
+                                   f"{caminho}.valores[{i}]",
+                                   prof + 1)]
+            return linhas
+    elif nome == "Resultado":
+        rotulo = "certo" if valor[2] == "Certo" else "erro"
+        tipo_interno = tipo[1] if rotulo == "certo" else tipo[2]
+        pares = [(rotulo, valor[3][0], tipo_interno)]
+    elif nome == "Opcional":
+        return _yaml_linhas(valor[3][0], tipo[1], modulo, caminho,
+                            prof + 1)
+    elif nome == "Grade":
+        pares = [("largura", valor.largura, T("Inteiro")),
+                 ("altura", valor.altura, T("Inteiro")),
+                 ("itens", valor.dados, T("Lista", tipo[1]))]
+    elif nome in ("Ponto", "Vetor", "Ponto3", "Vetor3"):
+        pares = [("x", valor.x, T("Flutuante")),
+                 ("y", valor.y, T("Flutuante"))]
+        if nome.endswith("3"):
+            pares.append(("z", valor.z, T("Flutuante")))
+    elif nome == "Intervalo":
+        pares = [("início", valor.inicio, T("Inteiro")),
+                 ("fim", valor.fim, T("Inteiro")),
+                 ("passo", valor.passo, T("Inteiro"))]
+    elif nome == "Mapa":
+        pares = []
+        for chave in sorted(valor, key=chave_ordenacao):
+            chave_texto = chave[2] if isinstance(chave, tuple) \
+                and chave[0] == "distinto" else chave
+            rotulo = chave_texto if isinstance(chave_texto, str) \
+                and re.fullmatch(r"[^\s:#\[\]{}&*!|>'\"%@`,]+",
+                                 chave_texto) else \
+                json.dumps(str(chave_texto), ensure_ascii=False)
+            pares.append((rotulo, valor[chave], tipo[2],
+                          str(chave_texto)))
+    if pares is not None:
+        if not pares:
+            return ["{}"]
+        linhas = []
+        for par in pares:
+            campo, conteudo, tipo_campo = par[0], par[1], par[2]
+            rotulo_caminho = par[3] if len(par) > 3 else campo
+            linhas += _yaml_campo(
+                campo, conteudo, tipo_campo, modulo,
+                caminho + "." + rotulo_caminho, prof + 1)
+        return linhas
+    if nome in ("Lista", "Conjunto"):
+        itens = list(valor)
+        if nome == "Conjunto":
+            itens.sort(key=lambda v: _json_de(
+                v, tipo[1], modulo, caminho, prof + 1))
+        linhas = []
+        for i, item in enumerate(itens):
+            linhas += _yaml_item(item, tipo[1], modulo,
+                                 f"{caminho}[{i}]", prof + 1)
+        return linhas
+    _falha_dado("NãoRepresentável",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "YAML (seção 7.17)")
+
+def _yaml_campo(campo, valor, tipo, modulo, caminho, prof):
+    escalar = _yaml_escalar(valor, tipo, modulo, caminho)
+    if escalar is not None:
+        return [f"{campo}: {escalar}"]
+    return [f"{campo}:"] + ["  " + linha for linha in
+                            _yaml_linhas(valor, tipo, modulo,
+                                         caminho, prof)]
+
+def _yaml_item(valor, tipo, modulo, caminho, prof):
+    escalar = _yaml_escalar(valor, tipo, modulo, caminho)
+    if escalar is not None:
+        return ["- " + escalar]
+    linhas = _yaml_linhas(valor, tipo, modulo, caminho, prof)
+    return ["- " + linhas[0]] + ["  " + linha
+                                 for linha in linhas[1:]]
+
+def _yaml_de(valor, tipo, modulo):
+    return "\n".join(_yaml_linhas(valor, tipo, modulo, "$", 0)) \
+        + "\n"
+
+def _yaml_sem_comentario(linha):
+    dentro, escape = None, False
+    for i, c in enumerate(linha):
+        if escape:
+            escape = False
+            continue
+        if dentro == '"' and c == "\\":
+            escape = True
+            continue
+        if c in "\"'":
+            dentro = None if dentro == c else (dentro or c)
+            continue
+        if c == "#" and dentro is None and \
+                (i == 0 or linha[i - 1] in " \t"):
+            return linha[:i].rstrip()
+    return linha.rstrip()
+
+class _LeitorYaml:
+    # subconjunto seguro: mapa/sequência por indentação e escalar
+    # puro ou entre aspas; âncora, apelido, etiqueta, fluxo e
+    # bloco literal são recusados nomeando a falta — resolução
+    # surpresa (on virando lógico) não entra: quem decide o tipo
+    # do escalar é o esquema declarado
+    def __init__(self, texto):
+        self.linhas = []
+        for numero, bruta in enumerate(texto.split("\n"), 1):
+            if "\t" in bruta[:len(bruta) - len(bruta.lstrip())]:
+                _falha_dado("FormatoInválido",
+                            f"YAML linha {numero}: tabulação na "
+                            "indentação não é aceita")
+            linha = _yaml_sem_comentario(bruta)
+            if not linha.strip():
+                continue
+            indent = len(linha) - len(linha.lstrip(" "))
+            self.linhas.append((indent, linha.strip(), numero))
+        self.pos = 0
+    def falha(self, detalhe):
+        numero = self.linhas[self.pos][2] \
+            if self.pos < len(self.linhas) else \
+            (self.linhas[-1][2] if self.linhas else 1)
+        _falha_dado("FormatoInválido",
+                    f"YAML inválido na linha {numero}: {detalhe}")
+    def documento(self):
+        if not self.linhas:
+            _falha_dado("FormatoInválido", "YAML vazio")
+        no = self.bloco(self.linhas[0][0], 0)
+        if self.pos != len(self.linhas):
+            self.falha("conteúdo fora da indentação do documento")
+        return no
+    def bloco(self, indent, prof):
+        _confere_prof(prof, "$")
+        if self.pos >= len(self.linhas):
+            return ("nulo",)
+        atual_indent, conteudo, _n = self.linhas[self.pos]
+        if atual_indent < indent:
+            return ("nulo",)
+        if conteudo == "-" or conteudo.startswith("- "):
+            return self.sequencia(indent, prof)
+        if self._chave_valor(conteudo) is not None:
+            return self.mapa(indent, prof)
+        self.pos += 1
+        return self.escalar(conteudo)
+    def _chave_valor(self, conteudo):
+        if conteudo.startswith('"'):
+            try:
+                chave, fim = json.JSONDecoder().raw_decode(conteudo)
+            except ValueError:
+                return None
+            resto = conteudo[fim:]
+            if resto == ":" or resto.startswith(": "):
+                return chave, resto[1:].strip()
+            return None
+        m = re.match(r"^([^:\s][^:]*?):(?:\s+(.*))?$", conteudo)
+        if not m:
+            return None
+        return m.group(1).strip(), (m.group(2) or "").strip()
+    def mapa(self, indent, prof):
+        pares, vistas = [], set()
+        while self.pos < len(self.linhas):
+            atual_indent, conteudo, _n = self.linhas[self.pos]
+            if atual_indent != indent:
+                break
+            par = self._chave_valor(conteudo)
+            if par is None:
+                break
+            chave, resto = par
+            if chave in vistas:
+                _falha_dado("Duplicado",
+                            f"$: chave repetida {chave!r} em mapa "
+                            "YAML")
+            vistas.add(chave)
+            self.pos += 1
+            if resto:
+                valor = self.escalar(resto)
+            elif self.pos < len(self.linhas) and \
+                    self.linhas[self.pos][0] > indent:
+                valor = self.bloco(self.linhas[self.pos][0],
+                                   prof + 1)
+            elif self.pos < len(self.linhas) and \
+                    self.linhas[self.pos][0] == indent and \
+                    (self.linhas[self.pos][1] == "-" or
+                     self.linhas[self.pos][1].startswith("- ")):
+                valor = self.sequencia(indent, prof + 1)
+            else:
+                valor = ("nulo",)
+            pares.append((chave, valor))
+        return ("mapa", pares)
+    def sequencia(self, indent, prof):
+        itens = []
+        while self.pos < len(self.linhas):
+            atual_indent, conteudo, _n = self.linhas[self.pos]
+            if atual_indent != indent or not (
+                    conteudo == "-" or conteudo.startswith("- ")):
+                break
+            resto = conteudo[1:].strip()
+            self.pos += 1
+            if not resto:
+                if self.pos < len(self.linhas) and \
+                        self.linhas[self.pos][0] > indent:
+                    itens.append(self.bloco(
+                        self.linhas[self.pos][0], prof + 1))
+                else:
+                    itens.append(("nulo",))
+                continue
+            if self._chave_valor(resto) is not None:
+                # mapa começando na linha do item: reinsere como
+                # linha virtual na coluna do conteúdo
+                self.linhas.insert(
+                    self.pos, (indent + 2, resto, _n))
+                itens.append(self.mapa(indent + 2, prof + 1))
+                continue
+            itens.append(self.escalar(resto))
+        return ("lista", itens)
+    def escalar(self, texto):
+        if texto in ("~", "null"):
+            return ("nulo",)
+        if texto == "[]":
+            return ("lista", [])
+        if texto == "{}":
+            return ("mapa", [])
+        if texto[0] in "&*!|>[]{}":
+            self.falha("âncora/apelido/etiqueta/fluxo/bloco "
+                       "literal fora do subconjunto YAML tipado")
+        if texto.startswith('"'):
+            try:
+                valor, fim = json.JSONDecoder().raw_decode(texto)
+            except ValueError:
+                self.falha("texto entre aspas inválido")
+            if texto[fim:].strip():
+                self.falha("conteúdo depois do texto entre aspas")
+            return ("escalar", valor, True)
+        if texto.startswith("'") and texto.endswith("'") and \
+                len(texto) >= 2:
+            return ("escalar", texto[1:-1].replace("''", "'"),
+                    True)
+        return ("escalar", texto, False)
+
+def _yaml_mapa_campos(no, esperados, caminho, tipo):
+    _espera_no(no, "mapa", tipo, caminho)
+    dados = dict(no[1])
+    for campo in esperados:
+        if campo not in dados:
+            _falha_dado("CampoAusente",
+                        f"{caminho}.{campo}: campo obrigatório "
+                        f"ausente em {nome_tipo(tipo)}")
+    for campo in dados:
+        if campo not in esperados:
+            _falha_dado("CampoDesconhecido",
+                        f"{caminho}.{campo}: campo não existe em "
+                        f"{nome_tipo(tipo)}")
+    return dados
+
+def _yaml_texto_escalar(no, tipo, caminho):
+    if no[0] != "escalar":
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado {nome_tipo(tipo)}, "
+                    f"encontrado {_especie_texto(no)}")
+    return no[1], no[2]
+
+def _de_yaml_no(no, tipo, modulo, caminho="$", prof=0):
+    _confere_prof(prof, caminho)
+    nome = tipo[0]
+    if nome == "usuario":
+        corpo = _corpo_tipo_modulo(modulo, tipo[1])
+        if corpo[0] == "distinto":
+            return ("distinto", tipo[1], _de_yaml_no(
+                no, _tipo_ref_simples(corpo[1]), modulo, caminho,
+                prof + 1))
+        if corpo[0] == "registro":
+            campos = _campos_de(modulo, tipo[1])
+            dados = _yaml_mapa_campos(
+                no, [c for c, _t in campos], caminho, tipo)
+            return ("registro", tipo[1], {
+                campo: _de_yaml_no(dados[campo], tipo_campo,
+                                   modulo, caminho + "." + campo,
+                                   prof + 1)
+                for campo, tipo_campo in campos})
+        dados = _yaml_mapa_campos(no, ["construtor", "valores"],
+                                  caminho, tipo)
+        construtor, _q = _yaml_texto_escalar(
+            dados["construtor"], T("Texto"),
+            caminho + ".construtor")
+        variantes = _variantes_de(modulo, tipo[1])
+        if construtor not in variantes:
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: construtor {construtor!r} "
+                        f"não existe em {tipo[1]}")
+        _espera_no(dados["valores"], "lista", tipo,
+                   caminho + ".valores")
+        valores = dados["valores"][1]
+        tipos = variantes[construtor]
+        if len(valores) != len(tipos):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}.valores: {construtor} espera "
+                        f"{len(tipos)} valor(es), encontrados "
+                        f"{len(valores)}")
+        return ("variante", tipo[1], construtor, tuple(
+            _de_yaml_no(v, t, modulo, f"{caminho}.valores[{i}]",
+                        prof + 1)
+            for i, (v, t) in enumerate(zip(valores, tipos))))
+    if nome == "Opcional":
+        if no[0] == "nulo":
+            return NENHUM
+        return algum(_de_yaml_no(no, tipo[1], modulo, caminho,
+                                 prof + 1))
+    if nome == "Resultado":
+        _espera_no(no, "mapa", tipo, caminho)
+        if len(no[1]) != 1 or no[1][0][0] not in ("certo", "erro"):
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado Resultado como mapa "
+                        "certo:/erro:")
+        chave, conteudo = no[1][0]
+        if chave == "certo":
+            return certo(_de_yaml_no(conteudo, tipo[1], modulo,
+                                     caminho + ".certo", prof + 1))
+        return erro_v(_de_yaml_no(conteudo, tipo[2], modulo,
+                                  caminho + ".erro", prof + 1))
+    if nome in ("Lista", "Conjunto"):
+        _espera_no(no, "lista", tipo, caminho)
+        valores = [_de_yaml_no(v, tipo[1], modulo,
+                               f"{caminho}[{i}]", prof + 1)
+                   for i, v in enumerate(no[1])]
+        if nome == "Lista":
+            return tuple(valores)
+        resultado = set()
+        for v in valores:
+            if v in resultado:
+                _falha_dado("Duplicado",
+                            f"{caminho}: elemento repetido em "
+                            "Conjunto")
+            resultado.add(v)
+        return frozenset(resultado)
+    if nome == "Grade":
+        dados = _yaml_mapa_campos(
+            no, ["largura", "altura", "itens"], caminho, tipo)
+        largura = _de_yaml_no(dados["largura"], T("Inteiro"),
+                              modulo, caminho + ".largura",
+                              prof + 1)
+        altura = _de_yaml_no(dados["altura"], T("Inteiro"),
+                             modulo, caminho + ".altura", prof + 1)
+        _espera_no(dados["itens"], "lista", tipo,
+                   caminho + ".itens")
+        if largura < 0 or altura < 0 or \
+                len(dados["itens"][1]) != largura * altura:
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: itens não fecham largura × "
+                        "altura da Grade")
+        return GradeValor(largura, altura, tuple(
+            _de_yaml_no(v, tipo[1], modulo,
+                        f"{caminho}.itens[{i}]", prof + 1)
+            for i, v in enumerate(dados["itens"][1])))
+    if nome == "Mapa":
+        _espera_no(no, "mapa", tipo, caminho)
+        return {_chave_mapa_de_texto(chave, tipo[1], modulo,
+                                     caminho): _de_yaml_no(
+                    conteudo, tipo[2], modulo,
+                    caminho + "." + chave, prof + 1)
+                for chave, conteudo in no[1]}
+    if nome in ("Ponto", "Vetor", "Ponto3", "Vetor3", "Intervalo"):
+        if nome == "Intervalo":
+            campos = ["início", "fim", "passo"]
+            dados = _yaml_mapa_campos(no, campos, caminho, tipo)
+            return IntervaloValor(*[
+                _de_yaml_no(dados[c], T("Inteiro"), modulo,
+                            caminho + "." + c, prof + 1)
+                for c in campos])
+        eixos = ["x", "y"] + (["z"] if nome.endswith("3") else [])
+        dados = _yaml_mapa_campos(no, eixos, caminho, tipo)
+        classe = {"Ponto": PontoValor, "Vetor": VetorValor,
+                  "Ponto3": Ponto3Valor,
+                  "Vetor3": Vetor3Valor}[nome]
+        return classe(*[_de_yaml_no(dados[e], T("Flutuante"),
+                                   modulo, caminho + "." + e,
+                                   prof + 1) for e in eixos])
+    texto, citado = _yaml_texto_escalar(no, tipo, caminho) \
+        if nome != "Unidade" else (None, False)
+    if nome == "Texto":
+        return texto
+    if nome == "Unidade":
+        if no[0] != "nulo":
+            _falha_dado("TipoDiferente",
+                        f"{caminho}: esperado Unidade (~)")
+        return UNIDADE
+    if citado:
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado {nome_tipo(tipo)} sem "
+                    f"aspas, encontrado texto {texto!r}")
+    if nome == "Lógico":
+        if texto == "true":
+            return True
+        if texto == "false":
+            return False
+        _falha_dado("TipoDiferente",
+                    f"{caminho}: esperado Lógico true/false, "
+                    f"encontrado {texto!r} (on/sim não viram "
+                    "lógico: quem decide é o esquema)")
+    if nome in ("Inteiro", "Duração"):
+        return _analisa_inteiro_texto(texto, caminho, nome)
+    if nome == "Decimal":
+        return _analisa_decimal_texto(texto, caminho)
+    if nome == "Flutuante":
+        return _analisa_flutuante_texto(texto, caminho)
+    if nome == "Octetos":
+        return _analisa_octetos_texto(texto, caminho)
+    if nome == "Data":
+        return _analisa_data(texto, caminho)
+    if nome == "Cor":
+        return _analisa_cor_texto(texto, caminho)
+    _falha_dado("TipoDiferente",
+                f"{caminho}: {nome_tipo(tipo)} sem representação "
+                "YAML (seção 7.17)")
+
+def _analisa_yaml(texto, tipo, modulo):
+    return _de_yaml_no(_LeitorYaml(texto).documento(), tipo,
+                       modulo)
+
+def _codifica_dado(valor, tipo, modulo, formato):
+    try:
+        if formato == "json":
+            return certo(_json_de(valor, tipo, modulo))
+        if formato == "xml":
+            return certo(_xml_de(valor, tipo, modulo))
+        return certo(_yaml_de(valor, tipo, modulo))
+    except _DadoFalha as f:
+        return erro_v(variante("ErroDeDado", f.variante, f.detalhe))
+
+def _decodifica_dado(texto, tipo, modulo, formato):
+    try:
+        if formato == "json":
+            valor = _de_json_no(_analisa_json(texto), tipo, modulo)
+        elif formato == "xml":
+            valor = _analisa_xml(texto, tipo, modulo)
+        else:
+            valor = _analisa_yaml(texto, tipo, modulo)
+        return certo(valor)
+    except _DadoFalha as f:
+        return erro_v(variante("ErroDeDado", f.variante, f.detalhe))
+
+# ---- consulta tipada estilo GraphQL ----
+class _ConsultaFalha(Exception):
+    def __init__(self, variante, detalhe):
+        self.variante, self.detalhe = variante, detalhe
+
+def _falha_consulta(variante, detalhe):
+    raise _ConsultaFalha(variante, detalhe)
+
+def _analisa_consulta(texto):
+    pos = [0]
+    def falha(detalhe):
+        _falha_consulta("FormatoInválido",
+                        f"consulta inválida na posição "
+                        f"{pos[0] + 1}: {detalhe}")
+    def espacos():
+        while pos[0] < len(texto):
+            if texto[pos[0]] in " \t\n\r,":
+                pos[0] += 1
+            elif texto[pos[0]] == "#":
+                while pos[0] < len(texto) and \
+                        texto[pos[0]] != "\n":
+                    pos[0] += 1
+            else:
+                return
+    def nome_consulta():
+        espacos()
+        m = re.match(r"[^\W\d]\w*", texto[pos[0]:], re.UNICODE)
+        if not m:
+            falha("esperado nome de campo")
+        pos[0] += len(m.group(0))
+        return m.group(0)
+    def selecoes(prof):
+        _confere_prof_consulta(prof)
+        espacos()
+        com_chaves = pos[0] < len(texto) and texto[pos[0]] == "{"
+        if com_chaves:
+            pos[0] += 1
+        resultado = []
+        while True:
+            espacos()
+            if pos[0] >= len(texto):
+                if com_chaves:
+                    falha("seleção sem fechamento '}'")
+                return resultado
+            if texto[pos[0]] == "}":
+                if not com_chaves:
+                    falha("'}' sem abertura")
+                pos[0] += 1
+                return resultado
+            resultado.append(campo(prof + 1))
+    def _confere_prof_consulta(prof):
+        if prof > 64:
+            falha("aninhamento de consulta além de 64 níveis")
+    def campo(prof):
+        espacos()
+        if texto.startswith("...", pos[0]):
+            pos[0] += 3
+            palavra = nome_consulta()
+            if palavra != "quando":
+                falha("fragmento é '... quando Construtor { ... }'")
+            construtor = nome_consulta()
+            filhos = selecoes(prof + 1)
+            if not filhos:
+                falha("fragmento quando sem seleção")
+            return ConsultaValor(filhos=filhos, quando=construtor)
+        primeiro = nome_consulta()
+        apelido = ""
+        espacos()
+        if pos[0] < len(texto) and texto[pos[0]] == ":":
+            pos[0] += 1
+            apelido, primeiro = primeiro, nome_consulta()
+        argumentos = []
+        espacos()
+        if pos[0] < len(texto) and texto[pos[0]] == "(":
+            pos[0] += 1
+            while True:
+                espacos()
+                if pos[0] < len(texto) and texto[pos[0]] == ")":
+                    pos[0] += 1
+                    break
+                nome_arg = nome_consulta()
+                espacos()
+                if pos[0] >= len(texto) or texto[pos[0]] != ":":
+                    falha("esperado ':' em argumento")
+                pos[0] += 1
+                argumentos.append((nome_arg, valor_arg()))
+        filhos = []
+        espacos()
+        if pos[0] < len(texto) and texto[pos[0]] == "{":
+            filhos = selecoes(prof + 1)
+            if not filhos:
+                falha("subseleção vazia")
+        return ConsultaValor(primeiro, apelido, argumentos, filhos)
+    def valor_arg():
+        espacos()
+        if pos[0] >= len(texto):
+            falha("argumento sem valor")
+        c = texto[pos[0]]
+        if c == "$":
+            pos[0] += 1
+            return ("variável", nome_consulta())
+        if c == '"':
+            try:
+                valor, fim = json.JSONDecoder().raw_decode(
+                    texto[pos[0]:])
+            except ValueError:
+                falha("texto de argumento inválido")
+            pos[0] += fim
+            return ("texto", valor)
+        m = re.match(r"-?\d+", texto[pos[0]:])
+        if m:
+            pos[0] += len(m.group(0))
+            return ("inteiro", int(m.group(0)))
+        palavra = nome_consulta()
+        if palavra in ("verdadeiro", "true"):
+            return ("lógico", True)
+        if palavra in ("falso", "false"):
+            return ("lógico", False)
+        falha(f"valor de argumento não aceito: {palavra!r} "
+              "(inteiro, texto, lógico ou $variável)")
+    espacos()
+    if texto.startswith("consulta", pos[0]) and \
+            not re.match(r"\w", texto[pos[0] + 8:pos[0] + 9]):
+        pos[0] += 8
+        espacos()
+        if pos[0] < len(texto) and texto[pos[0]] != "{":
+            nome_consulta()  # nome da operação, não muda a seleção
+        espacos()
+        if pos[0] < len(texto) and texto[pos[0]] == "(":
+            falha("definição de variável fora desta fatia; "
+                  "variável entra por consultar_com_variáveis")
+    resultado = selecoes(0)
+    espacos()
+    if pos[0] != len(texto):
+        falha("conteúdo depois da consulta")
+    if not resultado:
+        falha("consulta vazia")
+    return resultado
+
+def _desembrulha_consulta(tipo):
+    while tipo[0] in ("Opcional", "Lista"):
+        tipo = tipo[1]
+    return tipo
+
+def _composto_consulta(tipo, modulo):
+    alvo = _desembrulha_consulta(tipo)
+    if alvo[0] != "usuario":
+        return False
+    corpo = _corpo_tipo_modulo(modulo, alvo[1])
+    return corpo is not None and corpo[0] in ("registro",
+                                              "variantes")
+
+def _argumento_inteiro(selecao, nome, variaveis, caminho):
+    for nome_arg, (tipo_arg, valor) in selecao.argumentos:
+        if nome_arg != nome:
+            continue
+        if tipo_arg == "variável":
+            if valor not in variaveis:
+                _falha_consulta(
+                    "ArgumentoInválido",
+                    f"{caminho}: variável ${valor} não foi "
+                    "entregue em consultar_com_variáveis")
+            valor = variaveis[valor]
+        elif tipo_arg != "inteiro":
+            _falha_consulta(
+                "ArgumentoInválido",
+                f"{caminho}: argumento {nome} é Inteiro")
+        if valor < 0:
+            _falha_consulta(
+                "ArgumentoInválido",
+                f"{caminho}: argumento {nome} não é negativo")
+        return valor
+    return None
+
+def _confere_argumentos(selecao, permitidos, caminho):
+    for nome_arg, _valor in selecao.argumentos:
+        if nome_arg not in permitidos:
+            _falha_consulta(
+                "ArgumentoDesconhecido",
+                f"{caminho}: argumento {nome_arg!r} não existe "
+                "neste campo" +
+                (f" (permitidos: {', '.join(permitidos)})"
+                 if permitidos else ""))
+
+def _resolve_consulta(valor, tipo, selecoes, modulo, variaveis,
+                      caminho="$", prof=0):
+    """JSON da resposta (texto) só com o selecionado."""
+    if prof > 64:
+        _falha_consulta("FormatoInválido",
+                        f"{caminho}: consulta profunda demais")
+    if tipo[0] == "Opcional":
+        if valor[2] == "Nenhum":
+            return "null"
+        return _resolve_consulta(valor[3][0], tipo[1], selecoes,
+                                 modulo, variaveis, caminho,
+                                 prof + 1)
+    if tipo[0] == "Lista":
+        itens = list(valor)
+        return "[" + ",".join(
+            _resolve_consulta(item, tipo[1], selecoes, modulo,
+                              variaveis, f"{caminho}[{i}]",
+                              prof + 1)
+            for i, item in enumerate(itens)) + "]"
+    if tipo[0] != "usuario":
+        _falha_consulta("SeleçãoIndevida",
+                        f"{caminho}: seleção sobre "
+                        f"{nome_tipo(tipo)} não é registro/"
+                        "variante")
+    corpo = _corpo_tipo_modulo(modulo, tipo[1])
+    if corpo[0] == "distinto":
+        return _resolve_consulta(
+            valor[2], _tipo_ref_simples(corpo[1]), selecoes,
+            modulo, variaveis, caminho, prof + 1)
+    partes, chaves = [], set()
+    def acrescenta(chave, json_texto):
+        if chave in chaves:
+            _falha_consulta(
+                "FormatoInválido",
+                f"{caminho}: campo repetido na seleção: {chave!r} "
+                "(use apelido para repetir)")
+        chaves.add(chave)
+        partes.append(json.dumps(chave, ensure_ascii=False) +
+                      ":" + json_texto)
+    if corpo[0] == "registro":
+        campos = dict(_campos_de(modulo, tipo[1]))
+        for selecao in selecoes:
+            if selecao.quando:
+                _falha_consulta(
+                    "SeleçãoIndevida",
+                    f"{caminho}: fragmento quando é sobre "
+                    f"variante, não sobre registro {tipo[1]}")
+            chave = selecao.apelido or selecao.nome
+            if selecao.nome == "__tipo":
+                _confere_argumentos(selecao, (), caminho)
+                if selecao.filhos:
+                    _falha_consulta("SeleçãoIndevida",
+                                    f"{caminho}.__tipo: campo "
+                                    "escalar sem subseleção")
+                acrescenta(chave, json.dumps(tipo[1],
+                                             ensure_ascii=False))
+                continue
+            if selecao.nome not in campos:
+                _falha_consulta(
+                    "CampoDesconhecido",
+                    f"{caminho}.{selecao.nome}: campo não existe "
+                    f"em {tipo[1]} (campos: "
+                    f"{', '.join(campos)})")
+            tipo_campo = campos[selecao.nome]
+            valor_campo = valor[2][selecao.nome]
+            caminho_campo = caminho + "." + selecao.nome
+            if _composto_consulta(tipo_campo, modulo):
+                if not selecao.filhos:
+                    _falha_consulta(
+                        "SeleçãoAusente",
+                        f"{caminho_campo}: {nome_tipo(tipo_campo)} "
+                        "pede subseleção { ... }")
+                if tipo_campo[0] == "Lista" or \
+                        (tipo_campo[0] == "Opcional" and
+                         tipo_campo[1][0] == "Lista"):
+                    _confere_argumentos(
+                        selecao, ("limite", "deslocamento"),
+                        caminho_campo)
+                    limite = _argumento_inteiro(
+                        selecao, "limite", variaveis, caminho_campo)
+                    deslocamento = _argumento_inteiro(
+                        selecao, "deslocamento", variaveis,
+                        caminho_campo) or 0
+                    if tipo_campo[0] == "Lista":
+                        itens = list(valor_campo)[deslocamento:]
+                        if limite is not None:
+                            itens = itens[:limite]
+                        valor_campo = tuple(itens)
+                    elif valor_campo[2] == "Algum":
+                        itens = list(
+                            valor_campo[3][0])[deslocamento:]
+                        if limite is not None:
+                            itens = itens[:limite]
+                        valor_campo = algum(tuple(itens))
+                else:
+                    _confere_argumentos(selecao, (), caminho_campo)
+                acrescenta(chave, _resolve_consulta(
+                    valor_campo, tipo_campo, selecao.filhos,
+                    modulo, variaveis, caminho_campo, prof + 1))
+            else:
+                _confere_argumentos(selecao, (), caminho_campo)
+                if selecao.filhos:
+                    _falha_consulta(
+                        "SeleçãoIndevida",
+                        f"{caminho_campo}: {nome_tipo(tipo_campo)} "
+                        "é folha, sem subseleção")
+                try:
+                    acrescenta(chave, _json_de(
+                        valor_campo, tipo_campo, modulo,
+                        caminho_campo))
+                except _DadoFalha as f:
+                    _falha_consulta("SeleçãoIndevida", f.detalhe)
+        return "{" + ",".join(partes) + "}"
+    # variantes: construtor, valores e fragmento quando
+    variantes = _variantes_de(modulo, tipo[1])
+    for selecao in selecoes:
+        if selecao.quando:
+            if selecao.quando not in variantes:
+                _falha_consulta(
+                    "ConstrutorDesconhecido",
+                    f"{caminho}: construtor {selecao.quando!r} "
+                    f"não existe em {tipo[1]}")
+            if valor[2] != selecao.quando:
+                continue
+            tipos = variantes[selecao.quando]
+            if len(tipos) == 1 and \
+                    _composto_consulta(tipos[0], modulo):
+                dentro = _resolve_consulta(
+                    valor[3][0], tipos[0], selecao.filhos, modulo,
+                    variaveis, caminho, prof + 1)
+                # funde os campos do fragmento na resposta
+                for par in _pares_json_resposta(dentro):
+                    acrescenta(par[0], par[1])
+            elif len(selecao.filhos) == 1 and \
+                    selecao.filhos[0].nome in ("valor", "valores") \
+                    and not selecao.filhos[0].filhos:
+                folha = selecao.filhos[0]
+                _confere_argumentos(folha, (), caminho)
+                if folha.nome == "valor" and len(tipos) == 1:
+                    texto_json = _json_de(valor[3][0], tipos[0],
+                                          modulo, caminho)
+                elif folha.nome == "valores":
+                    texto_json = "[" + ",".join(
+                        _json_de(v, t, modulo, caminho)
+                        for v, t in zip(valor[3], tipos)) + "]"
+                else:
+                    _falha_consulta(
+                        "SeleçãoIndevida",
+                        f"{caminho}: {selecao.quando} tem "
+                        f"{len(tipos)} valor(es); selecione "
+                        "valores")
+                acrescenta(folha.apelido or folha.nome, texto_json)
+            else:
+                _falha_consulta(
+                    "SeleçãoIndevida",
+                    f"{caminho}: fragmento quando "
+                    f"{selecao.quando} seleciona os campos do "
+                    "conteúdo registro ou a folha valor/valores")
+            continue
+        chave = selecao.apelido or selecao.nome
+        _confere_argumentos(selecao, (), caminho)
+        if selecao.filhos:
+            _falha_consulta(
+                "SeleçãoIndevida",
+                f"{caminho}.{selecao.nome}: folha de variante "
+                "sem subseleção (use ... quando Construtor)")
+        if selecao.nome == "__tipo":
+            acrescenta(chave, json.dumps(tipo[1],
+                                         ensure_ascii=False))
+        elif selecao.nome == "construtor":
+            acrescenta(chave, json.dumps(valor[2],
+                                         ensure_ascii=False))
+        elif selecao.nome == "valores":
+            tipos = variantes[valor[2]]
+            acrescenta(chave, "[" + ",".join(
+                _json_de(v, t, modulo, caminho)
+                for v, t in zip(valor[3], tipos)) + "]")
+        else:
+            _falha_consulta(
+                "CampoDesconhecido",
+                f"{caminho}.{selecao.nome}: variante {tipo[1]} "
+                "seleciona construtor, valores ou ... quando "
+                "Construtor { ... }")
+    return "{" + ",".join(partes) + "}"
+
+def _pares_json_resposta(texto_json):
+    no = _analisa_json(texto_json)
+    # reconstrói cada valor como JSON canônico pelo nó analisado
+    def escreve(no):
+        if no[0] == "objeto":
+            return "{" + ",".join(
+                json.dumps(c, ensure_ascii=False) + ":" +
+                escreve(v) for c, v in no[1]) + "}"
+        if no[0] == "lista":
+            return "[" + ",".join(escreve(v) for v in no[1]) + "]"
+        if no[0] == "texto":
+            return json.dumps(no[1], ensure_ascii=False)
+        if no[0] == "número":
+            return no[1]
+        if no[0] == "lógico":
+            return "true" if no[1] else "false"
+        return "null"
+    return [(chave, escreve(conteudo)) for chave, conteudo in no[1]]
+
+def _executa_consulta(valor, tipo, selecoes, modulo,
+                      variaveis=None):
+    try:
+        return certo(_resolve_consulta(
+            valor, tipo, selecoes, modulo, variaveis or {}))
+    except _ConsultaFalha as f:
+        return erro_v(variante("ErroDeConsulta", f.variante,
+                               f.detalhe))
+    except _DadoFalha as f:
+        return erro_v(variante("ErroDeConsulta",
+                               "SeleçãoIndevida", f.detalhe))
+
+
+# ---------------- serviço e API (fatia serviço, 7.18) ----------
+# RotaDoServiço/pedido/resposta como dado em português; rotear é puro
+# (ServiçoDeRede.atender, testável sem soquete) e só a capacidade
+# Servidor abre porta. HTTP é saída/entrada do hospedeiro, nunca
+# texto montado na mão pelo programa.
+class PedidoValor:
+    __slots__ = ("metodo", "caminho", "corpo", "consulta",
+                 "cabecalhos", "parametros")
+    def __init__(self, metodo, caminho, corpo="", consulta=None,
+                 cabecalhos=None, parametros=None):
+        self.metodo, self.caminho = str(metodo), str(caminho)
+        self.corpo = str(corpo)
+        self.consulta = dict(consulta or {})
+        self.cabecalhos = {str(k).lower(): str(v) for k, v in
+                           (cabecalhos or {}).items()}
+        self.parametros = dict(parametros or {})
+    def _copia(self, **mudancas):
+        dados = {"metodo": self.metodo, "caminho": self.caminho,
+                 "corpo": self.corpo, "consulta": self.consulta,
+                 "cabecalhos": self.cabecalhos,
+                 "parametros": self.parametros}
+        dados.update(mudancas)
+        return PedidoValor(**dados)
+    def __eq__(self, outro):
+        return isinstance(outro, PedidoValor) and \
+            (self.metodo, self.caminho, self.corpo, self.consulta,
+             self.cabecalhos, self.parametros) == \
+            (outro.metodo, outro.caminho, outro.corpo,
+             outro.consulta, outro.cabecalhos, outro.parametros)
+    def __hash__(self):
+        return hash(("PedidoDoServiço", self.metodo, self.caminho,
+                     self.corpo))
+
+class RespostaValor:
+    __slots__ = ("estado", "corpo", "tipo_conteudo", "cabecalhos")
+    def __init__(self, estado, corpo, tipo_conteudo,
+                 cabecalhos=()):
+        self.estado = max(100, min(599, int(estado)))
+        self.corpo, self.tipo_conteudo = str(corpo), tipo_conteudo
+        self.cabecalhos = tuple(cabecalhos)
+    def com_cabecalho(self, nome, valor):
+        limpo = lambda t: str(t).replace("\r", "").replace("\n", "")
+        return RespostaValor(
+            self.estado, self.corpo, self.tipo_conteudo,
+            self.cabecalhos + ((limpo(nome), limpo(valor)),))
+    def __eq__(self, outro):
+        return isinstance(outro, RespostaValor) and \
+            (self.estado, self.corpo, self.tipo_conteudo,
+             self.cabecalhos) == (outro.estado, outro.corpo,
+                                  outro.tipo_conteudo,
+                                  outro.cabecalhos)
+    def __hash__(self):
+        return hash(("RespostaDoServiço", self.estado, self.corpo,
+                     self.tipo_conteudo, self.cabecalhos))
+
+def _resposta_erro_json(estado, mensagem):
+    return RespostaValor(
+        estado,
+        json.dumps({"erro": mensagem}, ensure_ascii=False,
+                   separators=(",", ":")),
+        "application/json; charset=utf-8")
+
+class RotaValor:
+    __slots__ = ("metodo", "caminho", "tratador")
+    def __init__(self, metodo, caminho, tratador):
+        self.metodo, self.caminho = str(metodo), str(caminho)
+        self.tratador = tratador
+    def __eq__(self, outro):
+        return isinstance(outro, RotaValor) and \
+            (self.metodo, self.caminho) == (outro.metodo,
+                                            outro.caminho) and \
+            self.tratador is outro.tratador
+    def __hash__(self):
+        return hash(("RotaDoServiço", self.metodo, self.caminho))
+
+class ServicoValor:
+    __slots__ = ("rotas",)
+    def __init__(self, rotas):
+        self.rotas = tuple(rotas)
+    def __eq__(self, outro):
+        return isinstance(outro, ServicoValor) and \
+            self.rotas == outro.rotas
+    def __hash__(self):
+        return hash(("ServiçoDeRede", self.rotas))
+
+def _segmentos_caminho(caminho):
+    limpo = caminho.strip()
+    if not limpo.startswith("/"):
+        limpo = "/" + limpo
+    if len(limpo) > 1 and limpo.endswith("/"):
+        limpo = limpo.rstrip("/") or "/"
+    if limpo == "/":
+        return ()
+    return tuple(limpo[1:].split("/"))
+
+def _casa_rota(rota, pedido):
+    modelo = _segmentos_caminho(rota.caminho)
+    caminho = _segmentos_caminho(pedido.caminho)
+    if len(modelo) != len(caminho):
+        return None
+    parametros = {}
+    for esperado, recebido in zip(modelo, caminho):
+        if esperado.startswith(":") and len(esperado) > 1:
+            parametros[esperado[1:]] = recebido
+        elif esperado != recebido:
+            return None
+    return parametros
+
+_METODOS_HTTP = {"GET": "obter", "POST": "enviar",
+                 "PUT": "substituir", "DELETE": "apagar",
+                 "PATCH": "corrigir", "HEAD": "obter"}
+
+def _servir_http(porta, servico, interpretador, modulo, uma):
+    """Soquete do hospedeiro atrás da capacidade Servidor.
+    Liga só em 127.0.0.1 nesta fatia (sem TLS nem endereço
+    configurável, nomeado na seção 7.18). PedidoDoServiço torto vira
+    resposta de erro, nunca queda do serviço."""
+    import socket
+    if not (1 <= porta <= 65535):
+        return erro_v(variante("ErroDeServidor", "PortaInválida",
+                               porta))
+    soquete = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    soquete.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        soquete.bind(("127.0.0.1", porta))
+        soquete.listen(16)
+    except OSError as e:
+        soquete.close()
+        if e.errno in (48, 98, 10048):
+            return erro_v(variante("ErroDeServidor", "PortaEmUso",
+                                   porta))
+        return erro_v(variante("ErroDeServidor",
+                               "FalhaDoSistema", str(e)))
+    try:
+        while True:
+            conexao, _endereco = soquete.accept()
+            try:
+                _atende_conexao(conexao, servico, interpretador,
+                                modulo)
+            except (OSError, ConnectionError):
+                pass
+            finally:
+                conexao.close()
+            if uma:
+                return certo(UNIDADE)
+    except KeyboardInterrupt:
+        return certo(UNIDADE)
+    finally:
+        soquete.close()
+
+def _atende_conexao(conexao, servico, interpretador, modulo):
+    conexao.settimeout(30)
+    dados = b""
+    while b"\r\n\r\n" not in dados and len(dados) <= 65536:
+        pedaco = conexao.recv(8192)
+        if not pedaco:
+            break
+        dados += pedaco
+    if b"\r\n\r\n" not in dados:
+        resposta = _resposta_erro_json(400, "pedido inválido")
+        _envia_resposta(conexao, resposta, False)
+        return
+    cabeca, resto = dados.split(b"\r\n\r\n", 1)
+    linhas = cabeca.decode("iso-8859-1").split("\r\n")
+    partes = linhas[0].split(" ")
+    if len(partes) != 3 or not partes[2].startswith("HTTP/"):
+        _envia_resposta(conexao,
+                        _resposta_erro_json(400, "pedido inválido"),
+                        False)
+        return
+    metodo_http, alvo = partes[0].upper(), partes[1]
+    cabecalhos = {}
+    for linha in linhas[1:]:
+        if ":" in linha:
+            nome, valor = linha.split(":", 1)
+            cabecalhos[nome.strip().lower()] = valor.strip()
+    if "transfer-encoding" in cabecalhos:
+        _envia_resposta(conexao, _resposta_erro_json(
+            411, "corpo em pedaços fora desta fatia; envie "
+            "Content-Length"), False)
+        return
+    try:
+        tamanho = int(cabecalhos.get("content-length", "0"))
+    except ValueError:
+        tamanho = -1
+    if tamanho < 0:
+        _envia_resposta(conexao,
+                        _resposta_erro_json(400, "pedido inválido"),
+                        False)
+        return
+    if tamanho > 1024 * 1024:
+        _envia_resposta(conexao, _resposta_erro_json(
+            413, "corpo além de 1 MiB recusado"), False)
+        return
+    corpo_bytes = resto
+    while len(corpo_bytes) < tamanho:
+        pedaco = conexao.recv(min(8192, tamanho - len(corpo_bytes)))
+        if not pedaco:
+            break
+        corpo_bytes += pedaco
+    try:
+        corpo = corpo_bytes[:tamanho].decode("utf-8")
+    except UnicodeDecodeError:
+        _envia_resposta(conexao, _resposta_erro_json(
+            400, "corpo não é UTF-8 válido"), False)
+        return
+    from urllib.parse import urlsplit, unquote, parse_qsl
+    dividido = urlsplit(alvo)
+    caminho = unquote(dividido.path or "/")
+    consulta = dict(parse_qsl(dividido.query,
+                              keep_blank_values=True))
+    metodo = _METODOS_HTTP.get(metodo_http, metodo_http.lower())
+    pedido = PedidoValor(metodo, caminho, corpo, consulta,
+                         cabecalhos)
+    resposta = interpretador.atender_servico(servico, pedido,
+                                             modulo)
+    _envia_resposta(conexao, resposta, metodo_http == "HEAD")
+
+_RAZOES_HTTP = {200: "OK", 201: "Created", 204: "No Content",
+                400: "Bad Request", 404: "Not Found",
+                405: "Method Not Allowed", 411: "Length Required",
+                413: "Content Too Large",
+                500: "Internal Server Error"}
+
+def _envia_resposta(conexao, resposta, sem_corpo):
+    corpo = resposta.corpo.encode("utf-8")
+    razao = _RAZOES_HTTP.get(resposta.estado, "RespostaDoServiço")
+    cabecalhos = [f"HTTP/1.1 {resposta.estado} {razao}",
+                  f"Content-Type: {resposta.tipo_conteudo}",
+                  f"Content-Length: {len(corpo)}",
+                  "Connection: close"]
+    for nome, valor in resposta.cabecalhos:
+        cabecalhos.append(f"{nome}: {valor}")
+    conexao.sendall(("\r\n".join(cabecalhos) + "\r\n\r\n").encode(
+        "iso-8859-1") + (b"" if sem_corpo else corpo))
+
+
+# ---------------- jogo jogável (fatia jogo, 7.19) ---------------
+# Jogo como dado fechado sobre Página/Elemento/Interação (7.16):
+# gênero de coleta declarado em português, JavaScript gerado pelo
+# construtor — nunca JS livre. Lógica Aprumo no navegador espera
+# o gerador WASM (pesquisa); aqui o mecanismo traduzido é jogo
+# como dado conferido, com teclado, ponteiro, placar e fim.
+class JogoValor:
+    __slots__ = ("titulo", "largura", "altura", "alvos",
+                 "segundos", "velocidade", "fundo", "jogador",
+                 "alvo")
+    def __init__(self, titulo, largura, altura, alvos, segundos,
+                 velocidade=260, fundo=None, jogador=None,
+                 alvo=None):
+        self.titulo = str(titulo)
+        self.largura = max(240, min(1280, int(largura)))
+        self.altura = max(180, min(960, int(altura)))
+        self.alvos = max(1, min(50, int(alvos)))
+        self.segundos = max(5, min(600, int(segundos)))
+        self.velocidade = max(60, min(600, int(velocidade)))
+        self.fundo = fundo or CorValor(16, 16, 20, 255)
+        self.jogador = jogador or CorValor(212, 175, 55, 255)
+        self.alvo = alvo or CorValor(196, 122, 66, 255)
+    def _copia(self, **mudancas):
+        dados = {"titulo": self.titulo, "largura": self.largura,
+                 "altura": self.altura, "alvos": self.alvos,
+                 "segundos": self.segundos,
+                 "velocidade": self.velocidade,
+                 "fundo": self.fundo, "jogador": self.jogador,
+                 "alvo": self.alvo}
+        dados.update(mudancas)
+        return JogoValor(**dados)
+    def __eq__(self, outro):
+        return isinstance(outro, JogoValor) and \
+            (self.titulo, self.largura, self.altura, self.alvos,
+             self.segundos, self.velocidade, self.fundo,
+             self.jogador, self.alvo) == \
+            (outro.titulo, outro.largura, outro.altura, outro.alvos,
+             outro.segundos, outro.velocidade, outro.fundo,
+             outro.jogador, outro.alvo)
+    def __hash__(self):
+        return hash(("Jogo", self.titulo, self.largura,
+                     self.altura, self.alvos, self.segundos,
+                     self.velocidade, self.fundo, self.jogador,
+                     self.alvo))
+
+def _cor_css(cor):
+    return "#%02x%02x%02x" % cor.canais()[:3]
+
+def _jogo_javascript(jogo, tela, placar, mensagem):
+    config = json.dumps({
+        "titulo": jogo.titulo, "largura": jogo.largura,
+        "altura": jogo.altura, "alvos": jogo.alvos,
+        "segundos": jogo.segundos,
+        "velocidade": jogo.velocidade,
+        "fundo": _cor_css(jogo.fundo),
+        "jogador": _cor_css(jogo.jogador),
+        "alvo": _cor_css(jogo.alvo),
+    }, ensure_ascii=False)
+    return (
+        "(()=>{const config=" + config + ";"
+        "const tela=document.getElementById(" +
+        _web_js_texto(_web_nome_seguro(tela)) + ");"
+        "const placar=document.getElementById(" +
+        _web_js_texto(_web_nome_seguro(placar)) + ");"
+        "const mensagem=document.getElementById(" +
+        _web_js_texto(_web_nome_seguro(mensagem)) + ");"
+        "if(!tela||!tela.getContext)return;"
+        "const ctx=tela.getContext('2d');"
+        "tela.width=config.largura;tela.height=config.altura;"
+        "let semente=1234567;"
+        "const aleatorio=()=>{semente=(semente*1103515245+12345)%2147483648;"
+        "return semente/2147483648;};"
+        "let jogador,alvos,pontos,restante,estado,pausado;"
+        "const teclas=new Set();let ponteiro=null;let ultimo=0;"
+        "function reinicia(){semente=1234567;"
+        "jogador={x:config.largura/2,y:config.altura/2,r:16};"
+        "alvos=[{x:config.largura*0.75,y:config.altura/2,r:12}];"
+        "while(alvos.length<config.alvos){alvos.push({"
+        "x:30+aleatorio()*(config.largura-60),"
+        "y:30+aleatorio()*(config.altura-60),r:12});}"
+        "pontos=0;restante=config.segundos;estado='jogando';"
+        "pausado=false;ponteiro=null;atualiza();}"
+        "function atualiza(){"
+        "tela.dataset.estado=pausado?'pausado':estado;"
+        "tela.dataset.pontos=String(pontos);"
+        "tela.dataset.restantes=String(alvos.length);"
+        "if(placar)placar.textContent='Pontos: '+pontos+' de '+"
+        "config.alvos+' · Tempo: '+Math.ceil(restante)+' s';}"
+        "function termina(venceu){estado=venceu?'venceu':'perdeu';"
+        "if(mensagem)mensagem.textContent=venceu?"
+        "'Você venceu! Coletou todos os alvos. Aperte R para jogar de novo.':"
+        "'Tempo esgotado. Aperte R para tentar de novo.';"
+        "atualiza();}"
+        "function desenha(){ctx.fillStyle=config.fundo;"
+        "ctx.fillRect(0,0,config.largura,config.altura);"
+        "ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.beginPath();"
+        "for(let x=40;x<config.largura;x+=40){ctx.moveTo(x,0);"
+        "ctx.lineTo(x,config.altura);}"
+        "for(let y=40;y<config.altura;y+=40){ctx.moveTo(0,y);"
+        "ctx.lineTo(config.largura,y);}ctx.stroke();"
+        "ctx.fillStyle=config.alvo;"
+        "for(const alvo of alvos){ctx.save();"
+        "ctx.translate(alvo.x,alvo.y);ctx.rotate(Math.PI/4);"
+        "ctx.fillRect(-alvo.r*0.75,-alvo.r*0.75,alvo.r*1.5,alvo.r*1.5);"
+        "ctx.restore();}"
+        "ctx.fillStyle=config.jogador;ctx.beginPath();"
+        "ctx.arc(jogador.x,jogador.y,jogador.r,0,Math.PI*2);ctx.fill();"
+        "ctx.fillStyle=config.fundo;ctx.beginPath();"
+        "ctx.arc(jogador.x+5,jogador.y-4,3,0,Math.PI*2);ctx.fill();"
+        "ctx.fillStyle=config.jogador;"
+        "ctx.fillRect(0,0,config.largura*Math.max(0,restante)/config.segundos,5);}"
+        "function passo(dt){if(estado!=='jogando'||pausado)return;"
+        "let dx=0,dy=0;"
+        "if(teclas.has('arrowleft')||teclas.has('a'))dx-=1;"
+        "if(teclas.has('arrowright')||teclas.has('d'))dx+=1;"
+        "if(teclas.has('arrowup')||teclas.has('w'))dy-=1;"
+        "if(teclas.has('arrowdown')||teclas.has('s'))dy+=1;"
+        "if(dx||dy){const norma=Math.hypot(dx,dy);"
+        "jogador.x+=dx/norma*config.velocidade*dt;"
+        "jogador.y+=dy/norma*config.velocidade*dt;}"
+        "else if(ponteiro){const px=ponteiro.x-jogador.x;"
+        "const py=ponteiro.y-jogador.y;const dist=Math.hypot(px,py);"
+        "if(dist>4){const anda=Math.min(dist,config.velocidade*dt);"
+        "jogador.x+=px/dist*anda;jogador.y+=py/dist*anda;}}"
+        "jogador.x=Math.max(jogador.r,Math.min(config.largura-jogador.r,jogador.x));"
+        "jogador.y=Math.max(jogador.r,Math.min(config.altura-jogador.r,jogador.y));"
+        "alvos=alvos.filter(alvo=>{"
+        "const dist=Math.hypot(alvo.x-jogador.x,alvo.y-jogador.y);"
+        "if(dist<alvo.r+jogador.r){pontos+=1;return false;}"
+        "return true;});"
+        "restante-=dt;"
+        "if(pontos>=config.alvos){termina(true);return;}"
+        "if(restante<=0){restante=0;termina(false);return;}"
+        "atualiza();}"
+        "function quadro(agora){const dt=ultimo?"
+        "Math.min(0.05,(agora-ultimo)/1000):0;ultimo=agora;"
+        "passo(dt);desenha();requestAnimationFrame(quadro);}"
+        "tela.addEventListener('keydown',evento=>{"
+        "const tecla=evento.key.toLowerCase();"
+        "if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(tecla))"
+        "evento.preventDefault();"
+        "if(tecla==='p'&&estado==='jogando'){pausado=!pausado;atualiza();}"
+        "if(tecla==='r'||(tecla==='enter'&&estado!=='jogando'))"
+        "{if(mensagem)mensagem.textContent='';reinicia();}"
+        "teclas.add(tecla);});"
+        "tela.addEventListener('keyup',evento=>{"
+        "teclas.delete(evento.key.toLowerCase());});"
+        "const posicao=evento=>{const caixa=tela.getBoundingClientRect();"
+        "return{x:(evento.clientX-caixa.left)*config.largura/caixa.width,"
+        "y:(evento.clientY-caixa.top)*config.altura/caixa.height};};"
+        "tela.addEventListener('pointerdown',evento=>{"
+        "ponteiro=posicao(evento);tela.focus();});"
+        "tela.addEventListener('pointermove',evento=>{"
+        "if(ponteiro)ponteiro=posicao(evento);});"
+        "tela.addEventListener('pointerup',()=>{ponteiro=null;});"
+        "tela.addEventListener('pointercancel',()=>{ponteiro=null;});"
+        "reinicia();desenha();requestAnimationFrame(quadro);})();")
+
+
+# ---------------- vídeo rápido (fatia vídeo-rápido, 7.13) ----
+# Hipótese do autor: princípio do MontadorDeImagem/congelar()
+# aplicado ao vídeo — fundo congelado, só a diferença entre
+# quadros guardada, renderização dos quadros em paralelo nos
+# núcleos. Vídeo guarda partes (primeiro quadro inteiro, os
+# seguintes como recorte do que mudou), nunca a lista de
+# quadros inteiros acumulando memória por quadro.
+
+def _video_parte(anterior, quadro, largura, altura):
+    """Recorte (x0, y0, largura, altura, octetos RGBA) do que
+    mudou contra o quadro anterior já reconstruído; quadro
+    igual vira recorte vazio. Dimensão diferente é recortada/
+    completada de preto, como a codificação sempre fez."""
+    dados = quadro.dados
+    if quadro.largura != largura or quadro.altura != altura:
+        completo = bytearray(largura * altura * 4)
+        for y in range(min(altura, quadro.altura)):
+            origem = y * quadro.largura * 4
+            destino = y * largura * 4
+            copia = min(largura, quadro.largura) * 4
+            completo[destino:destino + copia] = \
+                dados[origem:origem + copia]
+        dados = bytes(completo)
+    if anterior is None:
+        return (0, 0, largura, altura, bytes(dados)), bytes(dados)
+    x0, y0, x1, y1 = largura, altura, -1, -1
+    passo = largura * 4
     for y in range(altura):
+        linha = y * passo
+        if dados[linha:linha + passo] == \
+                anterior[linha:linha + passo]:
+            continue
+        if y < y0:
+            y0 = y
+        y1 = y
         for x in range(largura):
-            cor = quadro.em(x, y) if quadro.dentro(x, y) \
-                else CorValor(0, 0, 0)
-            erro = erros[y * largura + x]
-            valores = [cor.vermelho + erro[0],
-                       cor.verde + erro[1],
-                       cor.azul + erro[2]]
-            ir = min(7, max(0, int(valores[0] / 255.0 * 7.0 + 0.5)))
-            ig = min(7, max(0, int(valores[1] / 255.0 * 7.0 + 0.5)))
-            ib = min(3, max(0, int(valores[2] / 255.0 * 3.0 + 0.5)))
-            indices.append((ir << 5) | (ig << 2) | ib)
-            resto = [valores[0] - niveis_rg[ir],
-                     valores[1] - niveis_rg[ig],
-                     valores[2] - niveis_b[ib]]
-            for dx, dy, peso in ((1, 0, 7/16), (-1, 1, 3/16),
-                                 (0, 1, 5/16), (1, 1, 1/16)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < largura and ny < altura:
-                    alvo = erros[ny * largura + nx]
-                    for c in range(3):
-                        alvo[c] += resto[c] * peso
-    return indices
+            i = linha + x * 4
+            if dados[i:i + 4] != anterior[i:i + 4]:
+                if x < x0:
+                    x0 = x
+                if x > x1:
+                    x1 = x
+    if x1 < 0:
+        return (0, 0, 0, 0, b""), bytes(dados)
+    recorte = bytearray()
+    for y in range(y0, y1 + 1):
+        i = (y * largura + x0) * 4
+        recorte += dados[i:i + (x1 - x0 + 1) * 4]
+    return (x0, y0, x1 - x0 + 1, y1 - y0 + 1,
+            bytes(recorte)), bytes(dados)
+
+def _video_reconstroi(partes, largura, altura, ate=None):
+    """Gera quadros reconstruídos um a um (nunca todos de uma
+    vez): aplica cada recorte sobre o anterior."""
+    atual = bytearray(largura * altura * 4)
+    for indice, (x0, y0, larg, alt, dados) in enumerate(partes):
+        if ate is not None and indice > ate:
+            return
+        for y in range(alt):
+            origem = y * larg * 4
+            destino = ((y0 + y) * largura + x0) * 4
+            atual[destino:destino + larg * 4] = \
+                dados[origem:origem + larg * 4]
+        yield ImagemValor(largura, altura, bytes(atual))
+
+class MontadorVideoValor:
+    # fundo congelado + camadas: cada quadro compõe sobre o
+    # fundo (ou entra pronto) e só a diferença fica guardada;
+    # congelar() entrega o Vídeo, como MontadorDeImagem
+    __slots__ = ("fundo", "ritmo", "partes", "anterior")
+    def __init__(self, fundo, ritmo):
+        self.fundo = fundo
+        self.ritmo = ritmo
+        self.partes = []
+        self.anterior = None
+    def _guarda(self, quadro):
+        parte, self.anterior = _video_parte(
+            self.anterior, quadro,
+            self.fundo.largura, self.fundo.altura)
+        self.partes.append(parte)
+    def acrescentar_camada(self, camada):
+        dados = bytearray(self.fundo.dados)
+        largura = min(self.fundo.largura, camada.largura)
+        altura = min(self.fundo.altura, camada.altura)
+        for y in range(altura):
+            for x in range(largura):
+                cor = camada.em(x, y)
+                if cor.alfa:
+                    _pinta_pixel(dados, self.fundo.largura,
+                                 x, y, cor, 1.0)
+        self._guarda(ImagemValor(self.fundo.largura,
+                                 self.fundo.altura,
+                                 bytes(dados)))
+    def congelar(self):
+        return VideoValor.de_partes(
+            self.partes, self.fundo.largura,
+            self.fundo.altura, self.ritmo)
+    def __eq__(self, outro):
+        return self is outro
+    def __hash__(self):
+        return id(self)
+
+_VIDEO_PARALELO = None
+
+def _video_quadro_paralelo(indice):
+    interpretador, funcao, modulo = _VIDEO_PARALELO
+    imagem = interpretador.chama(funcao, [indice], modulo)
+    return (imagem.largura, imagem.altura, bytes(imagem.dados))
+
+def _video_renderizar(interpretador, quantidade, ritmo,
+                      funcao, modulo):
+    """Quadros são função pura do índice: o hospedeiro pode
+    renderizar em paralelo nos núcleos e guarda só a
+    diferença, em ordem — resultado idêntico ao sequencial.
+    Pouco quadro ou sem fork, sequencial mesmo."""
+    quantidade = max(0, quantidade)
+    montador = None
+    def guarda(imagem):
+        nonlocal montador
+        if montador is None:
+            montador = MontadorVideoValor(imagem, ritmo)
+        montador._guarda(imagem)
+    nucleos = 1
+    try:
+        nucleos = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        nucleos = os.cpu_count() or 1
+    if quantidade >= 8 and nucleos > 1:
+        try:
+            import multiprocessing
+            global _VIDEO_PARALELO
+            _VIDEO_PARALELO = (interpretador, funcao, modulo)
+            contexto = multiprocessing.get_context("fork")
+            with contexto.Pool(nucleos) as piscina:
+                for largura, altura, dados in piscina.imap(
+                        _video_quadro_paralelo,
+                        range(quantidade), chunksize=1):
+                    guarda(ImagemValor(largura, altura, dados))
+            _VIDEO_PARALELO = None
+        except Exception:
+            _VIDEO_PARALELO = None
+            montador = None
+    if montador is None:
+        for indice in range(quantidade):
+            guarda(interpretador.chama(funcao, [indice], modulo))
+    if montador is None:
+        return VideoValor((), ritmo)
+    return montador.congelar()
+
+def _gif_paleta(quantidade, quadros, largura, altura):
+    """Paleta adaptativa de 255 cores por corte mediano
+    determinístico sobre amostra dos quadros, com o índice
+    255 reservado ao transparente da diferença entre
+    quadros: amostra de até
+    65536 pontos com passo fixo sobre a ordem quadro/linha/
+    coluna (fora do quadro vale preto); caixa escolhida pela
+    maior população, desempate pela maior amplitude e pelo
+    menor índice; canal de maior amplitude, desempate
+    vermelho/verde/azul; corte na mediana ponderada; cor da
+    paleta é a média ponderada meio-para-cima. Mesma conta
+    inteira nos dois motores: mesmo byte."""
+    total = quantidade * largura * altura
+    passo = 1 if total <= 65536 else (total + 65535) // 65536
+    contagem = {}
+    indice = 0
+    for quadro in quadros:
+        for y in range(altura):
+            for x in range(largura):
+                if indice % passo == 0:
+                    cor = quadro.em(x, y) \
+                        if quadro.dentro(x, y) \
+                        else CorValor(0, 0, 0)
+                    chave = (cor.vermelho, cor.verde, cor.azul)
+                    contagem[chave] = contagem.get(chave, 0) + 1
+                indice += 1
+    cores = [[r, g, b, contagem[(r, g, b)]]
+             for (r, g, b) in sorted(contagem)]
+    def resumo(caixa):
+        populacao = sum(c[3] for c in caixa)
+        amplitude = 0
+        for canal in range(3):
+            valores = [c[canal] for c in caixa]
+            amplitude = max(amplitude,
+                            max(valores) - min(valores))
+        return [caixa, populacao, amplitude]
+    caixas = [resumo(cores)] if cores else []
+    while len(caixas) < 255:
+        melhor = -1
+        melhor_chave = None
+        for i, (caixa, populacao, amplitude) in enumerate(caixas):
+            if len(caixa) < 2 or amplitude == 0:
+                continue
+            chave = (populacao, amplitude, -i)
+            if melhor_chave is None or chave > melhor_chave:
+                melhor, melhor_chave = i, chave
+        if melhor < 0:
+            break
+        caixa, populacao, _ = caixas[melhor]
+        canal = 0
+        maior = -1
+        for c in range(3):
+            valores = [cor[c] for cor in caixa]
+            amplitude = max(valores) - min(valores)
+            if amplitude > maior:
+                maior, canal = amplitude, c
+        caixa.sort(key=lambda cor: (cor[canal], cor[0], cor[1],
+                                    cor[2]))
+        acumulado = 0
+        corte = len(caixa) - 1
+        for i, cor in enumerate(caixa):
+            acumulado += cor[3]
+            if acumulado * 2 >= populacao:
+                corte = i + 1
+                break
+        corte = min(max(corte, 1), len(caixa) - 1)
+        caixas[melhor] = resumo(caixa[:corte])
+        caixas.append(resumo(caixa[corte:]))
+    paleta = []
+    for caixa, populacao, _ in caixas:
+        paleta.append(tuple(
+            (2 * sum(cor[canal] * cor[3] for cor in caixa) +
+             populacao) // (2 * populacao)
+            for canal in range(3)))
+    # completa a tabela de 256: o índice 255 é o transparente
+    # reservado (preto na tabela, nunca escolhido como cor)
+    while len(paleta) < 256:
+        paleta.append((0, 0, 0))
+    return paleta
+
+def _gif_indices(quadro, largura, altura, paleta, cache):
+    # cor mais próxima da paleta adaptativa sobre o valor já
+    # com erro do pontilhamento, arredondado e preso; empate
+    # pelo menor índice; pontilhamento Floyd-Steinberg
+    # determinístico, idêntico nos dois motores.
+    # fatia vídeo-rápido: erro mora em duas linhas (a atual e
+    # a seguinte), não na imagem inteira alocada por quadro;
+    # cache de cor tem teto e limpa sem mudar resultado
+    # (é só memória de conta já feita); pixel lê octetos
+    # direto, sem construir Cor por ponto
+    dados = quadro.dados
+    largura_quadro = quadro.largura
+    erro_atual = [[0.0, 0.0, 0.0] for _ in range(largura)]
+    erro_seguinte = [[0.0, 0.0, 0.0] for _ in range(largura)]
+    indices = bytearray()
+    piso = math.floor
+    for y in range(altura):
+        dentro_y = y < quadro.altura
+        for x in range(largura):
+            if dentro_y and x < largura_quadro:
+                i = (y * largura_quadro + x) * 4
+                vermelho, verde, azul = dados[i], dados[i + 1], \
+                    dados[i + 2]
+            else:
+                vermelho = verde = azul = 0
+            erro = erro_atual[x]
+            v0 = vermelho + erro[0]
+            v1 = verde + erro[1]
+            v2 = azul + erro[2]
+            a0 = min(255, max(0, int(piso(v0 + 0.5))))
+            a1 = min(255, max(0, int(piso(v1 + 0.5))))
+            a2 = min(255, max(0, int(piso(v2 + 0.5))))
+            chave = (a0 << 16) | (a1 << 8) | a2
+            escolhido = cache.get(chave)
+            if escolhido is None:
+                melhor = None
+                escolhido = 0
+                # só as 255 cores: 255 é o transparente
+                for i, (pr, pg, pb) in enumerate(paleta[:255]):
+                    distancia = (a0 - pr) ** 2 + (a1 - pg) ** 2 + \
+                        (a2 - pb) ** 2
+                    if melhor is None or distancia < melhor:
+                        melhor, escolhido = distancia, i
+                if len(cache) >= 65536:
+                    cache.clear()
+                cache[chave] = escolhido
+            indices.append(escolhido)
+            pr, pg, pb = paleta[escolhido]
+            r0, r1, r2 = v0 - pr, v1 - pg, v2 - pb
+            if x + 1 < largura:
+                alvo = erro_atual[x + 1]
+                alvo[0] += r0 * 7/16
+                alvo[1] += r1 * 7/16
+                alvo[2] += r2 * 7/16
+            if y + 1 < altura:
+                if x > 0:
+                    alvo = erro_seguinte[x - 1]
+                    alvo[0] += r0 * 3/16
+                    alvo[1] += r1 * 3/16
+                    alvo[2] += r2 * 3/16
+                alvo = erro_seguinte[x]
+                alvo[0] += r0 * 5/16
+                alvo[1] += r1 * 5/16
+                alvo[2] += r2 * 5/16
+                if x + 1 < largura:
+                    alvo = erro_seguinte[x + 1]
+                    alvo[0] += r0 * 1/16
+                    alvo[1] += r1 * 1/16
+                    alvo[2] += r2 * 1/16
+        erro_atual, erro_seguinte = erro_seguinte, \
+            [[0.0, 0.0, 0.0] for _ in range(largura)]
+    return bytes(indices)
 
 def _gif_lzw(pixels):
     saida = bytearray()
@@ -3567,28 +7082,83 @@ def _gif_lzw(pixels):
 
 def _video_para_gif(video):
     largura, altura = video.largura, video.altura
-    if largura <= 0 or altura <= 0 or not video.quadros:
+    if largura <= 0 or altura <= 0 or not video.quantidade:
         largura, altura = 1, 1
     dados = bytearray(b"GIF89a")
     dados += largura.to_bytes(2, "little")
     dados += altura.to_bytes(2, "little")
     dados += bytes([0xf7, 0, 0])
-    for i in range(256):
-        dados += bytes([((i >> 5) & 7) * 255 // 7,
-                        ((i >> 2) & 7) * 255 // 7,
-                        (i & 3) * 255 // 3])
+    paleta = _gif_paleta(
+        max(1, video.quantidade),
+        video.quadros_iter() if video.quantidade
+        else iter((ImagemValor(1, 1, bytes(4)),)),
+        largura, altura)
+    for vermelho, verde, azul in paleta:
+        dados += bytes([vermelho, verde, azul])
     dados += b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00"
     atraso = max(2, int(100.0 / video.quadros_por_segundo + 0.5))
-    quadros = video.quadros or (ImagemValor(1, 1, bytes(4)),)
+    cache = {}
+    anterior = None
+    quadros = video.quadros_iter() if video.quantidade \
+        else iter((ImagemValor(1, 1, bytes(4)),))
     for quadro in quadros:
-        dados += b"\x21\xf9\x04\x00"
-        dados += atraso.to_bytes(2, "little") + b"\x00\x00"
-        dados += b"\x2c" + (0).to_bytes(2, "little") * 2
-        dados += largura.to_bytes(2, "little")
-        dados += altura.to_bytes(2, "little") + b"\x00"
+        indices = _gif_indices(quadro, largura, altura,
+                               paleta, cache)
+        if anterior is None:
+            # primeiro quadro inteiro, sem transparente;
+            # disposal 1 (mantém o quadro) nos dois casos,
+            # para o seguinte compor sobre este
+            x0 = y0 = 0
+            largura_recorte, altura_recorte = largura, altura
+            pixels = indices
+            pacote, transparente = 0x04, 0
+        else:
+            # diferença contra o quadro anterior já
+            # quantizado: recorta na caixa envolvente do que
+            # mudou e marca o igual dentro dela com o índice
+            # transparente 255; sem mudança nenhuma, um ponto
+            # transparente de 1x1 só para guardar o atraso
+            x0, y0 = largura, altura
+            x1 = y1 = -1
+            for y in range(altura):
+                linha = y * largura
+                if indices[linha:linha + largura] == \
+                        anterior[linha:linha + largura]:
+                    continue
+                for x in range(largura):
+                    if indices[linha + x] != anterior[linha + x]:
+                        if x < x0:
+                            x0 = x
+                        if x > x1:
+                            x1 = x
+                        if y < y0:
+                            y0 = y
+                        if y > y1:
+                            y1 = y
+            pacote, transparente = 0x05, 255
+            if x1 < 0:
+                x0 = y0 = 0
+                largura_recorte = altura_recorte = 1
+                pixels = [255]
+            else:
+                largura_recorte = x1 - x0 + 1
+                altura_recorte = y1 - y0 + 1
+                pixels = [
+                    255 if indices[y * largura + x] ==
+                    anterior[y * largura + x]
+                    else indices[y * largura + x]
+                    for y in range(y0, y1 + 1)
+                    for x in range(x0, x1 + 1)]
+        anterior = indices
+        dados += b"\x21\xf9\x04" + bytes([pacote])
+        dados += atraso.to_bytes(2, "little")
+        dados += bytes([transparente, 0])
+        dados += b"\x2c" + x0.to_bytes(2, "little")
+        dados += y0.to_bytes(2, "little")
+        dados += largura_recorte.to_bytes(2, "little")
+        dados += altura_recorte.to_bytes(2, "little") + b"\x00"
         dados.append(8)
-        comprimido = _gif_lzw(
-            _gif_indices(quadro, largura, altura))
+        comprimido = _gif_lzw(pixels)
         for i in range(0, len(comprimido), 255):
             bloco = comprimido[i:i + 255]
             dados.append(len(bloco))
@@ -4527,6 +8097,1106 @@ def _imagem_texto(imagem, texto, x, y, tamanho, cor):
         cursor += 6 * tamanho
     return _imagem_de_dados(imagem, dados)
 
+# fatia 21: tipografia vetorial e movimento — fonte de traços
+# como dado da linguagem (curvas aproximadas por segmentos na
+# própria tabela, acento pt-BR desenhado, não caído para a base),
+# gradiente, cartão com sombra suave e transição cruzada.
+# Tabela compacta: glifo = caractere ":" avanço ":" traços, traços
+# separados por "/", ponto = x e y em 1/200 da altura de caixa
+# alta deslocados de +100 em base 36 (2+2 caracteres). Coordenada
+# do glifo: y para baixo, topo da caixa alta 0, linha de base 1,
+# altura-x 0,32, descendente até ~1,28, acento acima de 0.
+# A mesma tabela, byte a byte, vive no gerador C.
+_FONTE_VETORIAL_TABELA = (
+    ' :24:;!:29:3w2s3w6k/3w7y3w8c;":2r:3n2s3h40/4s2s4l40;#:48:4j2s418'
+    'c/5w2s5e8c/3a4s6n4s/356g6i6g;$:3v:5s3k5n3e5h375a30512w4s2t4j2s49'
+    '2u402y3s343m3b3h3j3e3s3e413g4b3j4k3n4r3t4y41544a5a4m5f4w5k565p5f'
+    '5u5n605t675y6f606o616y5z7a5w7k5q7t5i805a86508a4p8c4e8c448a3u863l'
+    '803f7s3b7j387c/4p2c4p8s;%:58:452w4b2x4h2z4m334r384v3e4y3m503u514'
+    '2504a4z4i4w4q4t4x4p534k574e5a485c425c3w5a3r573m533i4x3e4q3c4i3a4'
+    'a3a423b3u3d3m3g3e3k383o333u2z3z2x452w/6n2s458c/6n5s6t5t6z5v745z7'
+    '9647c6a7f6i7h6q7i6y7i767h7e7e7m7b7t767z71836w866q886k886e8669836'
+    '37z5z7t5w7m5t7e5s765s6y5s6q5u6i5x6a6164665z6b5v6h5t6n5s;&:4h:607'
+    'k5t7d5j73586r4x6f4n644d5s445i3w573s4w3r4h3v41413o4a3d4l344w30573'
+    '25h385n3g5p3p5o405j4c5b4n504z4o5c4e5o465z3x6a3r6l3n6w3o7b3t7p418'
+    "04c874r8c558c5i855v7u657o6d7t6j846n8c;':1v:3u2s3l40;(:2i:55324z2"
+    'u4s2p4l2o4f2r482x42373x3k3t403q4h3o503n5k3o643q6n3t743x7k427x488'
+    '74f8d4l8g4s8f4z8a5582;):2i:2w32332u392p3g2o3n2r3t2x3z37443k49404'
+    'c4h4e504e5k4e644c6n4974447k3z7x3t873n8d3g8g398f338a2w82;*:30:4a4'
+    'c4a6s/3a4w5a68/5a4w3a68;+:3h:4j4g4j7k/3a605s60;,:24:437o427w4186'
+    '3z8g3u8o3n8v3j90;-:2r:3a605160;.:24:3u7y3u8c;/:30:552s3e8c;0:3v:'
+    '4p2s4z2u592z5h385p3k5v3y604e644w655f645y626h5y6y5s7d5l7r5d815488'
+    '4u8c4l8c4b8842813u7r3n7d3h6y3d6h3a5y3a5f3b4w3f4e3j3y3q3k3y38462z'
+    '4g2u4p2s;1:3v:3w3s4s304s8c/3w8c5n8c;2:3v:3n403r3r3x3e45344g2z4t2'
+    'w552w5g305p375w3g5z3q5y415w4c5t4k5o4t5e58585h515s4t654k6j4c6w447'
+    '93x7k3s7s3l853j893j8c/3j8c608c;3:3v:3n3k3v3d47334j2w4v2w582z5j34'
+    '5q3c5v3m5w3w5t475m4i5e4s554z4v544n58/4n584w5b585e5j5k5r5s5x61606'
+    'c606q5x765s7k5j7w58864w8c4i8d44893s843l7w3h7n3e7g;4:3v:5e8c5e2s3'
+    'e6s696s;5:3v:5w2s3s2s3n54/3n543x504a4u4n4s504v5d505n585u5i5z5u60'
+    '68606l5x6z5t7d5n7o5d7z50884n8c4a8b3x863n803h7s3e7j3c7c;6:3v:5s3o'
+    '5j3g58364w304l334a3a413k3t3w3n4b3j4s3g563f5m3e613e6g3g6u3j763n7i'
+    '3s7s41824c894n8c508b5d875n805u7q5z7d60705x6n5r6a5j60585u4v5s4j5s'
+    '475x3v663n6c;7:3v:3e2s652s4n8c;8:3v:4p2s4x2t542w5b305h365m3e5q3m'
+    '5t3w5u465t4f5s4p5o4y5k565e5d585i515m4t5o4m5o4e5m475i415d3v563r4y'
+    '3n4p3m4f3l463m3w3p3m3t3e3y3644304a2w4i2t4p2s/4p5g4y5h575k5f5o5m5'
+    'u5s625w6a5z6k606u60735y7d5u7m5p7u5j815b86538a4u8c4l8c4c8a44863w8'
+    '13q7u3l7m3h7d3f733e6u3g6k3j6a3n623t5u405o485k4h5h4p5g;9:3v:3n7g3'
+    'v7o477y4j844u81557u5e7k5m785s6t5w6c5y5y605i6153604o5z4a5w3y5s3m5'
+    'n3c5e32532v4s2s4f2t422x3s343l3e3g3r3e443h4h3o4u3w54475a4k5c4w5c5'
+    '8575k4y5s4s;::24:3u4w3u5a/3u7y3u8c;;:24:3u4w3u5a/437o427w41863z8'
+    'g3u8o3n8v3j90;<:38:5e443j5o5e78;=:3h:3a545s54/3a6k5s6k;>:38:3e44'
+    '5a5o3e78;?:3h:3j3w3n3n3t3a41304c2w4p2u512w5a325i3a5n3k5o3u5n465j'
+    '4g5b4o504w4s544n5e4k5p4j5w/4j7y4j8c;@:5q:5n3063326j376x3f7a3r7k4'
+    '47s4k7y51805j7z627v6j7p707f7f747r6q816b885v8c5f8c4z884k81467r3v7'
+    'f3l703f6j3b623a5j3c513i4k3q44403r4d3f4r3757325n30/5n4k5v4l624o69'
+    '4s6f4y6k556o5d6q5m6r5v6r656p6e6l6m6g6t6a6z63745w775o785g77597552'
+    '714w6v4q6o4m6g4k674j5y4j5p4l5g6r7g7n7o;A:44:358c4u2s6i8c/3u6k5u6'
+    'k;B:3v:3c2s3c8c/3c2s552s552s5d2t5k2w5q305w37613e643n663w6746664g'
+    '644p614y5w555q5c5k5g5d5j555k3c5k/3c5k5a5k5a5k5h5l5o5o5v5s615z656'
+    '6696f6b6o6c6y6b78697h657q617x5v845o885h8b5a8c3c8c;C:3z:5s3d5j335'
+    '92w4y2s4o2t4d2x43343u3f3m3t3g493c4r3a5a3a5u3c6d3g6v3m7b3u7p43804'
+    'd874o8b4y8c59885j815s7r;D:3z:3c2s3c8c/3c2s4w2s4w2s562u5f305o395v'
+    '3l6140664i6850695k6864666m61745v7j5o7v5f84568a4w8c3c8c;E:3m:602s'
+    '3c2s3c8c608c/3c5k5n5k;F:3h:5w2s3c2s3c8c/3c5k5j5k;G:48:5w3d5n335c'
+    '2w512s4q2s4g2w45333w3e3o3r3i463d4o3a563a5p3c683f6q3l763s7l417w4b'
+    '854m8a4x8c588a5i855s7w617k687567645a64;H:3z:3c2s3c8c/672s678c/3c'
+    '5k675k;I:29:352s4n2s/3w2s3w8c/358c4n8c;J:3d:412s5n2s/5e2s5e705e7'
+    '05d795b7i577r527y4w844p884i8b4a8c428b3u883n843h7y3c7r397i3679357'
+    '03568;K:3z:3c2s3c8c/652s3q5o/4854698c;L:3h:3c2s3c8c5w8c;M:5h:3a8'
+    'c3a2s5j687r2s7r8c;N:48:3c8c3c2s6g8c6g2s;O:48:4w2s572u5i2z5s38603'
+    'k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7'
+    'r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s;P:3v:3c2s3'
+    'c8c/3c2s512s512s592t5h2w5o315v37603f643o663y6748664i644s60515v59'
+    '5o5f5h5k595n515o3c5o;Q:48:4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i'
+    '5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a'
+    '5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/5e706i8g;R:3z:3c2s3c8c/3c2s51'
+    '2s512s592t5h2w5o315v37603f643o663y6748664i644s60515v595o5f5h5k59'
+    '5n515o3c5o/4w5o525z5a6f5j6w5r7a607p68826e8c;S:3q:5s3k5n3e5h375a3'
+    '0512w4s2t4j2s492u402y3s343m3b3h3j3e3s3e413g4b3j4k3n4r3t4y41544a5'
+    'a4m5f4w5k565p5f5u5n605t675y6f606o616y5z7a5w7k5q7t5i805a86508a4p8'
+    'c4e8c448a3u863l803f7s3b7j387c;T:3v:312s6e2s/4p2s4p8c;U:44:3c2s3c'
+    '6k3c6k3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b'
+    '6w6c6k6c2s;V:44:332s4u8c6l2s;W:5v:312s4a8c5p4c758c8e2s;X:3v:3a2s'
+    '658c/652s3a8c;Y:3z:352s4s586e2s/4s584s8c;Z:3q:3a2s602s3a8c608c;['
+    ':2i:4n2s3n2s3n8c4n8c;\\:30:3e2s558c;]:2i:3e2s4e2s4e8c3e8c;^:30:3a'
+    '584a405a58;_:3h:35905w90;`:1v:3l2s3w40;a:3m:5n545j4y5d4q554k4v4i'
+    '4k4i4a4k404o3q4t3j503e593b5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a'
+    '4n8c4x8b56885e845j7x5l7q5n7k/5n4o5n8c;b:3q:3e2s3e8c/4w4k554l5e4p'
+    '5n4v5u53605d655o6860696d696q6772637e5x7p5r7x5j845a89518c4r8c4i89'
+    '4a84427x3v7p3p7e3m723j6q3j6d3k603n5o3s5d3y53464v4e4p4n4l4w4k;c:3'
+    '8:574y504r4s4n4k4k4c4k444n3w4s3p503j593f5k3c5w3a693a6n3c703f7c3j'
+    '7n3p7w3w8444894c8c4k8c4s895085577y;d:3q:4e4k4o4l4x4p554v5c535i5d'
+    '5n5o5q605r6d5r6q5p725l7e5f7p597x51844s894j8c4a8c40893s843k7x3d7p'
+    '387e3472316q316d3260355o3a5d3g533o4v3w4p454l4e4k/5w2s5w8c;e:3h:5'
+    'p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3'
+    'g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c;f:29:4n'
+    '3c4i374c30452w3z2x3u313q383o3d3n3k3n443n4e3n4q3n553n5l3n623n6i3n'
+    '6z3n7e3n7s3n833n8c/33544n54;g:3m:4g4k4p4l4w4p534v5a535f5d5j5o5m6'
+    '05n6d5n6q5l725h7e5d7p577x50844s894l8c4c8c44893x843q7x3k7p3g7e3c7'
+    '23a6q3a6d3b603e5o3i5d3n533t4v414p484l4g4k/5n4s5n885n885n8i5m8w5j'
+    '985d9i559q4w9w4m9z4b9y419w3t9q3n9i3j9c;h:3q:3e2s3e8c/3e643f5t3i5'
+    'j3m593s503z4t474o4g4l4p4k4z4l574o5g4t5n505t595x5j605t6064608c;i:'
+    '1v:3q4s3q8c/3q3i3q3w;j:20:454s458g458g438q41943w9g3q9n3h9s3a9u34'
+    '9s309n2w9k/453i453w;k:3h:3e2s3e8c/5s4o3s6o/4a645w8c;l:1v:3q2s3q3'
+    '03q3b3q3o3p423p4i3p4y3p5f3p5w3p6c3p6q3p743p7f3q7o3q873s883u883y8'
+    'b448c488c;m:5m:3c4s3c8c/3c643d5t3f5j3j593o503u4t414o494l4g4k4o4l'
+    '4w4o534t59505e595i5j5k5t5l645l8c/5l645m5t5o5j5s595x50634t6a4o6h4'
+    'l6p4k6x4l754o7c4t7i507n597q5j7t5t7t647t8c;n:3q:3e4s3e8c/3e643f5t'
+    '3i5j3m593s503z4t474o4g4l4p4k4z4l574o5g4t5n505t595x5j605t6064608c'
+    ';o:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57'
+    '844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w'
+    '4v434p4c4l4l4k;p:3q:3e4s3e9w/4w4k554l5e4p5n4v5u53605d655o6860696'
+    'd696q6772637e5x7p5r7x5j845a89518c4r8c4i894a84427x3v7p3p7e3m723j6'
+    'q3j6d3k603n5o3s5d3y53464v4e4p4n4l4w4k;q:3q:4e4k4o4l4x4p554v5c535'
+    'i5d5n5o5q605r6d5r6q5p725l7e5f7p597x51844s894j8c4a8c40893s843k7x3'
+    'd7p387e3472316q316d3260355o3a5d3g533o4v3w4p454l4e4k/5w4s5w9w/5w9'
+    'w6c9e;r:2i:3e4s3e8c/3e683f5y3g5k3j583q4z404s4a4o4k4p4t4u51505459'
+    '555k555s;s:34:5a5855524z4u4s4o4j4l4a4j414k3t4o3m4t3h503e583d5g3e'
+    '5o3h5v3l623s68416e4d6j4n6o4w6t546y5a745d7c5f7k5e7s5a7z54854w8a4m'
+    '8d4b8d418c3r873i813c7w;t:2i:413k413t4145414j404z405g405x406e406t'
+    '4076417g437y46834a864g8a4o8b4u8c/38504w50;u:3q:3e4s3e703e703f793'
+    'i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s;'
+    'v:3d:354s4g8c5s4s;w:54:314s418c5c5g6n8c7n4s;x:38:3a4s5j8c/5j4s3a'
+    '8c;y:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k9t3b9v359'
+    'w;z:34:3c4s5e4s3c8c5e8c;{:2r:4s2s4l2t4c2v4530423b413q4144414g424'
+    'r41503t583j5e3e5k3j5q3t5w4164426d416o4170417e427t45844c894l8b4s8'
+    'c;|:1v:3q2s3q8c;}:2r:3j2s3p2t3y2v4530483b493q4a44494g484r4a504h5'
+    '84r5e4w5k4r5q4h5w4a64486d496o4a70497e487t45843y893p8b3j8c;~:3h:3'
+    '5643c5v3m5i3w5c465j4h5x4s64535x5e5k5n5c5t5f5y5m605s;¡:29:3w2s3w3'
+    '6/3w4k3w8c;§:3h:5j3o5e3h583751304r2w4f2v452w3x313p383l3g3k3p3n3z'
+    '3s48414e4c4j4n4o4x4u57505e585i5i5k5t5j645f6d586m516s4r6w4f6x456w'
+    '3x6q3q6i3l6c/5j5o5e5h585751504r4w4f4v454w3x513p583l5g3k5p3n5z3s6'
+    '8416e4c6j4n6o4x6u57715e785i7g5k7o5j7w5e8356884w8c4k8d478b3w883p8'
+    '23k7u3h7o;«:3z:4w4c3n5o4w70/654c4w5o6570;°:2i:412w462x4c2y4h314l'
+    '354p394r3f4t3k4u3q4u3x4s424q484n4d4j4h4e4k494n444o3y4o3t4n3n4k3j'
+    '4h3f4d3c483942383x383q393k3a3f3d393h353l313q2y3v2x412w;·:1v:3q5u'
+    '3q66;»:3z:4n4c5w5o4n70/3e4c4n5o3e70;¿:3h:3j783n7h3t7u41844c884p8'
+    'a51885a825i7u5n7k5o7a5n6y5j6o5b6g50684s604n5q4k5f4j58/4j2s4j36;À'
+    ':44:358c4u2s6i8c/3u6k5u6k/5c2c4c1c;Á:44:358c4u2s6i8c/3u6k5u6k/4c'
+    '2c5c1c;Â:44:358c4u2s6i8c/3u6k5u6k/412c4u1e5n2c;Ã:44:358c4u2s6i8c'
+    '/3u6k5u6k/3w22411v471l4e1g4l1n4s1z4y2655215b1q5g1k5m1n5q1t5u1y;Ä'
+    ':44:358c4u2s6i8c/3u6k5u6k/481u4826/5g1u5g26;Ç:3z:5s3d5j33592w4y2'
+    's4o2t4d2x43343u3f3m3t3g493c4r3a5a3a5u3c6d3g6v3m7b3u7p43804d874o8'
+    'b4y8c59885j815s7r/538g508n4w8w4s944n994h9d4c9e48994592438w;È:3m:'
+    '602s3c2s3c8c608c/3c5k5n5k/532c431c;É:3m:602s3c2s3c8c608c/3c5k5n5'
+    'k/432c531c;Ê:3m:602s3c2s3c8c608c/3c5k5n5k/3s2c4l1e5e2c;Ë:3m:602s'
+    '3c2s3c8c608c/3c5k5n5k/3z1u3z26/571u5726;Ì:29:352s4n2s/3w2s3w8c/3'
+    '58c4n8c/4e2c3e1c;Í:29:352s4n2s/3w2s3w8c/358c4n8c/3e2c4e1c;Î:29:3'
+    '52s4n2s/3w2s3w8c/358c4n8c/332c3w1e4p2c;Ï:29:352s4n2s/3w2s3w8c/35'
+    '8c4n8c/3a1u3a26/4j1u4j26;Ñ:48:3c8c3c2s6g8c6g2s/3z22431v4a1l4g1g4'
+    'n1n4u1z512657215d1q5j1k5o1n5t1t5w1y;Ò:48:4w2s572u5i2z5s38603k683'
+    'y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7'
+    'd3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/5e2c4e1c;Ó:48:'
+    '4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88'
+    '528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z'
+    '4l2u4w2s/4e2c5e1c;Ô:48:4w2s572u5i2z5s38603k683y6d4e6h4w6i5f6i5y6'
+    'f6h6b6y647d5w7r5n815d88528c4r8c4g8845813w7r3o7d3i6y3d6h3b5y3a5f3'
+    'c4w3f4e3l3y3s3k41384b2z4l2u4w2s/432c4w1e5p2c;Õ:48:4w2s572u5i2z5s'
+    '38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8845'
+    '813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/3z224'
+    '31v4a1l4g1g4n1n4u1z512657215d1q5j1k5o1n5t1t5w1y;Ö:48:4w2s572u5i2'
+    'z5s38603k683y6d4e6h4w6i5f6i5y6f6h6b6y647d5w7r5n815d88528c4r8c4g8'
+    '845813w7r3o7d3i6y3d6h3b5y3a5f3c4w3f4e3l3y3s3k41384b2z4l2u4w2s/4a'
+    '1u4a26/5j1u5j26;Ù:44:3c2s3c6k3c6k3d6w3g783l7k3s7t408149874j8b4u8'
+    'c548b5e875o815w7t637k68786b6w6c6k6c2s/5c2c4c1c;Ú:44:3c2s3c6k3c6k'
+    '3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b6w6c6k'
+    '6c2s/4c2c5c1c;Û:44:3c2s3c6k3c6k3d6w3g783l7k3s7t408149874j8b4u8c5'
+    '48b5e875o815w7t637k68786b6w6c6k6c2s/412c4u1e5n2c;Ü:44:3c2s3c6k3c'
+    '6k3d6w3g783l7k3s7t408149874j8b4u8c548b5e875o815w7t637k68786b6w6c'
+    '6k6c2s/481u4826/5g1u5g26;Ý:3z:352s4s586e2s/4s584s8c/4a2c5a1c;à:3'
+    'm:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b5k3a5w3a6a3b6q3e'
+    '743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n7k/5n4o5n8c/533u'
+    '432u;á:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b5k3a5w3a'
+    '6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n7k/5n4o5'
+    'n8c/433u532u;â:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b'
+    '5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n'
+    '7k/5n4o5n8c/3s3u4l2w5e3u;ã:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q'
+    '4t3j503e593b5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e'
+    '845j7x5l7q5n7k/5n4o5n8c/3n3k3s3d3y33452y4c354j3h4p3o4w3j52385732'
+    '5d355h3b5l3g;ä:3m:5n545j4y5d4q554k4v4i4k4i4a4k404o3q4t3j503e593b'
+    '5k3a5w3a6a3b6q3e743j7g3p7r3w8045864e8a4n8c4x8b56885e845j7x5l7q5n'
+    '7k/5n4o5n8c/3z3c3z3o/573c573o;ç:38:574y504r4s4n4k4k4c4k444n3w4s3'
+    'p503j593f5k3c5w3a693a6n3c703f7c3j7n3p7w3w8444894c8c4k8c4s8950855'
+    '77y/4p8g4n8n4j8w4e944999439d3z9e3v993s923q8w;è:3h:5p605n5q5j5c5e'
+    '50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3g753l7h3s7s40'
+    '8149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/513u412u;é:3h:5p605n'
+    '5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c6s3g753l'
+    '7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/413u512u;ê:3'
+    'h:5p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c5s3a643a6g3c'
+    '6s3g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3c6c5p6c/3q3u'
+    '4j2w5c3u;ë:3h:5p605n5q5j5c5e50564s4x4n4n4k4c4l414p3s4w3l553g5g3c'
+    '5s3a643a6g3c6s3g753l7h3s7s408149884j8c4u8c55895e845k7x5p7q5s7k/3'
+    'c6c5p6c/3w3c3w3o/553c553o;ì:1v:3q4s3q8c/483u382u;í:1v:3q4s3q8c/3'
+    '83u482u;î:1v:3q4s3q8c/2w3u3q2w4j3u;ï:1v:3q4s3q8c/333c333o/4c3c4c'
+    '3o;ñ:3q:3e4s3e8c/3e643f5t3i5j3m593s503z4t474o4g4l4p4k4z4l574o5g4'
+    't5n505t595x5j605t6064608c/3q3k3u3d4133482y4e354l3h4s3o4y3j54385a'
+    '325f355k3b5n3g;ò:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t72'
+    '5q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b60'
+    '3e5o3j5d3o533w4v434p4c4l4l4k/533u432u;ó:3m:4l4k4u4l524p5a4v5h535'
+    'n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3'
+    'l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/433u532u;ô:3'
+    'm:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6d5w6q5t725q7e5l7p5e7x57844y'
+    '894p8c4g8c48893z843s7x3l7p3g7e3d723a6q3a6d3b603e5o3j5d3o533w4v43'
+    '4p4c4l4l4k/3s3u4l2w5e3u;õ:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v605w6'
+    'd5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d723a6'
+    'q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/3n3k3s3d3y33452y4c354j3h4p'
+    '3o4w3j523857325d355h3b5l3g;ö:3m:4l4k4u4l524p5a4v5h535n5d5s5o5v60'
+    '5w6d5w6q5t725q7e5l7p5e7x57844y894p8c4g8c48893z843s7x3l7p3g7e3d72'
+    '3a6q3a6d3b603e5o3j5d3o533w4v434p4c4l4l4k/3z3c3z3o/573c573o;ù:3q:'
+    '3e4s3e703e703f793i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r'
+    '5x7i60796070604s/553u452u;ú:3q:3e4s3e703e703f793i7i3m7r3s7y3z844'
+    '7884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s/453u552u;û:3q:3e'
+    '4s3e703e703f793i7i3m7r3s7y3z8447884g8b4p8c4z8b57885g845n7y5t7r5x'
+    '7i60796070604s/3u3u4n2w5g3u;ü:3q:3e4s3e703e703f793i7i3m7r3s7y3z8'
+    '447884g8b4p8c4z8b57885g845n7y5t7r5x7i60796070604s/413c413o/5a3c5'
+    'a3o;ý:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k9t3b9v35'
+    '9w/3z3u4y2u;ÿ:3d:354s4g745s4s/4g744g7e4e7s4c874a8k458z3z9d3s9o3k'
+    '9t3b9v359w/3u3c3u3o/533c533o;–:3h:3a605s60;—:58:35607n60;•:2i:41'
+    '5m4162;…:4h:3n7y3n8c/517y518c/6e7y6e8c;€:3z:603g5r365g30552w4u2x'
+    '4j3149383z3i3r3w3l4b3h4s3f5b3f5t3h6c3l6t3r783z7m497w4j834u875588'
+    '5g845r7y607o/3a505a50/3a645a64'
+)
+_FONTE_VETORIAL = None
+_DIGITOS36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+def _de_base36(texto):
+    return _DIGITOS36.index(texto[0]) * 36 + \
+        _DIGITOS36.index(texto[1])
+
+def _fonte_vetorial():
+    global _FONTE_VETORIAL
+    if _FONTE_VETORIAL is not None:
+        return _FONTE_VETORIAL
+    tabela = _FONTE_VETORIAL_TABELA
+    fonte = {}
+    i = 0
+    while i < len(tabela):
+        caractere = tabela[i]
+        avanco = _de_base36(tabela[i + 2:i + 4]) / 200.0
+        i += 5
+        fim = tabela.find(";", i)
+        if fim < 0:
+            fim = len(tabela)
+        corpo = tabela[i:fim]
+        i = fim + 1
+        segmentos = []
+        if corpo:
+            for traco in corpo.split("/"):
+                pontos = [
+                    ((_de_base36(traco[j:j + 2]) - 100) / 200.0,
+                     (_de_base36(traco[j + 2:j + 4]) - 100) / 200.0)
+                    for j in range(0, len(traco), 4)]
+                if len(pontos) == 1:
+                    segmentos.append((pontos[0], pontos[0]))
+                else:
+                    segmentos.extend(zip(pontos, pontos[1:]))
+        fonte[caractere] = (avanco, tuple(segmentos))
+    _FONTE_VETORIAL = fonte
+    return fonte
+
+# caractere fora da fonte: caixa vazia visível, nunca some
+_GLIFO_DESCONHECIDO = (0.70, (
+    ((0.08, 0.0), (0.62, 0.0)), ((0.62, 0.0), (0.62, 1.0)),
+    ((0.62, 1.0), (0.08, 1.0)), ((0.08, 1.0), (0.08, 0.0))))
+
+def _largura_texto_vetorial(texto, tamanho, espacamento):
+    if not texto or not _finito(tamanho, espacamento) or \
+            tamanho <= 0.0:
+        return 0.0
+    fonte = _fonte_vetorial()
+    soma = 0.0
+    for caractere in texto:
+        soma += fonte.get(caractere, _GLIFO_DESCONHECIDO)[0]
+    return soma * tamanho + espacamento * (len(texto) - 1)
+
+def _imagem_texto_vetorial(imagem, texto, x, y, tamanho, peso,
+                           espacamento, cor):
+    """(x, y) é o topo da caixa alta na origem do primeiro
+    glifo; tamanho é a altura da caixa alta em pontos, peso é
+    a espessura do traço como fração do tamanho (0,13 normal,
+    0,20 pesado, preso a [0,02, 0,40]) e espaçamento é o
+    acréscimo entre glifos em pontos. Antisserrilhamento por
+    cobertura suave: distância do centro do ponto ao segmento
+    contra o raio do traço, união pelo máximo."""
+    if imagem.largura == 0 or cor.alfa == 0 or not texto or \
+            not _finito(x, y, tamanho, peso, espacamento) or \
+            tamanho <= 0.0:
+        return imagem
+    peso = min(0.40, max(0.02, peso))
+    raio = peso * tamanho / 2.0
+    fonte = _fonte_vetorial()
+    cobertura = {}
+    cursor = x
+    for caractere in texto:
+        avanco, segmentos = fonte.get(caractere,
+                                      _GLIFO_DESCONHECIDO)
+        if cursor + avanco * tamanho + raio >= 0.0 and \
+                cursor - raio < imagem.largura:
+            for (gx1, gy1), (gx2, gy2) in segmentos:
+                x1 = cursor + gx1 * tamanho
+                y1 = y + gy1 * tamanho
+                x2 = cursor + gx2 * tamanho
+                y2 = y + gy2 * tamanho
+                px0 = max(0, int(math.floor(
+                    min(x1, x2) - raio - 1.0)))
+                py0 = max(0, int(math.floor(
+                    min(y1, y2) - raio - 1.0)))
+                px1 = min(imagem.largura, int(math.ceil(
+                    max(x1, x2) + raio + 1.0)))
+                py1 = min(imagem.altura, int(math.ceil(
+                    max(y1, y2) + raio + 1.0)))
+                dx, dy = x2 - x1, y2 - y1
+                comprimento2 = dx * dx + dy * dy
+                for py in range(py0, py1):
+                    centro_y = py + 0.5
+                    for px in range(px0, px1):
+                        centro_x = px + 0.5
+                        if comprimento2 == 0.0:
+                            parte = 0.0
+                        else:
+                            parte = ((centro_x - x1) * dx +
+                                     (centro_y - y1) * dy) / \
+                                comprimento2
+                            parte = 0.0 if parte < 0.0 else \
+                                1.0 if parte > 1.0 else parte
+                        ex = centro_x - (x1 + parte * dx)
+                        ey = centro_y - (y1 + parte * dy)
+                        distancia = math.sqrt(ex * ex + ey * ey)
+                        valor = raio + 0.5 - distancia
+                        if valor <= 0.0:
+                            continue
+                        if valor > 1.0:
+                            valor = 1.0
+                        chave = (px, py)
+                        if valor > cobertura.get(chave, 0.0):
+                            cobertura[chave] = valor
+        cursor += avanco * tamanho + espacamento
+    if not cobertura:
+        return imagem
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    for (px, py), valor in cobertura.items():
+        _pinta_pixel(dados, imagem.largura, px, py, cor, valor)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+# ---------------- fonte tipográfica verdadeira (fatia 22, 7.15) ----
+# TTF (TrueType, contorno quadrático glyf) lido por parser nosso
+# nos dois motores: cmap formato 4, glyf simples e composto,
+# hmtx, head/hhea/maxp, loca curto ou longo. A fonte é valor:
+# guarda os octetos como dado (quem lê o arquivo é a capacidade
+# LeituraDeArquivos) e valida a estrutura inteira na carga —
+# TTF inválido ou fora do corte (CFF/OTTO, coleção ttcf, cmap
+# sem formato 4) é ErroDeFonte nomeado, nunca quebra. Soma de
+# verificação das tabelas não é conferida; instruções de
+# hinting são ignoradas (sem ajuste à grade). Preenchimento
+# pela regra nonzero, curva quadrática achatada em 16 segmentos
+# fixos e antisserrilhamento por superamostragem determinística
+# 4x4 com máscara de subamostras unida na cadeia inteira antes
+# de compor: mesmo pixel nos dois motores e perfis.
+class _FonteInvalida(Exception):
+    def __init__(self, variante, detalhe):
+        self.variante, self.detalhe = variante, detalhe
+
+def _fonte_falha(variante, detalhe):
+    raise _FonteInvalida(variante, detalhe)
+
+class FonteValor:
+    """Fonte TTF validada: octetos + tabelas analisadas.
+    Igualdade e selo são os dos octetos."""
+    __slots__ = ("octetos", "unidades_por_em", "ascendente_unidades",
+                 "descendente_unidades", "linha_unidades",
+                 "quantidade_glifos", "_tabelas", "_cmap",
+                 "_loca", "_avancos", "_metricas", "_cache")
+    def __init__(self, octetos):
+        self.octetos = bytes(octetos)
+        self._cache = {}
+        self._analisar()
+    def _u16(self, pos):
+        return (self.octetos[pos] << 8) | self.octetos[pos + 1]
+    def _i16(self, pos):
+        v = self._u16(pos)
+        return v - 65536 if v >= 32768 else v
+    def _u32(self, pos):
+        return int.from_bytes(self.octetos[pos:pos + 4], "big")
+    def _analisar(self):
+        dados = self.octetos
+        if len(dados) < 12:
+            _fonte_falha("DadosInválidos", "cabeçalho curto")
+        assinatura = self._u32(0)
+        if assinatura == 0x4F54544F:  # OTTO
+            _fonte_falha("FormatoNãoAceito",
+                         "contorno CFF (OTTO) fora desta fatia")
+        if assinatura == 0x74746366:  # ttcf
+            _fonte_falha("FormatoNãoAceito",
+                         "coleção de fontes (ttcf) fora desta fatia")
+        if assinatura not in (0x00010000, 0x74727565):  # 1.0, true
+            _fonte_falha("DadosInválidos", "assinatura desconhecida")
+        quantidade_tabelas = self._u16(4)
+        if quantidade_tabelas == 0 or \
+                12 + 16 * quantidade_tabelas > len(dados):
+            _fonte_falha("DadosInválidos",
+                         "diretório de tabelas cortado")
+        tabelas = {}
+        for i in range(quantidade_tabelas):
+            pos = 12 + 16 * i
+            etiqueta_bytes = dados[pos:pos + 4]
+            if any(b < 0x20 or b > 0x7E for b in etiqueta_bytes):
+                _fonte_falha("DadosInválidos",
+                             "etiqueta de tabela inválida")
+            etiqueta = etiqueta_bytes.decode("ascii")
+            if etiqueta in tabelas:
+                _fonte_falha("DadosInválidos",
+                             "tabela repetida no diretório")
+            deslocamento = self._u32(pos + 8)
+            comprimento = self._u32(pos + 12)
+            if deslocamento > len(dados) or \
+                    comprimento > len(dados) - deslocamento:
+                _fonte_falha("DadosInválidos",
+                             "tabela fora dos octetos")
+            tabelas[etiqueta] = (deslocamento, comprimento)
+        self._tabelas = tabelas
+        for nome in ("head", "hhea", "maxp", "hmtx", "cmap",
+                     "glyf", "loca"):
+            if nome not in tabelas:
+                _fonte_falha("TabelaAusente", nome)
+        head, head_len = tabelas["head"]
+        if head_len < 54 or self._u32(head + 12) != 0x5F0F3CF5:
+            _fonte_falha("TabelaInválida", "head")
+        self.unidades_por_em = self._u16(head + 18)
+        if not 16 <= self.unidades_por_em <= 16384:
+            _fonte_falha("TabelaInválida", "head")
+        formato_loca = self._i16(head + 50)
+        if formato_loca not in (0, 1) or self._i16(head + 52) != 0:
+            _fonte_falha("TabelaInválida", "head")
+        maxp, maxp_len = tabelas["maxp"]
+        if maxp_len < 6:
+            _fonte_falha("TabelaInválida", "maxp")
+        self.quantidade_glifos = self._u16(maxp + 4)
+        if self.quantidade_glifos == 0:
+            _fonte_falha("TabelaInválida", "maxp")
+        hhea, hhea_len = tabelas["hhea"]
+        if hhea_len < 36:
+            _fonte_falha("TabelaInválida", "hhea")
+        self.ascendente_unidades = self._i16(hhea + 4)
+        self.descendente_unidades = self._i16(hhea + 6)
+        self.linha_unidades = self._i16(hhea + 8)
+        metricas = self._u16(hhea + 34)
+        if not 1 <= metricas <= self.quantidade_glifos:
+            _fonte_falha("TabelaInválida", "hhea")
+        hmtx, hmtx_len = tabelas["hmtx"]
+        if hmtx_len < 4 * metricas + \
+                2 * (self.quantidade_glifos - metricas):
+            _fonte_falha("TabelaInválida", "hmtx")
+        self._avancos = tuple(
+            self._u16(hmtx + 4 * min(g, metricas - 1))
+            for g in range(self.quantidade_glifos))
+        loca, loca_len = tabelas["loca"]
+        passo = 2 if formato_loca == 0 else 4
+        if loca_len < passo * (self.quantidade_glifos + 1):
+            _fonte_falha("TabelaInválida", "loca")
+        glyf_len = tabelas["glyf"][1]
+        deslocamentos = []
+        for g in range(self.quantidade_glifos + 1):
+            if formato_loca == 0:
+                valor = self._u16(loca + 2 * g) * 2
+            else:
+                valor = self._u32(loca + 4 * g)
+            if valor > glyf_len or \
+                    (deslocamentos and valor < deslocamentos[-1]):
+                _fonte_falha("TabelaInválida", "loca")
+            deslocamentos.append(valor)
+        self._loca = tuple(deslocamentos)
+        self._analisar_cmap()
+        # valida cada glifo e o grafo de compostos (ciclo,
+        # profundidade, encaixe por ponto, métrica emprestada)
+        self._metricas = {}
+        contagens = {}
+        for g in range(self.quantidade_glifos):
+            self._contagem_pontos(g, contagens, ())
+    def _analisar_cmap(self):
+        cmap, cmap_len = self._tabelas["cmap"]
+        if cmap_len < 4 or self._u16(cmap) != 0:
+            _fonte_falha("TabelaInválida", "cmap")
+        registros = self._u16(cmap + 2)
+        if cmap_len < 4 + 8 * registros:
+            _fonte_falha("TabelaInválida", "cmap")
+        melhor = None
+        for i in range(registros):
+            pos = cmap + 4 + 8 * i
+            plataforma = self._u16(pos)
+            codificacao = self._u16(pos + 2)
+            deslocamento = self._u32(pos + 4)
+            if deslocamento + 2 > cmap_len:
+                _fonte_falha("TabelaInválida", "cmap")
+            if self._u16(cmap + deslocamento) != 4:
+                continue
+            if plataforma == 3 and codificacao == 1:
+                prioridade = 0
+            elif plataforma == 0:
+                prioridade = 1
+            elif plataforma == 3:
+                prioridade = 2
+            else:
+                prioridade = 3
+            if melhor is None or prioridade < melhor[0]:
+                melhor = (prioridade, cmap + deslocamento)
+        if melhor is None:
+            _fonte_falha("FormatoNãoAceito",
+                         "cmap sem formato 4 (BMP)")
+        sub = melhor[1]
+        if sub + 16 > cmap + cmap_len:
+            _fonte_falha("TabelaInválida", "cmap")
+        comprimento = self._u16(sub + 2)
+        if comprimento < 16 or sub + comprimento > cmap + cmap_len:
+            _fonte_falha("TabelaInválida", "cmap")
+        seg_x2 = self._u16(sub + 6)
+        if seg_x2 == 0 or seg_x2 % 2 != 0:
+            _fonte_falha("TabelaInválida", "cmap")
+        seg = seg_x2 // 2
+        if 16 + 8 * seg > comprimento:
+            _fonte_falha("TabelaInválida", "cmap")
+        fins = tuple(self._u16(sub + 14 + 2 * i) for i in range(seg))
+        inicios = tuple(self._u16(sub + 16 + 2 * seg + 2 * i)
+                        for i in range(seg))
+        deltas = tuple(self._i16(sub + 16 + 4 * seg + 2 * i)
+                       for i in range(seg))
+        desvios = tuple(self._u16(sub + 16 + 6 * seg + 2 * i)
+                        for i in range(seg))
+        if fins[-1] != 0xFFFF:
+            _fonte_falha("TabelaInválida", "cmap")
+        for i in range(seg):
+            if inicios[i] > fins[i] or \
+                    (i and inicios[i] <= fins[i - 1]):
+                _fonte_falha("TabelaInválida", "cmap")
+            if desvios[i]:
+                endereco = 16 + 6 * seg + 2 * i + desvios[i] + \
+                    2 * (fins[i] - inicios[i])
+                if endereco + 2 > comprimento:
+                    _fonte_falha("TabelaInválida", "cmap")
+        self._cmap = (sub, inicios, fins, deltas, desvios)
+    def glifo_de(self, codigo):
+        """Código Unicode -> índice do glifo; fora do BMP ou sem
+        mapa é o glifo 0 (.notdef da própria fonte)."""
+        if codigo > 0xFFFF:
+            return 0
+        sub, inicios, fins, deltas, desvios = self._cmap
+        lo, hi = 0, len(fins) - 1
+        while lo <= hi:
+            meio = (lo + hi) // 2
+            if codigo > fins[meio]:
+                lo = meio + 1
+            elif codigo < inicios[meio]:
+                hi = meio - 1
+            else:
+                if desvios[meio] == 0:
+                    glifo = (codigo + deltas[meio]) % 65536
+                else:
+                    pos = sub + 16 + 6 * len(fins) + 2 * meio + \
+                        desvios[meio] + 2 * (codigo - inicios[meio])
+                    glifo = self._u16(pos)
+                    if glifo:
+                        glifo = (glifo + deltas[meio]) % 65536
+                return glifo if glifo < self.quantidade_glifos else 0
+        return 0
+    def _glifo_bruto(self, glifo):
+        """('vazio',) | ('simples', contornos) |
+        ('composto', componentes); contorno é tupla de
+        (x, y, na_curva) em unidades da fonte."""
+        inicio = self._loca[glifo]
+        fim = self._loca[glifo + 1]
+        if inicio == fim:
+            return ("vazio",)
+        glyf = self._tabelas["glyf"][0]
+        pos = glyf + inicio
+        limite = glyf + fim
+        if fim - inicio < 10:
+            _fonte_falha("TabelaInválida", "glyf")
+        contornos_qtd = self._i16(pos)
+        if contornos_qtd < -1:
+            _fonte_falha("TabelaInválida", "glyf")
+        if contornos_qtd >= 0:
+            if contornos_qtd == 0:
+                return ("simples", ())
+            if pos + 10 + 2 * contornos_qtd + 2 > limite:
+                _fonte_falha("TabelaInválida", "glyf")
+            fins = [self._u16(pos + 10 + 2 * i)
+                    for i in range(contornos_qtd)]
+            if any(fins[i] <= fins[i - 1]
+                   for i in range(1, contornos_qtd)):
+                _fonte_falha("TabelaInválida", "glyf")
+            pontos_qtd = fins[-1] + 1
+            cursor = pos + 10 + 2 * contornos_qtd
+            instrucoes = self._u16(cursor)
+            cursor += 2 + instrucoes
+            if cursor > limite:
+                _fonte_falha("TabelaInválida", "glyf")
+            bandeiras = []
+            while len(bandeiras) < pontos_qtd:
+                if cursor >= limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                bandeira = self.octetos[cursor]
+                cursor += 1
+                bandeiras.append(bandeira)
+                if bandeira & 0x08:
+                    if cursor >= limite:
+                        _fonte_falha("TabelaInválida", "glyf")
+                    repete = self.octetos[cursor]
+                    cursor += 1
+                    bandeiras.extend([bandeira] * repete)
+            if len(bandeiras) != pontos_qtd:
+                _fonte_falha("TabelaInválida", "glyf")
+            xs = []
+            x = 0
+            for bandeira in bandeiras:
+                if bandeira & 0x02:
+                    if cursor >= limite:
+                        _fonte_falha("TabelaInválida", "glyf")
+                    delta = self.octetos[cursor]
+                    cursor += 1
+                    x += delta if bandeira & 0x10 else -delta
+                elif not bandeira & 0x10:
+                    if cursor + 2 > limite:
+                        _fonte_falha("TabelaInválida", "glyf")
+                    x += self._i16(cursor)
+                    cursor += 2
+                xs.append(x)
+            ys = []
+            y = 0
+            for bandeira in bandeiras:
+                if bandeira & 0x04:
+                    if cursor >= limite:
+                        _fonte_falha("TabelaInválida", "glyf")
+                    delta = self.octetos[cursor]
+                    cursor += 1
+                    y += delta if bandeira & 0x20 else -delta
+                elif not bandeira & 0x20:
+                    if cursor + 2 > limite:
+                        _fonte_falha("TabelaInválida", "glyf")
+                    y += self._i16(cursor)
+                    cursor += 2
+                ys.append(y)
+            contornos = []
+            comeco = 0
+            for fim_contorno in fins:
+                contornos.append(tuple(
+                    (float(xs[i]), float(ys[i]),
+                     bool(bandeiras[i] & 0x01))
+                    for i in range(comeco, fim_contorno + 1)))
+                comeco = fim_contorno + 1
+            return ("simples", tuple(contornos))
+        componentes = []
+        cursor = pos + 10
+        while True:
+            if cursor + 4 > limite:
+                _fonte_falha("TabelaInválida", "glyf")
+            bandeiras = self._u16(cursor)
+            componente = self._u16(cursor + 2)
+            cursor += 4
+            if componente >= self.quantidade_glifos:
+                _fonte_falha("TabelaInválida", "glyf")
+            if bandeiras & 0x0001:
+                if cursor + 4 > limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                arg1 = self._i16(cursor)
+                arg2 = self._i16(cursor + 2)
+                cursor += 4
+            else:
+                if cursor + 2 > limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                if bandeiras & 0x0002:
+                    arg1 = self.octetos[cursor]
+                    arg1 -= 256 if arg1 >= 128 else 0
+                    arg2 = self.octetos[cursor + 1]
+                    arg2 -= 256 if arg2 >= 128 else 0
+                else:
+                    arg1 = self.octetos[cursor]
+                    arg2 = self.octetos[cursor + 1]
+                cursor += 2
+            a = d = 1.0
+            b = c = 0.0
+            if bandeiras & 0x0008:
+                if cursor + 2 > limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                a = d = self._i16(cursor) / 16384.0
+                cursor += 2
+            elif bandeiras & 0x0040:
+                if cursor + 4 > limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                a = self._i16(cursor) / 16384.0
+                d = self._i16(cursor + 2) / 16384.0
+                cursor += 4
+            elif bandeiras & 0x0080:
+                if cursor + 8 > limite:
+                    _fonte_falha("TabelaInválida", "glyf")
+                a = self._i16(cursor) / 16384.0
+                b = self._i16(cursor + 2) / 16384.0
+                c = self._i16(cursor + 4) / 16384.0
+                d = self._i16(cursor + 6) / 16384.0
+                cursor += 8
+            componentes.append((bandeiras, componente, arg1, arg2,
+                                a, b, c, d))
+            if not bandeiras & 0x0020:
+                break
+        if any(comp[0] & 0x0100 for comp in componentes):
+            if cursor + 2 > limite:
+                _fonte_falha("TabelaInválida", "glyf")
+            instrucoes = self._u16(cursor)
+            if cursor + 2 + instrucoes > limite:
+                _fonte_falha("TabelaInválida", "glyf")
+        return ("composto", tuple(componentes))
+    def _contagem_pontos(self, glifo, contagens, pilha):
+        if glifo in contagens:
+            return contagens[glifo]
+        if glifo in pilha or len(pilha) > 16:
+            _fonte_falha("TabelaInválida",
+                         "glyf: composto cíclico ou fundo demais")
+        bruto = self._glifo_bruto(glifo)
+        if bruto[0] == "vazio":
+            total = 0
+        elif bruto[0] == "simples":
+            total = sum(len(contorno) for contorno in bruto[1])
+        else:
+            total = 0
+            for bandeiras, componente, arg1, arg2, *_ in bruto[1]:
+                pontos = self._contagem_pontos(
+                    componente, contagens, pilha + (glifo,))
+                if not bandeiras & 0x0002:
+                    # encaixe por ponto: índice no acumulado e
+                    # no componente; ponto fantasma não entra
+                    if not 0 <= arg1 < total or \
+                            not 0 <= arg2 < pontos:
+                        _fonte_falha(
+                            "TabelaInválida",
+                            "glyf: ponto de encaixe fora do glifo")
+                if bandeiras & 0x0200 and \
+                        glifo not in self._metricas:
+                    self._metricas[glifo] = componente
+                total += pontos
+        contagens[glifo] = total
+        return total
+    def avanco(self, glifo):
+        emprestado = self._metricas.get(glifo)
+        if emprestado is not None:
+            return self.avanco(emprestado)
+        return self._avancos[glifo]
+    def largura(self, texto, tamanho):
+        if not texto or not math.isfinite(tamanho) or \
+                tamanho <= 0.0:
+            return 0.0
+        soma = 0
+        for caractere in texto:
+            soma += self.avanco(self.glifo_de(ord(caractere)))
+        return float(soma) * (tamanho / self.unidades_por_em)
+    def contornos(self, glifo):
+        """Contornos em unidades da fonte, composto já montado
+        (escala, rotação e encaixe aplicados)."""
+        if glifo in self._cache:
+            return self._cache[glifo]
+        bruto = self._glifo_bruto(glifo)
+        if bruto[0] == "vazio":
+            resultado = ()
+        elif bruto[0] == "simples":
+            resultado = bruto[1]
+        else:
+            montados = []
+            acumulado = []
+            for bandeiras, componente, arg1, arg2, a, b, c, d \
+                    in bruto[1]:
+                transformados = []
+                for contorno in self.contornos(componente):
+                    novo = tuple(
+                        (a * px + b * py, c * px + d * py, na_curva)
+                        for px, py, na_curva in contorno)
+                    transformados.append(novo)
+                planos = [ponto for contorno in transformados
+                          for ponto in contorno]
+                if bandeiras & 0x0002:
+                    dx, dy = float(arg1), float(arg2)
+                else:
+                    base = acumulado[arg1]
+                    alvo = planos[arg2]
+                    dx = base[0] - alvo[0]
+                    dy = base[1] - alvo[1]
+                for contorno in transformados:
+                    deslocado = tuple(
+                        (px + dx, py + dy, na_curva)
+                        for px, py, na_curva in contorno)
+                    montados.append(deslocado)
+                    acumulado.extend(deslocado)
+            resultado = tuple(montados)
+        self._cache[glifo] = resultado
+        return resultado
+    def __eq__(self, outro):
+        return isinstance(outro, FonteValor) and \
+            self.octetos == outro.octetos
+    def __hash__(self):
+        return hash(("Fonte", self.octetos))
+
+def _fonte_de(octetos):
+    try:
+        return certo(FonteValor(octetos))
+    except _FonteInvalida as e:
+        return erro_v(variante("ErroDeFonte", e.variante, e.detalhe))
+
+def _achata_contorno(contorno, cursor, y, escala):
+    """Contorno quadrático -> polígono em pontos de tela.
+    Curva vira 16 segmentos fixos, mesma conta nos motores."""
+    pontos = [(cursor + px * escala, y - py * escala, na_curva)
+              for px, py, na_curva in contorno]
+    if not pontos:
+        return ()
+    if pontos[0][2]:
+        comeco = pontos[0]
+        resto = pontos[1:]
+    elif pontos[-1][2]:
+        comeco = pontos[-1]
+        resto = pontos[:-1]
+    else:
+        comeco = ((pontos[0][0] + pontos[-1][0]) / 2.0,
+                  (pontos[0][1] + pontos[-1][1]) / 2.0, True)
+        resto = pontos
+    poligono = [(comeco[0], comeco[1])]
+    atual = comeco
+    i = 0
+    while i < len(resto):
+        ponto = resto[i]
+        if ponto[2]:
+            poligono.append((ponto[0], ponto[1]))
+            atual = ponto
+            i += 1
+        else:
+            seguinte = resto[i + 1] if i + 1 < len(resto) else comeco
+            if seguinte[2]:
+                destino = seguinte
+                i += 2
+            else:
+                destino = ((ponto[0] + seguinte[0]) / 2.0,
+                           (ponto[1] + seguinte[1]) / 2.0, True)
+                i += 1
+            for passo in range(1, 17):
+                t = passo / 16.0
+                u = 1.0 - t
+                poligono.append((
+                    u * u * atual[0] + 2.0 * u * t * ponto[0] +
+                    t * t * destino[0],
+                    u * u * atual[1] + 2.0 * u * t * ponto[1] +
+                    t * t * destino[1]))
+            atual = destino
+    return tuple(poligono)
+
+def _imagem_texto_fonte(imagem, fonte, texto, x, y, tamanho, cor):
+    """(x, y) é a origem da linha de base; tamanho é o corpo
+    (em) em pontos. Cobertura 4x4 pela regra nonzero, unida
+    por máscara de subamostras na cadeia inteira."""
+    if imagem.largura == 0 or cor.alfa == 0 or not texto or \
+            not _finito(x, y, tamanho) or tamanho <= 0.0:
+        return imagem
+    escala = tamanho / fonte.unidades_por_em
+    poligonos = []
+    cursor = x
+    for caractere in texto:
+        glifo = fonte.glifo_de(ord(caractere))
+        for contorno in fonte.contornos(glifo):
+            poligono = _achata_contorno(contorno, cursor, y, escala)
+            if len(poligono) >= 2:
+                poligonos.append(poligono)
+        cursor += fonte.avanco(glifo) * escala
+    if not poligonos:
+        return imagem
+    x0 = min(p[0] for poligono in poligonos for p in poligono)
+    x1 = max(p[0] for poligono in poligonos for p in poligono)
+    y0 = min(p[1] for poligono in poligonos for p in poligono)
+    y1 = max(p[1] for poligono in poligonos for p in poligono)
+    if not _finito(x0, x1, y0, y1):
+        return imagem
+    px0 = max(0, int(math.floor(x0)))
+    py0 = max(0, int(math.floor(y0)))
+    px1 = min(imagem.largura, int(math.ceil(x1)))
+    py1 = min(imagem.altura, int(math.ceil(y1)))
+    if px0 >= px1 or py0 >= py1:
+        return imagem
+    largura_caixa = px1 - px0
+    mascara = [0] * (largura_caixa * (py1 - py0))
+    # cruzamentos por sublinha global k: ys = (k + 0,5) / 4
+    cruzamentos = {}
+    for poligono in poligonos:
+        for i in range(len(poligono)):
+            ex1, ey1 = poligono[i]
+            ex2, ey2 = poligono[(i + 1) % len(poligono)]
+            if ey1 == ey2:
+                continue
+            direcao = 1 if ey2 > ey1 else -1
+            menor = ey1 if ey1 < ey2 else ey2
+            maior = ey2 if ey1 < ey2 else ey1
+            k0 = int(math.ceil(4.0 * menor - 0.5))
+            k1 = int(math.ceil(4.0 * maior - 0.5)) - 1
+            if k0 < py0 * 4:
+                k0 = py0 * 4
+            if k1 > py1 * 4 - 1:
+                k1 = py1 * 4 - 1
+            for k in range(k0, k1 + 1):
+                ys = (k + 0.5) / 4.0
+                xc = ex1 + (ys - ey1) * (ex2 - ex1) / (ey2 - ey1)
+                cruzamentos.setdefault(k, []).append((xc, direcao))
+    for k, lista in cruzamentos.items():
+        lista.sort()
+        py = k // 4
+        sy = k % 4
+        enrolamento = 0
+        anterior = None
+        for xc, direcao in lista:
+            if anterior is not None and enrolamento != 0 and \
+                    xc > anterior:
+                inicio = max(px0, int(math.floor(anterior)))
+                fim = min(px1, int(math.ceil(xc)))
+                for px in range(inicio, fim):
+                    bits = 0
+                    for sx in range(4):
+                        xs = px + (sx + 0.5) / 4.0
+                        if anterior <= xs < xc:
+                            bits |= 1 << sx
+                    if bits:
+                        mascara[(py - py0) * largura_caixa +
+                                (px - px0)] |= bits << (sy * 4)
+            enrolamento += direcao
+            anterior = xc
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    for py in range(py0, py1):
+        for px in range(px0, px1):
+            bits = mascara[(py - py0) * largura_caixa + (px - px0)]
+            if bits:
+                _pinta_pixel(dados, imagem.largura, px, py, cor,
+                             bin(bits).count("1") / 16.0)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+def _distancia_arredondado(centro_x, centro_y, x, y, largura,
+                           altura, raio):
+    qx = abs(centro_x - (x + largura / 2.0)) - \
+        (largura / 2.0 - raio)
+    qy = abs(centro_y - (y + altura / 2.0)) - \
+        (altura / 2.0 - raio)
+    ax = qx if qx > 0.0 else 0.0
+    ay = qy if qy > 0.0 else 0.0
+    return math.sqrt(ax * ax + ay * ay) + \
+        min(max(qx, qy), 0.0) - raio
+
+def _raio_preso(raio, largura, altura):
+    if not math.isfinite(raio) or raio < 0.0:
+        return 0.0
+    return min(raio, largura / 2.0, altura / 2.0)
+
+def _pinta_arredondado(dados, imagem, x, y, largura, altura,
+                       raio, cor):
+    px0 = max(0, int(math.floor(x - 1.0)))
+    py0 = max(0, int(math.floor(y - 1.0)))
+    px1 = min(imagem.largura, int(math.ceil(x + largura + 1.0)))
+    py1 = min(imagem.altura, int(math.ceil(y + altura + 1.0)))
+    for py in range(py0, py1):
+        for px in range(px0, px1):
+            distancia = _distancia_arredondado(
+                px + 0.5, py + 0.5, x, y, largura, altura, raio)
+            valor = 0.5 - distancia
+            if valor > 0.0:
+                _pinta_pixel(dados, imagem.largura, px, py, cor,
+                             1.0 if valor > 1.0 else valor)
+
+def _imagem_retangulo_arredondado(imagem, x, y, largura, altura,
+                                  raio, cor):
+    if imagem.largura == 0 or cor.alfa == 0 or \
+            not _finito(x, y, largura, altura) or \
+            largura <= 0.0 or altura <= 0.0:
+        return imagem
+    raio = _raio_preso(raio, largura, altura)
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    _pinta_arredondado(dados, imagem, x, y, largura, altura,
+                       raio, cor)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+def _imagem_cartao(imagem, x, y, largura, altura, raio, cor,
+                   sombra):
+    """Cartão arredondado com sombra suave deslocada para
+    baixo: deslocamento max(2, 0,4·raio) e queda suave da
+    cobertura pela distância à forma (passo suave sobre
+    max(3, 0,6·raio)), sem convolução. A cor da sombra manda
+    no alfa: sombra transparente é cartão sem sombra."""
+    if imagem.largura == 0 or \
+            not _finito(x, y, largura, altura) or \
+            largura <= 0.0 or altura <= 0.0:
+        return imagem
+    raio = _raio_preso(raio, largura, altura)
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    if sombra.alfa > 0:
+        suavidade = max(3.0, raio * 0.6)
+        deslocamento = max(2.0, raio * 0.4)
+        sy = y + deslocamento
+        px0 = max(0, int(math.floor(x - suavidade - 1.0)))
+        py0 = max(0, int(math.floor(sy - suavidade - 1.0)))
+        px1 = min(imagem.largura, int(math.ceil(
+            x + largura + suavidade + 1.0)))
+        py1 = min(imagem.altura, int(math.ceil(
+            sy + altura + suavidade + 1.0)))
+        for py in range(py0, py1):
+            for px in range(px0, px1):
+                distancia = _distancia_arredondado(
+                    px + 0.5, py + 0.5, x, sy, largura, altura,
+                    raio)
+                parte = 0.5 - distancia / (2.0 * suavidade)
+                if parte <= 0.0:
+                    continue
+                if parte > 1.0:
+                    parte = 1.0
+                valor = parte * parte * (3.0 - 2.0 * parte)
+                _pinta_pixel(dados, imagem.largura, px, py,
+                             sombra, valor)
+    if cor.alfa > 0:
+        _pinta_arredondado(dados, imagem, x, y, largura, altura,
+                           raio, cor)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+def _imagem_gradiente_vertical(imagem, cor_cima, cor_baixo):
+    """Preenche a imagem inteira de cima para baixo,
+    compondo sobre o que já está (cor opaca substitui)."""
+    if imagem.largura == 0:
+        return imagem
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    for py in range(imagem.altura):
+        parte = py / (imagem.altura - 1) \
+            if imagem.altura > 1 else 0.0
+        cor = cor_cima.interpolar(cor_baixo, parte)
+        if cor.alfa == 255:
+            inicio = py * imagem.largura * 4
+            dados[inicio:inicio + imagem.largura * 4] = \
+                bytes(cor.canais()) * imagem.largura
+        elif cor.alfa > 0:
+            for px in range(imagem.largura):
+                _pinta_pixel(dados, imagem.largura, px, py, cor,
+                             1.0)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+def _imagem_gradiente_retangulo(imagem, x, y, largura, altura,
+                                cor_cima, cor_baixo):
+    if imagem.largura == 0 or \
+            not _finito(x, y, largura, altura) or \
+            largura <= 0.0 or altura <= 0.0:
+        return imagem
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    px0 = max(0, int(math.floor(x - 1.0)))
+    py0 = max(0, int(math.floor(y - 1.0)))
+    px1 = min(imagem.largura, int(math.ceil(x + largura + 1.0)))
+    py1 = min(imagem.altura, int(math.ceil(y + altura + 1.0)))
+    for py in range(py0, py1):
+        centro_y = py + 0.5
+        parte = (centro_y - y) / altura
+        parte = 0.0 if parte < 0.0 else \
+            1.0 if parte > 1.0 else parte
+        cor = cor_cima.interpolar(cor_baixo, parte)
+        if cor.alfa == 0:
+            continue
+        for px in range(px0, px1):
+            centro_x = px + 0.5
+            borda = min(centro_x - x, x + largura - centro_x,
+                        centro_y - y, y + altura - centro_y)
+            valor = borda + 0.5
+            if valor > 0.0:
+                _pinta_pixel(dados, imagem.largura, px, py, cor,
+                             1.0 if valor > 1.0 else valor)
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
+def _imagem_transicionar(imagem, outra, parte):
+    """Mistura cruzada ponto a ponto: parte 0 é esta imagem,
+    parte 1 é a outra; fora da outra vale transparente, então
+    quadro menor desvanece na borda. Parte presa a [0, 1]."""
+    parte = _parte_presas(parte)
+    if imagem.largura == 0 or parte == 0.0:
+        return imagem
+    if parte == 1.0 and outra.largura == imagem.largura and \
+            outra.altura == imagem.altura and \
+            not isinstance(imagem.dados, bytearray):
+        return outra
+    em_lote = isinstance(imagem.dados, bytearray)
+    dados = imagem.dados if em_lote else bytearray(imagem.dados)
+    for py in range(imagem.altura):
+        for px in range(imagem.largura):
+            base = imagem.em(px, py)
+            frente = outra.em(px, py) \
+                if outra.dentro(px, py) else CorValor(0, 0, 0, 0)
+            i = (py * imagem.largura + px) * 4
+            dados[i:i + 4] = bytes(
+                base.interpolar(frente, parte).canais())
+    return ImagemValor(imagem.largura, imagem.altura,
+                       dados if em_lote else bytes(dados))
+
 def _imagem_para_png(imagem):
     """PNG 8 bits RGBA (tipo de cor 6), filtro nenhum por linha,
     DEFLATE em formato zlib (RFC 1950) nível 6. Imagem vazia
@@ -4637,8 +9307,34 @@ def mostra(v):
         return (f"Cena {{ formas: {len(v.formas)}, "
                 f"luzes: {len(v.luzes)} }}")
     if isinstance(v, VideoValor):
-        return (f"Vídeo {{ quadros: {len(v.quadros)}, "
+        return (f"Vídeo {{ quadros: {v.quantidade}, "
                 f"quadros_por_segundo: {v.quadros_por_segundo} }}")
+    if isinstance(v, PaginaValor):
+        return (f"Página {{ título: {mostra(v.titulo)}, "
+                f"elementos: {v.quantidade()} }}")
+    if isinstance(v, ElementoValor):
+        return f"Elemento.{v.tipo}"
+    if isinstance(v, EstiloValor):
+        return f"Estilo {{ {v.para_css()} }}"
+    if isinstance(v, InteracaoValor):
+        return f"Interação.{v.tipo}"
+    if isinstance(v, ConsultaValor):
+        return "Consulta { " + v.para_texto() + " }"
+    if isinstance(v, PedidoValor):
+        return f"PedidoDoServiço {{ {v.metodo} {v.caminho} }}"
+    if isinstance(v, RespostaValor):
+        return f"RespostaDoServiço {{ estado: {v.estado} }}"
+    if isinstance(v, RotaValor):
+        return f"RotaDoServiço.{v.metodo}({v.caminho})"
+    if isinstance(v, ServicoValor):
+        return f"ServiçoDeRede {{ rotas: {len(v.rotas)} }}"
+    if isinstance(v, JogoValor):
+        return (f"Jogo {{ título: {v.titulo}, "
+                f"alvos: {v.alvos}, segundos: {v.segundos} }}")
+    if isinstance(v, FonteValor):
+        return (f"Fonte {{ quantidade_glifos: "
+                f"{v.quantidade_glifos}, unidades_por_em: "
+                f"{v.unidades_por_em} }}")
     if isinstance(v, BibliotecaEstrangeiraValor):
         return f"BibliotecaEstrangeira {{ nome: {v.nome} }}"
     if isinstance(v, FuncaoEstrangeiraValor):
@@ -4688,6 +9384,14 @@ def iguais(a, b):
                       MaterialValor, MontadorValor, Ponto3Valor, Vetor3Valor,
                       TexturaValor, SuperficieValor, FormaValor,
                       Luz3Valor, CameraValor, CenaValor, VideoValor,
+                      FonteValor, PaginaValor, ElementoValor,
+                      EstiloValor, InteracaoValor, ConsultaValor,
+                           PedidoValor, RespostaValor, RotaValor,
+                           ServicoValor, JogoValor,
+                           MontadorVideoValor,
+                      PedidoValor, RespostaValor, RotaValor,
+                      ServicoValor, JogoValor,
+                      MontadorVideoValor,
                       BibliotecaEstrangeiraValor,
                       FuncaoEstrangeiraValor,
                       ValorEstrangeiroValor)) or \
@@ -4698,6 +9402,8 @@ def iguais(a, b):
                            MaterialValor, MontadorValor, Ponto3Valor, Vetor3Valor,
                            TexturaValor, SuperficieValor, FormaValor,
                            Luz3Valor, CameraValor, CenaValor, VideoValor,
+                           FonteValor, PaginaValor, ElementoValor,
+                           EstiloValor, InteracaoValor, ConsultaValor,
                            BibliotecaEstrangeiraValor,
                            FuncaoEstrangeiraValor,
                            ValorEstrangeiroValor)):
@@ -5664,6 +10370,25 @@ class Interpretador:
         if nome == "texto":
             return _imagem_texto(valor, a[0], a[1], a[2], a[3],
                                  a[4])
+        if nome == "texto_vetorial":
+            return _imagem_texto_vetorial(
+                valor, a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+        if nome == "texto_fonte":
+            return _imagem_texto_fonte(
+                valor, a[0], a[1], a[2], a[3], a[4], a[5])
+        if nome == "gradiente_vertical":
+            return _imagem_gradiente_vertical(valor, a[0], a[1])
+        if nome == "gradiente_retângulo":
+            return _imagem_gradiente_retangulo(
+                valor, a[0], a[1], a[2], a[3], a[4], a[5])
+        if nome == "retângulo_arredondado":
+            return _imagem_retangulo_arredondado(
+                valor, a[0], a[1], a[2], a[3], a[4], a[5])
+        if nome == "cartão":
+            return _imagem_cartao(
+                valor, a[0], a[1], a[2], a[3], a[4], a[5], a[6])
+        if nome == "transicionar":
+            return _imagem_transicionar(valor, a[0], a[1])
         if nome == "para_grade":
             return GradeValor(
                 valor.largura, valor.altura,
@@ -5697,11 +10422,83 @@ class Interpretador:
         args = lambda: [self.expressao(a, ambiente, modulo) for a in args_no]
         if base[0] == "nome" and base[3][:1].isupper() and \
            base[3] not in ambiente and base[3] not in modulo.constantes:
-            return self.metodo_de_tipo(base[3], nome, args())
+            return self.metodo_de_tipo(base[3], nome, args(), modulo)
         valor = self.expressao(base, ambiente, modulo)
         a = args()
+        if nome in ("para_json","para_xml","para_yaml",
+                    "consultar","consultar_texto",
+                    "consultar_com_variáveis"):
+            tipo_base = modulo.tipos_de_metodo.get(id(no))
+            if tipo_base is None:
+                raise AssertionError(
+                    f"tipo do receptor de {nome} não anotado")
+            if nome.startswith("para_"):
+                return _codifica_dado(valor, tipo_base, modulo,
+                                      nome[5:])
+            if nome == "consultar":
+                return _executa_consulta(valor, tipo_base, a[0],
+                                         modulo)
+            if nome == "consultar_com_variáveis":
+                return _executa_consulta(valor, tipo_base, a[0],
+                                         modulo, dict(a[1]))
+            try:
+                selecoes = _analisa_consulta(a[0])
+            except _ConsultaFalha as f:
+                return erro_v(variante("ErroDeConsulta",
+                                       f.variante, f.detalhe))
+            return _executa_consulta(valor, tipo_base, selecoes,
+                                     modulo)
+        if isinstance(valor, ConsultaValor):
+            if nome == "para_texto": return valor.para_texto()
+            if nome == "nome": return valor.nome or valor.quando
+        if isinstance(valor, JogoValor):
+            if nome == "com_cores":
+                return valor._copia(fundo=a[0], jogador=a[1],
+                                    alvo=a[2])
+            if nome == "com_velocidade":
+                return valor._copia(velocidade=a[0])
+            if nome == "título": return valor.titulo
+            if nome == "largura": return valor.largura
+            if nome == "altura": return valor.altura
+            if nome == "alvos": return valor.alvos
+            if nome == "segundos": return valor.segundos
+        if isinstance(valor, PedidoValor):
+            if nome == "método": return valor.metodo
+            if nome == "caminho": return valor.caminho
+            if nome == "corpo": return valor.corpo
+            if nome == "consulta":
+                return algum(valor.consulta[a[0]]) \
+                    if a[0] in valor.consulta else NENHUM
+            if nome == "parâmetro":
+                return algum(valor.parametros[a[0]]) \
+                    if a[0] in valor.parametros else NENHUM
+            if nome == "cabeçalho":
+                chave = a[0].lower()
+                return algum(valor.cabecalhos[chave]) \
+                    if chave in valor.cabecalhos else NENHUM
+            if nome == "com_consulta":
+                return valor._copia(consulta=dict(a[0]))
+            if nome == "com_cabeçalho":
+                cabecalhos = dict(valor.cabecalhos)
+                cabecalhos[a[0].lower()] = a[1]
+                return valor._copia(cabecalhos=cabecalhos)
+        if isinstance(valor, RespostaValor):
+            if nome == "estado": return valor.estado
+            if nome == "corpo": return valor.corpo
+            if nome == "tipo_de_conteúdo":
+                return valor.tipo_conteudo
+            if nome == "com_cabeçalho":
+                return valor.com_cabecalho(a[0], a[1])
+        if isinstance(valor, RotaValor):
+            if nome == "método": return valor.metodo
+            if nome == "caminho": return valor.caminho
+        if isinstance(valor, ServicoValor):
+            if nome == "atender":
+                return self.atender_servico(valor, a[0], modulo)
+            if nome == "quantidade_rotas":
+                return len(valor.rotas)
         if isinstance(valor, Capacidade):
-            return self.metodo_capacidade(valor, nome, a)
+            return self.metodo_capacidade(valor, nome, a, modulo)
         if isinstance(valor, str):
             if nome == "quantidade": return len(valor)
             if nome == "está_vazio": return valor == ""
@@ -5993,19 +10790,77 @@ class Interpretador:
             if nome == "quantidade_luzes": return len(valor.luzes)
             if nome == "renderizar":
                 return _cena_renderizar(valor, a[0], a[1], a[2], a[3])
+        if isinstance(valor, FonteValor):
+            if nome == "largura":
+                return valor.largura(a[0], a[1])
+            if nome in ("ascendente", "descendente",
+                        "altura_linha"):
+                if not math.isfinite(a[0]) or a[0] <= 0.0:
+                    return 0.0
+                escala = a[0] / valor.unidades_por_em
+                if nome == "ascendente":
+                    return valor.ascendente_unidades * escala
+                if nome == "descendente":
+                    return -valor.descendente_unidades * escala
+                return (valor.ascendente_unidades -
+                        valor.descendente_unidades +
+                        valor.linha_unidades) * escala
+            if nome == "quantidade_glifos":
+                return valor.quantidade_glifos
+            if nome == "unidades_por_em":
+                return valor.unidades_por_em
+            if nome == "selo":
+                return _selo_octetos(valor.octetos)
+        if isinstance(valor, MontadorVideoValor):
+            if nome == "acrescentar":
+                valor.acrescentar_camada(a[0]); return UNIDADE
+            if nome == "acrescentar_quadro":
+                valor._guarda(a[0]); return UNIDADE
+            if nome == "quantidade_quadros":
+                return len(valor.partes)
+            if nome == "largura": return valor.fundo.largura
+            if nome == "altura": return valor.fundo.altura
+            if nome == "congelar": return valor.congelar()
         if isinstance(valor, VideoValor):
             if nome == "quantidade_quadros":
-                return len(valor.quadros)
+                return valor.quantidade
             if nome == "largura": return valor.largura
             if nome == "altura": return valor.altura
             if nome == "duração":
-                return len(valor.quadros) / \
+                return valor.quantidade / \
                     valor.quadros_por_segundo
             if nome == "quadro":
-                return algum(valor.quadros[a[0]]) \
-                    if 0 <= a[0] < len(valor.quadros) else NENHUM
+                return algum(valor.quadro_em(a[0])) \
+                    if 0 <= a[0] < valor.quantidade else NENHUM
             if nome == "para_gif":
                 return _video_para_gif(valor)
+        if isinstance(valor, PaginaValor):
+            if nome == "com_estilo":
+                return valor._copia(estilos=valor.estilos + ((a[0], a[1]),))
+            if nome == "com_interação":
+                return valor._copia(interacoes=valor.interacoes + (a[0],))
+            if nome == "com_tema":
+                return valor._copia(tema=(a[0], a[1], a[2]))
+            if nome == "para_html": return valor.para_html()
+            if nome == "para_css": return valor.para_css()
+            if nome == "para_javascript": return valor.para_javascript()
+            if nome == "título": return valor.titulo
+            if nome == "quantidade_elementos": return valor.quantidade()
+        if isinstance(valor, ElementoValor):
+            if nome == "com_classe":
+                return valor._copia(classes=valor.classes + (a[0],))
+            if nome == "com_identificador":
+                return valor._copia(identificador=a[0])
+            if nome == "com_estilo":
+                return valor._copia(estilo=EstiloValor(
+                    valor.estilo.declaracoes + a[0].declaracoes))
+            if nome == "para_html": return valor.para_html()
+            if nome == "quantidade_elementos": return valor.quantidade()
+        if isinstance(valor, EstiloValor):
+            if nome == "com_declaracao": return valor.com(a[0], a[1])
+            if nome == "para_css": return valor.para_css()
+        if isinstance(valor, InteracaoValor):
+            if nome == "para_javascript": return valor.para_javascript()
         if isinstance(valor, tuple) and not (valor and valor[0] in
                 ("variante", "registro", "distinto")):
             if nome == "quantidade": return len(valor)
@@ -6213,6 +11068,19 @@ class Interpretador:
                 if math.isnan(valor): return math.nan
                 parte = min(1.0, max(0.0, valor))
                 return parte * parte * (3.0 - 2.0 * parte)
+            if nome in ("suavizar_entrada", "suavizar_saída",
+                        "suavizar_entrada_saída"):
+                if math.isnan(valor): return math.nan
+                parte = min(1.0, max(0.0, valor))
+                if nome == "suavizar_entrada":
+                    return parte * parte * parte
+                if nome == "suavizar_saída":
+                    resto = 1.0 - parte
+                    return 1.0 - resto * resto * resto
+                if parte < 0.5:
+                    return 4.0 * parte * parte * parte
+                resto = -2.0 * parte + 2.0
+                return 1.0 - resto * resto * resto / 2.0
             if nome == "para_inteiro":
                 if math.isnan(valor):
                     return erro_v(variante("ErroDeConta",
@@ -6303,9 +11171,51 @@ class Interpretador:
                 return int((valor - a[0]).total_seconds())
         if nome == "em_segundos": return valor
         raise AssertionError(f"método não implementado {nome}")
-    def metodo_de_tipo(self, tipo_nome, nome, a):
+    def metodo_de_tipo(self, tipo_nome, nome, a, modulo=None):
+        if nome in ("de_json", "de_xml", "de_yaml"):
+            if modulo is not None and \
+                    _corpo_tipo_modulo(modulo, tipo_nome) is not None:
+                alvo = ("usuario", tipo_nome)
+            else:
+                alvo = T(tipo_nome)
+            return _decodifica_dado(a[0], alvo, modulo, nome[3:])
+        if tipo_nome == "Consulta":
+            if nome == "campo":
+                return ConsultaValor(a[0])
+            if nome == "campo_com":
+                return ConsultaValor(a[0], filhos=tuple(a[1]))
+            if nome == "quando":
+                return ConsultaValor(filhos=tuple(a[1]),
+                                     quando=a[0])
+            if nome == "analisar":
+                try:
+                    return certo(tuple(_analisa_consulta(a[0])))
+                except _ConsultaFalha as f:
+                    return erro_v(variante("ErroDeConsulta",
+                                           f.variante, f.detalhe))
+        if tipo_nome == "PedidoDoServiço" and nome == "de":
+            return PedidoValor(a[0], a[1], a[2])
+        if tipo_nome == "RespostaDoServiço":
+            if nome == "json":
+                return RespostaValor(
+                    a[0], a[1], "application/json; charset=utf-8")
+            if nome == "texto":
+                return RespostaValor(
+                    a[0], a[1], "text/plain; charset=utf-8")
+            if nome == "página":
+                return RespostaValor(
+                    200, a[0].para_html(),
+                    "text/html; charset=utf-8")
+            if nome == "erro":
+                return _resposta_erro_json(a[0], a[1])
+        if tipo_nome == "RotaDoServiço" and nome in (
+                "obter","enviar","substituir","apagar","corrigir"):
+            return RotaValor(nome, a[0], a[1])
+        if tipo_nome == "ServiçoDeRede" and nome == "de":
+            return ServicoValor(tuple(a[0]))
         if nome in ("falsa", "falso", "falsos") and tipo_nome in CAPACIDADES:
             dados = a[0] if a else None
+            if tipo_nome == "Servidor": dados = "falso"
             if tipo_nome == "EscritaDeArquivos": dados = {}
             if tipo_nome == "Diário": dados = "falso"
             if tipo_nome == "Aleatório": dados = GeradorAleatorio(a[0])
@@ -6421,6 +11331,9 @@ class Interpretador:
                                           0.0, 0.0)
         if tipo_nome == "Imagem" and nome == "criar":
             return _imagem_criar(a[0], a[1], a[2])
+        if tipo_nome == "Imagem" and \
+                nome == "largura_texto_vetorial":
+            return _largura_texto_vetorial(a[0], a[1], a[2])
         if tipo_nome == "Imagem" and nome == "de_grade":
             grade = a[0]
             dados = bytearray()
@@ -6530,6 +11443,70 @@ class Interpretador:
             return CenaValor(a[0])
         if tipo_nome == "Vídeo" and nome == "de":
             return VideoValor(a[0], a[1])
+        if tipo_nome == "Vídeo" and nome == "montador":
+            return MontadorVideoValor(a[0], a[1])
+        if tipo_nome == "Vídeo" and nome == "renderizar":
+            return _video_renderizar(self, a[0], a[1], a[2],
+                                     modulo)
+        if tipo_nome == "Fonte" and nome == "de":
+            return _fonte_de(a[0])
+        # fatia web (7.16)
+        if tipo_nome == "Página" and nome == "de":
+            return PaginaValor(a[0], a[1], a[2])
+        if tipo_nome == "Elemento":
+            if nome == "título":
+                return ElementoValor("título", a[1], nivel=a[0])
+            if nome == "parágrafo":
+                return ElementoValor("parágrafo", a[0])
+            if nome == "ligação":
+                return ElementoValor("ligação", a[0], a[1])
+            if nome == "botão":
+                return ElementoValor("botão", a[0], a[1])
+            if nome == "imagem":
+                return ElementoValor("imagem", a[0], a[1])
+            if nome == "lista":
+                return ElementoValor(
+                    "lista", filhos=tuple(
+                        ElementoValor("texto", item) for item in a[0]))
+            if nome == "cartão":
+                return ElementoValor("cartão", a[0], a[1])
+            if nome in ("cabeçalho", "navegação",
+                        "conteúdo_principal", "rodapé"):
+                return ElementoValor(nome, filhos=a[0])
+            if nome in ("seção", "formulário"):
+                return ElementoValor(nome, a[0], filhos=a[1])
+            if nome == "campo":
+                return ElementoValor(
+                    "campo", a[0], a[2],
+                    filhos=(ElementoValor("texto", a[1]),))
+            if nome == "área_de_texto":
+                return ElementoValor("área_de_texto", a[0], a[1])
+            if nome == "tela":
+                return ElementoValor("tela", a[0], a[1],
+                                     largura=a[2], altura=a[3])
+            if nome == "código":
+                return ElementoValor("código", a[0])
+            if nome == "vídeo":
+                return ElementoValor("vídeo", a[0], a[1])
+        if tipo_nome == "Estilo":
+            if nome == "vazio": return EstiloValor()
+            if nome == "de": return EstiloValor(tuple(a[0].items()))
+        if tipo_nome == "Interação":
+            if nome == "alternar_classe":
+                return InteracaoValor(nome, a[0], a[1], a[2])
+            if nome == "contador":
+                return InteracaoValor(nome, a[0], a[1], numero=a[2])
+            if nome == "mostrar_mensagem":
+                return InteracaoValor(nome, a[0], a[1], a[2])
+            if nome == "filtrar_lista":
+                return InteracaoValor(nome, a[0], a[1])
+            if nome == "alternar_tema":
+                return InteracaoValor(nome, a[0])
+            if nome == "jogo":
+                return InteracaoValor(nome, a[1], a[2], a[3],
+                                      jogo=a[0])
+        if tipo_nome == "Jogo" and nome == "coleta":
+            return JogoValor(a[0], a[1], a[2], a[3], a[4])
         if tipo_nome == "Octetos" and nome in (
                 "de_inteiro16", "de_inteiro32", "de_inteiro64"):
             tamanho = int(nome[-2:]) // 8
@@ -6729,7 +11706,34 @@ class Interpretador:
             return certo(UNIDADE)
         raise AssertionError(f"ValorEstrangeiro.{nome}")
 
-    def metodo_capacidade(self, cap, nome, a):
+    def atender_servico(self, servico, pedido, modulo):
+        """Roteamento puro (7.18): primeira rota que casa método
+        e caminho; caminho sem método é 405, sem rota é 404,
+        tratador que estoura conta é 500 — nunca queda muda."""
+        metodos_do_caminho = []
+        for rota in servico.rotas:
+            parametros = _casa_rota(rota, pedido)
+            if parametros is None:
+                continue
+            if rota.metodo != pedido.metodo:
+                if rota.metodo not in metodos_do_caminho:
+                    metodos_do_caminho.append(rota.metodo)
+                continue
+            completo = pedido._copia(parametros=parametros)
+            try:
+                return self.chama(rota.tratador, [completo],
+                                  modulo)
+            except (ContaErro, RecursionError):
+                return _resposta_erro_json(
+                    500, "erro interno do serviço")
+        if metodos_do_caminho:
+            return _resposta_erro_json(
+                405, "método não permitido neste caminho"
+                ).com_cabecalho(
+                    "Allow", ", ".join(metodos_do_caminho))
+        return _resposta_erro_json(
+            404, "rota não encontrada: " + pedido.caminho)
+    def metodo_capacidade(self, cap, nome, a, modulo=None):
         if nome == "restrita_a":
             return cap.restringe(a[0])
         erro = lambda v, caminho: erro_v(variante("ErroDeArquivo", v, caminho))
@@ -6738,6 +11742,11 @@ class Interpretador:
                 return restringir_argumentos(tuple(cap.dados or ()),
                                              a[0])
             return tuple(cap.dados or ())
+        if cap.tipo == "Servidor":
+            if cap.dados == "falso":
+                return certo(UNIDADE)
+            return _servir_http(a[0], a[1], self, modulo,
+                                nome == "servir_uma")
         if cap.tipo == "Diário":
             if cap.dados is not None:  # falso descarta
                 return UNIDADE
@@ -6804,11 +11813,11 @@ class Interpretador:
                 with urllib.request.urlopen(pedido, timeout=30) as resposta:
                     dados = resposta.read().decode("utf-8", "replace")
                     if not 200 <= resposta.status < 300:
-                        return erro_v(variante("ErroDeRede", "Resposta",
+                        return erro_v(variante("ErroDeRede", "RespostaDoServiço",
                                                resposta.status, dados))
                     return certo(dados)
             except urllib.error.HTTPError as e:
-                return erro_v(variante("ErroDeRede", "Resposta", e.code,
+                return erro_v(variante("ErroDeRede", "RespostaDoServiço", e.code,
                                        e.read().decode("utf-8", "replace")))
             except (urllib.error.URLError, OSError, ValueError) as e:
                 return erro_rede("SemResposta", f"{endereco}: {e}")
@@ -7706,9 +12715,104 @@ def gerar_contexto_das_fontes(raiz=None):
            "  segundo 1-60) guarda quadros+ritmo como valor,",
            "  quantidade_quadros/largura/altura/duração/",
            "  quadro(i); video.para_gif() codifica GIF89a na",
-           "  casa (paleta 3-3-2, pontilhamento, LZW próprio,",
-           "  mesmo byte nos motores). MP4/som/borrão de",
-           "  movimento fora nomeados.",
+           "  casa (pontilhamento, LZW próprio, diferença",
+           "  entre quadros com transparente e recorte na",
+           "  caixa do que mudou, mesmo byte nos motores).",
+           "  Vídeo rápido (7.13): Vídeo.montador(fundo, ritmo)",
+           "  congela fundo, acrescentar(camada)/",
+           "  acrescentar_quadro guardam só a diferença,",
+           "  congelar() entrega; Vídeo guarda partes, não",
+           "  quadros inteiros acumulando. Vídeo.renderizar(",
+           "  quantidade, ritmo, função(quadro) -> Imagem)",
+           "  paraleliza nos núcleos, resultado idêntico.",
+           "  MP4/som/borrão de movimento/GPU fora nomeados.",
+           "- Tipografia e movimento (fatia 21): título e",
+           "  interface usam img.texto_vetorial(texto, x, y,",
+           "  tamanho, peso, espaçamento, cor) — fonte de",
+           "  traços da casa com acento pt-BR desenhado, y é",
+           "  o topo da caixa alta, tamanho é a altura dela,",
+           "  peso 0,13 normal/0,20 pesado; medir antes com",
+           "  Imagem.largura_texto_vetorial(texto, tamanho,",
+           "  espaçamento). texto 5x7 é só ficha miúda.",
+           "  Curvas: parte.suavizar_entrada()/suavizar_",
+           "  saída()/suavizar_entrada_saída() cúbicas presas",
+           "  em 0-1. Fundo e cartão: gradiente_vertical/",
+           "  gradiente_retângulo, retângulo_arredondado e",
+           "  cartão(x, y, largura, altura, raio, cor,",
+           "  sombra) com sombra suave; montador tem os",
+           "  mesmos comandos devolvendo Unidade. Cena troca",
+           "  com img.transicionar(outra, parte). GIF agora",
+           "  tem paleta adaptativa de 255 cores por corte",
+           "  mediano determinístico + índice 255 transparente",
+           "  da diferença entre quadros, sem cubo 3-3-2.",
+           "- Fonte verdadeira (fatia 22, 7.15): arquivo TTF",
+           "  entra como dado — octetos lidos pela capacidade",
+           "  LeituraDeArquivos, fonte = Fonte.de(octetos)",
+           "  com erro nomeado ErroDeFonte; peso é o arquivo",
+           "  (400/700/900 são três valores). Desenhar:",
+           "  img.texto_fonte(fonte, texto, x, y, tamanho,",
+           "  cor) com (x, y) na linha de base e tamanho o",
+           "  corpo (em) em pontos; medir antes com",
+           "  fonte.largura(texto, tamanho) e métricas",
+           "  fonte.ascendente/descendente/altura_linha(",
+           "  tamanho). Contorno quadrático preenchido",
+           "  nonzero, superamostragem 4x4, mesmo pixel nos",
+           "  motores/perfis; montador tem texto_fonte igual",
+           "  devolvendo Unidade. CFF/OTTO, ttcf, cmap sem",
+           "  formato 4, kerning, hinting e shaping fora",
+           "  nomeados; sem glifo usa o .notdef da fonte.",
+           "- Página web (fatia web, 7.16): página é dado —",
+           "  Página.de(título, descrição, [Elemento...]) com",
+           "  Elemento.título(nível,texto)/parágrafo/ligação/",
+           "  botão(texto,id)/imagem(alternativo,origem)/lista/",
+           "  cartão/cabeçalho/navegação/conteúdo_principal/",
+           "  seção(id,filhos)/rodapé/formulário(id,filhos)/",
+           "  campo(id,rótulo,tipo)/área_de_texto/código(texto)/",
+           "  vídeo(rótulo,origem); com_classe/",
+           "  com_estilo devolvem Elemento novo. Estilo.de(mapa)",
+           "  e estilo.com_declaracao(propriedade,valor); página.",
+           "  com_estilo(classe,estilo)/com_tema(fundo,texto,",
+           "  destaque)/com_interação(Interação...). Interação",
+           "  fechada: alternar_classe/contador/mostrar_",
+           "  mensagem/filtrar_lista/alternar_tema — sem JS",
+           "  livre nem HTML solto; texto escapado, destino",
+           "  perigoso vira #. Saída: pagina.para_html() (HTML",
+           "  semântico pt-BR + CSS responsivo + JS embutidos),",
+           "  para_css()/para_javascript() separados; escrever",
+           "  é EscritaDeArquivos. Banco fora nomeado.",
+           "- Dado tipado e consulta (fatia dados, 7.17): quem",
+           "  manda é o tipo declarado — valor.para_json/xml/yaml()",
+           "  e Tipo.de_json/xml/yaml(texto) devolvem Resultado com",
+           "  ErroDeDado nomeado e caminho ($.campo), nunca mapa",
+           "  solto. Registro é objeto de campos, variante é",
+           "  {construtor,valores}, Opcional é ausência, Resultado",
+           "  é certo/erro; Decimal exato, Inteiro 64 bits sem perda",
+           "  silenciosa, YAML subconjunto seguro (on não vira",
+           "  lógico), XML sem DOCTYPE. Consulta estilo GraphQL:",
+           "  registro.consultar_texto(\"{ nome endereço { cidade } }\")",
+           "  ou Consulta.campo/campo_com/quando + consultar;",
+           "  seleção conferida contra o tipo, resposta JSON só com",
+           "  o pedido, apelido/limite/$variável/... quando",
+           "  Construtor entram; campo desconhecido é ErroDeConsulta.",
+           "- ServiçoDeRede e API (fatia serviço, 7.18): rota/pedido/",
+           "  resposta são dado — ServiçoDeRede.de([RotaDoServiço.obter(\"/itens\", f),",
+           "  RotaDoServiço.enviar(\"/consulta\", g)]); servico.atender(pedido)",
+           "  roteia puro e testável (404/405/500 JSON da casa),",
+           "  parâmetro é segmento :nome, método é verbo português",
+           "  (obter/enviar/substituir/apagar/corrigir). RespostaDoServiço.",
+           "  json/texto/página/erro(estado, corpo). Abrir porta é",
+           "  capacidade Servidor na assinatura de principal:",
+           "  servidor.servir(porta, servico) ou servir_uma;",
+           "  Servidor.falso() só em teste. Hospedeiro liga só em",
+           "  127.0.0.1, sem TLS nesta fatia, corpo até 1 MiB.",
+           "- Jogo jogável (fatia jogo, 7.19): Elemento.tela",
+           "  (canvas acessível com rótulo) + Jogo.coleta(título,",
+           "  largura, altura, alvos, segundos), com_cores/",
+           "  com_velocidade e Interação.jogo(jogo, tela, placar,",
+           "  mensagem): coleta gerada com setas/WASD, ponteiro,",
+           "  P pausa, R reinicia; JS é saída gerada, gênero",
+           "  único, sem física/som/sprite; lógica Aprumo no",
+           "  navegador espera WASM",
            "- se é expressão e senão é obrigatório. Repetição é para",
            "  cada nome[, índice] em Lista/Intervalo/Grade (linha a",
            "  linha), com pare/continue só dentro do laço; Intervalo.de/",
@@ -7766,8 +12870,8 @@ def gerar_contexto_das_fontes(raiz=None):
     return "\n".join(out) + "\n", selo
 
 # --- contexto embutido (gerado por aprumo/gerar_contexto.py; não editar) ---
-CONTEXTO_SELO = '9d68caccb84f1e60'
-CONTEXTO_EMBUTIDO = '# Aprumo v0.1 — contexto para IA\nLinguagem em português inteiro, feita para IA escrever sem\nadivinhar. Fluência embutida na ferramenta, gerada de\nESPECIFICACAO-v0.1.md e da correspondência; divergência com\na especificação é bug da ferramenta.\nSelo das fontes: 9d68caccb84f1e60\n\n## Regras que não se adivinha\n- Capacidade é parâmetro: disco, rede, relógio, aleatório,\n  ambiente, diário e argumentos só existem se entrarem na\n  assinatura. Argumentos.lista() devolve Lista<Texto>;\n  restritos_ao_vocabulario(mapa) canonicaliza o digitado\n  (sem acento, abreviação, sinônimo do sentido ancorado)\n  ou recusa nomeando sugestão/ambiguidade.\n  Função sem capacidade é pura. Só o hospedeiro cria capacidade\n  real para principal; teste cria falsa (LeituraDeArquivos.falsa).\n- Erro esperado é valor: Resultado<T, E> (Certo/Erro) e\n  Opcional<T> (Algum/Nenhum), caso exaustivo, tente propaga.\n  Sem nulo, sem tipo qualquer, sem exceção de fluxo, sem\n  conversão implícita, sem sombreamento, nome não usado é erro.\n- Conta devolve número direto; resultado(conta) confere e\n  devolve Resultado. Decimal é 19_90 (sublinhado = vírgula),\n  milhar com ponto: 1.000_00. Magnitude é número com escala\n  em português: 64 milhões, 1_5 bilhões (concordância\n  conferida, APR006). Percentual é razão exata: 10% é\n  10/100; Decimal.analisar aceita 10%, R$ 1.500 e\n  64 milhões; para_percentual escreve escala quando\n  grande (64 milhões por cento). Dinheiro é Decimal.\n- Conta de verdade (fatia 15A): constante é função do tipo\n  Flutuante.pi()/tau()/e()/proporção_áurea()/infinito()/\n  não_número(), sem capacidade e sem aproximação digitada.\n  Método do valor: x.seno(), x.raiz_quadrada(), x.piso(),\n  x.limitar(mínimo, máximo); sem dono: Flutuante.interpolar\n  (a, b, parte) e Flutuante.passo_suave(borda0, borda1, x).\n  Domínio inválido de Flutuante devolve não-número direto\n  (raiz de negativo, log de negativo; log(0) é -infinito);\n  conversão para Inteiro/Decimal devolve Resultado.\n  Ângulo é radiano. Último bit pode mudar entre motores:\n  conformidade compara com tolerância.\n- Potência e realismo (fatia 16): Mistura é modo fechado\n  por construtor (Mistura.tela()), nunca texto; Luz.\n  direcional(direção p/ a luz, cor, intensidade) e\n  Material.de(base, rugosidade, metalicidade, relevo,\n  iridescência); Cor.sombrear(normal, vista, luz,\n  material) tem difusa/especular/Fresnel/iridescência.\n  Desenho em lote é MontadorDeImagem: img.montador(),\n  desenhar pinta no lugar e devolve Unidade (comando,\n  sem atribuição), congelar() entrega Imagem. Camada:\n  Imagem.misturar(camada, modo, opacidade), desfocar,\n  brilho, mapear_tom, vinheta, reduzir (supersampling),\n  textura_ruído, iluminar_relevo, névoa.\n- A intérprete (fatia 17): negociar produto pronto\n  estrangeiro e trazer o sentido — exceção/estado vira\n  Resultado, nulo vira Nenhum (como_ponteiro), mutação\n  mora em célula/memória e a leitura devolve versão\n  nova, recurso só pela capacidade Estrangeiras\n  (restritas_a nomes exatos, compõe interseção).\n  Assinatura declarada em português como texto:\n  "inteiro32(ponteiro,texto)"; argumento que não\n  traduz não chama. fechar() vence o bilhete de função/\n  ponteiro/célula. chamar mora na intérprete legível em\n  Aprumo por cliente; assinatura/planta mentida pode\n  quebrar o processo e não vira Resultado — fronteira\n  insegura nomeada. Callback/variádica/struct por valor/\n  C++ mangled/Python embutido fora nomeados.\n- O construtor nosso (fatia 18): cena é dado —\n  Forma.esfera/elipsoide/caixa/plano/cilindro/\n  triângulo com Superfície.de(material, textura);\n  Textura é procedural (lisa/xadrez/listras/ruído/\n  pontos) e albedo é textura × cor_base (textura\n  como declarada pede cor_base branca). Luz3.\n  pontual/direcional/ambiente, Câmera.de(posição,\n  olhar_para, cima, campo_visão) e Cena.de(fundo)\n  .com_forma/.com_luz (cena nova, antiga válida).\n  renderizar(câmera, largura, altura, amostras)\n  traça raio primário, sombra projetada por raio e\n  rebote de reflexo até dois saltos; amostras é\n  grade determinística 1–4, mesmo pixel nos dois\n  motores/perfis. Forma inválida nunca é acertada.\n  CSG/textura externa/path tracing completo/\n  cáustica/volume/animação/BVH fora nomeados.\n- Camadas das imagens (fatia 19, dados das\n  imagens de referência, cobertura simples de todas):\n  Forma.malha(vértices, triângulos por índice de\n  três em três anti-horário de fora, superfície)\n  com normal suave por vértice calculada da\n  malha; índice inválido/degenerado é ignorado.\n  Forma.grupo([formas]) é objeto reutilizável\n  definido uma vez; forma.transformada(posição,\n  rotação radianos x→y→z, escala por eixo) é\n  instância consistente dele; escala zero ou\n  não-finita nunca acerta. Material.físico(cor,\n  rugosidade, metalicidade, relevo, iridescência,\n  transmissão, subsuperfície, anisotropia) e\n  receitas Material.vidro/pele/cabelo/tecido/\n  metal_gasto(cor): vidro atravessa por Snell,\n  pele espalha e vaza, cabelo estica o brilho.\n  Luz3.área(posição, cor, intensidade, raio) é\n  janela com sombra suave por fração visível.\n  Câmera.fotográfica(posição, olhar, cima, campo,\n  abertura, foco) borra fora do plano de foco\n  (amostras > 1). Imagem.sobrepor(camada, x, y,\n  opacidade) e Imagem.texto(texto, x, y, tamanho,\n  cor) com fonte 5x7 embutida compõem o quadro.\n  Subdivisão/UV/luz global completa/interface em\n  perspectiva fora nomeados.\n- Vídeo nosso (fatia 20): quadro é função do tempo\n  escrita pelo programa, parte.suavizar() suaviza\n  entrada/saída; Vídeo.de(quadros, quadros_por_\n  segundo 1-60) guarda quadros+ritmo como valor,\n  quantidade_quadros/largura/altura/duração/\n  quadro(i); video.para_gif() codifica GIF89a na\n  casa (paleta 3-3-2, pontilhamento, LZW próprio,\n  mesmo byte nos motores). MP4/som/borrão de\n  movimento fora nomeados.\n- se é expressão e senão é obrigatório. Repetição é para\n  cada nome[, índice] em Lista/Intervalo/Grade (linha a\n  linha), com pare/continue só dentro do laço; Intervalo.de/\n  com_passo tem fim exclusivo e vazio sem erro; Grade<T> é\n  largura × altura em ordem de leitura. seja é constante,\n  variável só\n  local, coleção alterada devolve coleção nova.\n- distinto separa identidade de texto. Tipo no singular,\n  coleção no plural regular. Um nome por operação.\n- Linha é unidade de sentido: quebra por estrutura, não por\n  largura de tela. Nome pelo contexto: função declarada com\n  nome maiúsculo é função e só gera aviso APR901; convenção\n  avisa, contexto decide.\n- Comandos: aprumo verificar|formatar|testar|executar|contexto|api\n  [--json]. Diagnóstico tem código APR estável e correção.\n\n## Gramática (EBNF)\narquivo        = [ modulo ] { item } ;\nmodulo         = "módulo" nome ;\nitem           = importe | declaracao_tipo | constante | funcao | teste ;\nconstante      = [ "público" ] "seja" NOME [ ":" tipo_ref ] "=" expressao ;\nimporte        = "importe" texto_literal "{" nome_importado\n                 { "," nome_importado } "}" ;\nnome_importado = nome | Nome ;\n\ndeclaracao_tipo = [ "público" ] "tipo" Nome "=" corpo_tipo ;\ncorpo_tipo     = "registro" "{" campo { "," campo } [ "," ] "}"\n               | "variantes" "{" variante { "," variante } [ "," ] "}"\n               | "distinto" tipo_ref ;\ncampo          = nome ":" tipo_ref ;\nvariante       = Nome [ "(" tipo_ref { "," tipo_ref } ")" ] ;\n\nfuncao         = [ "público" ] "função" nome_funcao "(" [ parametros ] ")"\n                 "->" tipo_ref bloco ;\nparametros     = parametro { "," parametro } ;\nparametro      = nome ":" tipo_ref ;\n\nteste          = "teste" texto_literal bloco ;\n\nbloco          = "{" { comando } [ expressao ] "}" ;\ncomando        = "seja" nome [ ":" tipo_ref ] "=" expressao\n               | "variável" nome [ ":" tipo_ref ] "=" expressao\n               | nome "=" expressao\n               | "retorne" expressao\n               | "verifique" expressao\n               | "para" "cada" nome [ "," nome ] "em" expressao bloco\n               | "pare"\n               | "continue"\n               | expressao ;\n\nexpressao      = expressao_ou ;\nexpressao_ou   = expressao_e { "ou" expressao_e } ;\nexpressao_e    = comparacao { "e" comparacao } ;\ncomparacao     = soma [ op_comparacao soma ] ;\nsoma           = produto { ( "+" | "-" ) produto } ;\nproduto        = unario { ( "*" | "/" | "%" ) unario } ;\nunario         = [ "não" | "-" ] posfixo ;\nposfixo        = primario { "." nome [ "(" [ argumentos ] ")" ]\n                          | "com" "{" nome ":" expressao\n                              { "," nome ":" expressao } "}" } ;\nprimario       = literal\n               | nome_funcao [ "(" [ argumentos ] ")" ]\n               | Nome "{" nome ":" expressao { "," nome ":" expressao } "}"\n               | "se" expressao bloco "senão" bloco\n               | "caso" expressao "{" braco { braco } "}"\n               | "tente" expressao\n               | "resultado" "(" expressao ")"\n               | "função" "(" [ parametros ] ")" "->" tipo_ref bloco\n               | "[" [ expressao { "," expressao } ] "]"\n               | "[" expressao "=>" expressao\n                     { "," expressao "=>" expressao } "]"\n               | "(" expressao ")" ;\nbraco          = padrao "=>" ( expressao | bloco ) ;\npadrao         = literal\n               | Nome [ "(" [ padrao { "," padrao } ] ")" ]\n               | nome\n               | "_" ;\nargumentos     = expressao { "," expressao } ;\n\ntipo_ref       = Nome [ "<" tipo_ref { "," tipo_ref } ">" ]\n               | "(" [ tipo_ref { "," tipo_ref } ] ")" "->" tipo_ref ;\nnome           = identificador minusculo ;\nNome           = identificador Maiusculo ;\nnome_funcao    = nome | Nome ;\nliteral        = texto_literal | numero [ escala ] [ "%" ]\n               | "verdadeiro"\n               | "falso" | "unidade" ;\nnumero         = inteiro_literal | decimal_literal\n               | flutuante_literal ;\nescala         = "mil" | "milhão" | "milhões" | "bilhão"\n               | "bilhões" | "trilhão" | "trilhões" ;\n\n## Palavras-chave (forma canônica; entrada sem acento é\naceita e o formatador corrige)\n- módulo (entrada: modulo) — declara o módulo do arquivo\n- importe — importa nomes de outro módulo\n- tipo — declara registro, variantes ou distinto\n- registro — tipo com campos nomeados\n- variantes — tipo com alternativas fechadas\n- distinto — tipo novo sobre um tipo existente\n- função (entrada: funcao) — declara função ou função anônima\n- público (entrada: publico) — torna item visível fora do módulo\n- seja — constante local\n- variável (entrada: variavel) — variável local mutável\n- retorne — devolve valor da função\n- se — expressão condicional\n- senão (entrada: senao) — ramo obrigatório do `se\n- caso — escolha exaustiva por padrão\n- tente — propaga `Erro`/`Nenhum` para quem chamou\n- teste — bloco de teste\n- verifique — afirmação, só dentro de `teste\n- verdadeiro — literal `Lógico\n- falso — literal `Lógico\n- e — conjunção lógica, com curto-circuito\n- ou — disjunção lógica, com curto-circuito\n- não (entrada: nao) — negação lógica\n- com — cópia de registro com campo trocado\n- resultado — conta conferida: devolve `Resultado` (seção 6.3)\n- para — repetição `para cada` (fatia 15B)\n- cada — repetição `para cada` (fatia 15B)\n- em — coleção do `para cada` (fatia 15B)\n- pare — sai do `para cada` mais interno (fatia 15B)\n- continue — pula para a próxima volta do `para cada` (fatia 15B)\n- reservadas para o futuro, proibidas como nome: escopo, dispare, aguarde\n\n## Literais\n- "Olá, Bruno" : Texto — aspas duplas; escapes `\\"`, `\\\\`, `\\n`, `\\t`, `\\r`, `\\u{...}\n- 42`, `-7`, `1.000.000 : Inteiro — decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal\n- 19_90`, `1.000_00`, `-0_5 : Decimal — _` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo)\n- 10%`, `19_90%`, `64 milhões% : Decimal — percentual exato: dividido por 100 (ver abaixo)\n- 1.5e3`, `2.0` com sufixo : Flutuante — exige expoente ou sufixo `f`: `2.0f\n- verdadeiro`, `falso : Lógico — palavras-chave\n- unidade : Unidade — constante do núcleo, único valor do tipo\n- [1, 2, 3] : Lista<Inteiro> — lista literal; `[]` exige tipo pelo contexto\n- ["nome" => "Bruno"] : Mapa<Texto, Texto> — mapa literal, ao menos um par\n\n## Tipos do núcleo\n- Lógico — verdadeiro`, `falso; sem verdade implícita de outro tipo\n- Inteiro — inteiro de 64 bits com sinal; estouro nunca volta silencioso (seção 6.3)\n- Decimal — decimal exato, até 38 dígitos; dinheiro é `Decimal`, nunca `Flutuante\n- Flutuante — ponto flutuante binário de 64 bits; medida aproximada; não usar para dinheiro\n- Texto — sequência imutável de pontos de código Unicode; sempre UTF-8 válido por construção\n- Octetos — sequência imutável de octetos; dado binário sem interpretação\n- Data — instante em UTC, precisão de segundo; texto é ISO 8601 com `Z\n- Duração — intervalo de tempo em segundos inteiros; pode ser negativa\n- Unidade — só `unidade; ausência de valor útil, explícita\n- Lista<T> — sequência imutável ordenada; alterar devolve lista nova\n- Mapa<C, V> — associação imutável chave → valor; chave: `Texto`, `Inteiro` ou distinto deles\n- Conjunto<T> — coleção imutável sem repetição; elemento com igualdade definida\n- Opcional<T> — Algum(valor)` ou `Nenhum; ausência explícita; não há nulo\n- Resultado<T, E> — Certo(valor)` ou `Erro(erro); falha esperada como valor\n- Intervalo — faixa de `Inteiro` com início, fim exclusivo e passo; vazio sem erro quando o passo não anda para o fim (fatia 15B)\n- Grade<T> — grade imutável largura × altura, ordem de leitura; alterar devolve grade nova (fatia 15B)\n- Cor — cor RGBA, canal `Inteiro` 0–255; alfa reto, não pré-multiplicado (fatia 15C)\n- Parada — posição `Flutuante` + `Cor; parada de gradiente (fatia 15C)\n- Gradiente — paradas ordenadas, linear ou radial; cor_em(parte)` (fatia 15C)\n- Ponto — x`, `y` em `Flutuante; posição; `y` cresce para baixo na tela (fatia 15C)\n- Vetor — x`, `y` em `Flutuante; deslocamento, distinto de `Ponto` (fatia 15C)\n- Transformação — transformação afim 2D; compor, aplicar, inverter (fatia 15C)\n- Imagem — grade de `Cor` desenhável; desenho devolve imagem nova; `para_png()` (fatia 15C)\n- Ruído — ruído de valor 2D com semente; determinístico entre motores (fatia 15C)\n- Mistura — modo de mistura fechado por construtor; normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença (fatia 16)\n- Luz — luz direcional: direção, cor, intensidade; direção aponta da superfície para a luz (fatia 16)\n- Material — cor base, rugosidade, metalicidade, relevo, iridescência; parâmetros em [0,1] presos (fatia 16)\n- MontadorDeImagem — montador mutável local de desenho em lote; pinta no lugar; `congelar()` entrega `Imagem` (fatia 16)\n- Ponto3 — x`, `y`, `z` em `Flutuante; posição no espaço, mão direita, `y` para cima (fatia 18)\n- Vetor3 — x`, `y`, `z` em `Flutuante; deslocamento no espaço, distinto de `Ponto3` (fatia 18)\n- Textura — textura procedural fechada por construtor; lisa/xadrez/listras/ruído/pontos (fatia 18)\n- Superfície — material + textura; albedo é textura × `cor_base` (fatia 18)\n- Forma — sólido fechado por construtor; esfera/elipsoide/caixa/plano/cilindro/triângulo (fatia 18)\n- Luz3 — luz no espaço; pontual/direcional/ambiente (fatia 18)\n- Câmera — posição, olhar, cima, campo de visão; campo vertical em radianos (fatia 18)\n- Cena — cena imutável: fundo, formas, luzes; renderizar` traça raios e devolve `Imagem` (fatia 18)\n- Capacidades: Aleatório, Ambiente, Argumentos, Diário, EscritaDeArquivos, Estrangeiras, LeituraDeArquivos, Rede, Relógio\n\n## Assinaturas da biblioteca núcleo\nfunção Texto.quantidade() -> Inteiro\nfunção Texto.está_vazio() -> Lógico\nfunção Texto.aparar() -> Texto\nfunção Texto.separar(separador: Texto) -> Lista<Texto>\nfunção Texto.conter(trecho: Texto) -> Lógico\nfunção Texto.para_octetos() -> Octetos\nfunção Octetos.quantidade() -> Inteiro\nfunção Octetos.para_texto() -> Resultado<Texto, ErroDeTexto>\nfunção Octetos.de(números: Lista<Inteiro>) -> Resultado<Octetos, ErroDeTexto>\nfunção Texto.selo() -> Inteiro\nfunção Octetos.está_vazio() -> Lógico\nfunção Octetos.obter(índice: Inteiro) -> Opcional<Inteiro>\nfunção Octetos.fatiar(início: Inteiro, fim: Inteiro) -> Octetos\nfunção Octetos.concatenar(outro: Octetos) -> Octetos\nfunção Octetos.acrescentar(octeto: Inteiro) -> Resultado<Octetos, ErroDeTexto>\nfunção Octetos.repetir(quantidade: Inteiro) -> Octetos\nfunção Octetos.para_lista() -> Lista<Inteiro>\nfunção Octetos.para_hexadecimal() -> Texto\nfunção Octetos.de_hexadecimal(texto: Texto) -> Resultado<Octetos, ErroDeAnálise>\nfunção Octetos.de_inteiro16(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro32(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro64(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.para_inteiro16(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro32(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro64(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.crc32() -> Inteiro\nfunção Octetos.adler32() -> Inteiro\nfunção Octetos.comprimir() -> Octetos\nfunção Octetos.descomprimir() -> Resultado<Octetos, ErroDeCompressão>\nfunção Octetos.selo() -> Inteiro\ntipo ErroDeTexto = variantes { NãoÉUtf8, ForaDoIntervalo(Inteiro) }\ntipo ErroDeCompressão = variantes { DadosInválidos }\nfunção Lista<T>.quantidade() -> Inteiro\nfunção Lista<T>.está_vazio() -> Lógico\nfunção Lista<T>.primeiro() -> Opcional<T>\nfunção Lista<T>.último() -> Opcional<T>\nfunção Lista<T>.obter(índice: Inteiro) -> Opcional<T>\nfunção Lista<T>.conter(valor: T) -> Lógico\nfunção Lista<T>.acrescentar(valor: T) -> Lista<T>\nfunção Lista<T>.remover(valor: T) -> Lista<T>\nfunção Lista<T>.transformar<U>(f: (T) -> U) -> Lista<U>\nfunção Lista<T>.filtrar(f: (T) -> Lógico) -> Lista<T>\nfunção Lista<T>.buscar(f: (T) -> Lógico) -> Opcional<T>\nfunção Lista<T>.reduzir<U>(inicial: U, f: (U, T) -> U) -> U\nfunção Lista<T>.ordenar() -> Lista<T>\nfunção Lista<Texto>.juntar(separador: Texto) -> Texto\nfunção Lista<T>.vazia() -> Lista<T>\nfunção Lista.gerar<T>(quantidade: Inteiro, f: (Inteiro) -> T) -> Lista<T>\nfunção Lista.repetir<T>(valor: T, quantidade: Inteiro) -> Lista<T>\nfunção Lista<T>.fatiar(início: Inteiro, fim: Inteiro) -> Lista<T>\nfunção Lista<T>.inverter() -> Lista<T>\nfunção Lista<T>.concatenar(outra: Lista<T>) -> Lista<T>\nfunção Lista<T>.definir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.inserir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.remover_em(índice: Inteiro) -> Opcional<Lista<T>>\n\nfunção Intervalo.de(início: Inteiro, fim: Inteiro) -> Intervalo\nfunção Intervalo.com_passo(início: Inteiro, fim: Inteiro, passo: Inteiro) -> Intervalo\nfunção Intervalo.início() -> Inteiro\nfunção Intervalo.fim() -> Inteiro\nfunção Intervalo.passo() -> Inteiro\nfunção Intervalo.quantidade() -> Inteiro\nfunção Intervalo.está_vazio() -> Lógico\nfunção Intervalo.conter(valor: Inteiro) -> Lógico\nfunção Intervalo.primeiro() -> Opcional<Inteiro>\nfunção Intervalo.último() -> Opcional<Inteiro>\nfunção Intervalo.para_lista() -> Lista<Inteiro>\nfunção Intervalo.transformar<U>(f: (Inteiro) -> U) -> Lista<U>\nfunção Intervalo.filtrar(f: (Inteiro) -> Lógico) -> Lista<Inteiro>\nfunção Intervalo.reduzir<U>(inicial: U, f: (U, Inteiro) -> U) -> U\n\nfunção Grade.criar<T>(largura: Inteiro, altura: Inteiro, valor: T) -> Grade<T>\nfunção Grade.gerar<T>(largura: Inteiro, altura: Inteiro, f: (Inteiro, Inteiro) -> T) -> Grade<T>\nfunção Grade<T>.largura() -> Inteiro\nfunção Grade<T>.altura() -> Inteiro\nfunção Grade<T>.quantidade() -> Inteiro\nfunção Grade<T>.está_vazio() -> Lógico\nfunção Grade<T>.obter(x: Inteiro, y: Inteiro) -> Opcional<T>\nfunção Grade<T>.definir(x: Inteiro, y: Inteiro, valor: T) -> Opcional<Grade<T>>\nfunção Grade<T>.transformar<U>(f: (T) -> U) -> Grade<U>\nfunção Grade<T>.vizinhos(x: Inteiro, y: Inteiro) -> Lista<T>\nfunção Grade<T>.para_lista() -> Lista<T>\n\nfunção Mapa<C, V>.quantidade() -> Inteiro\nfunção Mapa<C, V>.está_vazio() -> Lógico\nfunção Mapa<C, V>.obter(chave: C) -> Opcional<V>\nfunção Mapa<C, V>.conter(chave: C) -> Lógico\nfunção Mapa<C, V>.definir(chave: C, valor: V) -> Mapa<C, V>\nfunção Mapa<C, V>.remover(chave: C) -> Mapa<C, V>\nfunção Mapa<C, V>.chaves() -> Lista<C>\nfunção Mapa<C, V>.valores() -> Lista<V>\nfunção Mapa<C, V>.vazio() -> Mapa<C, V>\n\nfunção Conjunto<T>.quantidade() -> Inteiro\nfunção Conjunto<T>.está_vazio() -> Lógico\nfunção Conjunto<T>.conter(valor: T) -> Lógico\nfunção Conjunto<T>.acrescentar(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.remover(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.para_lista() -> Lista<T>\nfunção Conjunto.de<T>(valores: Lista<T>) -> Conjunto<T>\nfunção Conjunto<T>.vazio() -> Conjunto<T>\nfunção Inteiro.para_texto() -> Texto\nfunção Decimal.para_texto() -> Texto\nfunção Decimal.para_percentual() -> Texto\nfunção Flutuante.para_texto() -> Texto\nfunção Lógico.para_texto() -> Texto\nfunção Data.para_texto() -> Texto\nfunção Inteiro.para_decimal() -> Decimal\nfunção Inteiro.para_flutuante() -> Flutuante\nfunção Decimal.para_flutuante() -> Flutuante\nfunção Decimal.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_decimal() -> Resultado<Decimal, ErroDeConta>\nfunção Inteiro.analisar(texto: Texto) -> Resultado<Inteiro, ErroDeAnálise>\nfunção Decimal.analisar(texto: Texto) -> Resultado<Decimal, ErroDeAnálise>\nfunção Flutuante.analisar(texto: Texto) -> Resultado<Flutuante, ErroDeAnálise>\nfunção Flutuante.pi() -> Flutuante\nfunção Flutuante.tau() -> Flutuante\nfunção Flutuante.e() -> Flutuante\nfunção Flutuante.proporção_áurea() -> Flutuante\nfunção Flutuante.infinito() -> Flutuante\nfunção Flutuante.não_número() -> Flutuante\nfunção Flutuante.interpolar(a: Flutuante, b: Flutuante, parte: Flutuante) -> Flutuante\nfunção Flutuante.passo_suave(borda0: Flutuante, borda1: Flutuante, x: Flutuante) -> Flutuante\nfunção Flutuante.seno() -> Flutuante\nfunção Flutuante.cosseno() -> Flutuante\nfunção Flutuante.tangente() -> Flutuante\nfunção Flutuante.arco_seno() -> Flutuante\nfunção Flutuante.arco_cosseno() -> Flutuante\nfunção Flutuante.arco_tangente() -> Flutuante\nfunção Flutuante.arco_tangente2(x: Flutuante) -> Flutuante\nfunção Flutuante.exponencial() -> Flutuante\nfunção Flutuante.logaritmo() -> Flutuante\nfunção Flutuante.logaritmo10() -> Flutuante\nfunção Flutuante.logaritmo2() -> Flutuante\nfunção Flutuante.potência(expoente: Flutuante) -> Flutuante\nfunção Flutuante.raiz_quadrada() -> Flutuante\nfunção Flutuante.raiz_cúbica() -> Flutuante\nfunção Flutuante.hipotenusa(outro: Flutuante) -> Flutuante\nfunção Flutuante.absoluto() -> Flutuante\nfunção Flutuante.sinal() -> Flutuante\nfunção Flutuante.mínimo(outro: Flutuante) -> Flutuante\nfunção Flutuante.máximo(outro: Flutuante) -> Flutuante\nfunção Flutuante.limitar(mínimo: Flutuante, máximo: Flutuante) -> Flutuante\nfunção Flutuante.piso() -> Flutuante\nfunção Flutuante.teto() -> Flutuante\nfunção Flutuante.arredondar() -> Flutuante\nfunção Flutuante.truncar() -> Flutuante\nfunção Flutuante.fração() -> Flutuante\nfunção Flutuante.módulo_euclidiano(divisor: Flutuante) -> Flutuante\nfunção Flutuante.é_finito() -> Lógico\nfunção Flutuante.é_infinito() -> Lógico\nfunção Flutuante.é_não_número() -> Lógico\nfunção Inteiro.absoluto() -> Inteiro\nfunção Inteiro.sinal() -> Inteiro\nfunção Inteiro.mínimo(outro: Inteiro) -> Inteiro\nfunção Inteiro.máximo(outro: Inteiro) -> Inteiro\nfunção Inteiro.limitar(mínimo: Inteiro, máximo: Inteiro) -> Inteiro\nfunção Inteiro.módulo_euclidiano(divisor: Inteiro) -> Inteiro\nfunção Inteiro.e_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_exclusivo(outro: Inteiro) -> Inteiro\nfunção Inteiro.inverter_bits() -> Inteiro\nfunção Inteiro.deslocar_esquerda(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.deslocar_direita(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.selo() -> Inteiro\ntipo ErroDeConta = variantes { Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio, NãoÉDecimal }\ntipo ErroDeAnálise = variantes { FormatoInválido(Texto), ForaDoIntervalo(Texto) }\nfunção Data.analisar(texto: Texto) -> Resultado<Data, ErroDeAnálise>\nfunção Data.somar(duração: Duração) -> Data\nfunção Data.diferença(outra: Data) -> Duração\nfunção Duração.de_segundos(segundos: Inteiro) -> Duração\nfunção Duração.de_minutos(minutos: Inteiro) -> Duração\nfunção Duração.de_horas(horas: Inteiro) -> Duração\nfunção Duração.em_segundos() -> Inteiro\nfunção Relógio.agora() -> Data\nfunção Relógio.hoje() -> Data\nfunção Relógio.falso(instante: Data) -> Relógio\n\nfunção Aleatório.flutuante() -> Flutuante\nfunção Aleatório.inteiro_entre(mínimo: Inteiro, máximo: Inteiro)\n    -> Resultado<Inteiro, ErroDeConta>\nfunção Aleatório.escolher<T>(valores: Lista<T>) -> Opcional<T>\nfunção Aleatório.embaralhar<T>(valores: Lista<T>) -> Lista<T>\nfunção Aleatório.falso(semente: Inteiro) -> Aleatório\nfunção LeituraDeArquivos.ler_texto(caminho: Texto)\n    -> Resultado<Texto, ErroDeArquivo>\nfunção LeituraDeArquivos.ler_octetos(caminho: Texto)\n    -> Resultado<Octetos, ErroDeArquivo>\nfunção LeituraDeArquivos.existe(caminho: Texto) -> Lógico\nfunção LeituraDeArquivos.listar(pasta: Texto)\n    -> Resultado<Lista<Texto>, ErroDeArquivo>\nfunção LeituraDeArquivos.restrita_a(pasta: Texto) -> LeituraDeArquivos\nfunção LeituraDeArquivos.falsa(arquivos: Mapa<Texto, Texto>)\n    -> LeituraDeArquivos\n\nfunção EscritaDeArquivos.escrever_texto(caminho: Texto, conteúdo: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.escrever_octetos(caminho: Texto, conteúdo: Octetos)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.apagar(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.criar_pasta(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.mudar_nome(origem: Texto, destino: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.restrita_a(pasta: Texto) -> EscritaDeArquivos\nfunção EscritaDeArquivos.falsa() -> EscritaDeArquivos\ntipo ErroDeArquivo = variantes {\n  NãoEncontrado(Texto),\n  SemPermissão(Texto),\n  ForaDoAlcance(Texto),\n  NãoÉTexto(Texto),\n  FalhaDoSistema(Texto)\n}\nfunção Rede.buscar_texto(endereço: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.enviar_texto(endereço: Texto, conteúdo: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.restrita_a(domínio: Texto) -> Rede\nfunção Rede.falsa(respostas: Mapa<Texto, Texto>) -> Rede\n\nfunção Ambiente.obter(nome: Texto) -> Opcional<Texto>\nfunção Ambiente.restrita_a(nomes: Lista<Texto>) -> Ambiente\nfunção Ambiente.falso(valores: Mapa<Texto, Texto>) -> Ambiente\n\nfunção Diário.registrar(mensagem: Texto) -> Unidade\nfunção Diário.avisar(mensagem: Texto) -> Unidade\nfunção Diário.falso() -> Diário\n\nfunção Argumentos.lista() -> Lista<Texto>\nfunção Argumentos.restritos_ao_vocabulario(vocabulario: Mapa<Texto, Lista<Texto>>)\n    -> Resultado<Lista<Texto>, ErroDeArgumento>\nfunção Argumentos.falsos(valores: Lista<Texto>) -> Argumentos\n\ntipo ErroDeArgumento = variantes {\n  ForaDoVocabulário(Texto, Texto),\n  Ambíguo(Texto, Texto)\n}\ntipo ErroDeRede = variantes {\n  EndereçoInválido(Texto),\n  ForaDoAlcance(Texto),\n  SemResposta(Texto),\n  Resposta(Inteiro, Texto)\n}\nfunção Cor.rgba(vermelho: Inteiro, verde: Inteiro, azul: Inteiro, alfa: Inteiro) -> Cor\nfunção Cor.rgb(vermelho: Inteiro, verde: Inteiro, azul: Inteiro) -> Cor\nfunção Cor.de_hexadecimal(texto: Texto) -> Resultado<Cor, ErroDeAnálise>\nfunção Cor.sobre(fundo: Cor) -> Cor\nfunção Cor.com_alfa(alfa: Inteiro) -> Cor\nfunção Cor.interpolar(outra: Cor, parte: Flutuante) -> Cor\nfunção Cor.para_hexadecimal() -> Texto\nfunção Parada.de(posição: Flutuante, cor: Cor) -> Parada\nfunção Gradiente.linear(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.radial(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.de_paradas(paradas: Lista<Parada>) -> Gradiente\nfunção Gradiente.cor_em(parte: Flutuante) -> Cor\nfunção Gradiente.é_radial() -> Lógico\nfunção Ponto.de(x: Flutuante, y: Flutuante) -> Ponto\nfunção Ponto.origem() -> Ponto\nfunção Ponto.somar(vetor: Vetor) -> Ponto\nfunção Ponto.diferença(outro: Ponto) -> Vetor\nfunção Ponto.distância(outro: Ponto) -> Flutuante\nfunção Ponto.interpolar(outro: Ponto, parte: Flutuante) -> Ponto\nfunção Vetor.de(x: Flutuante, y: Flutuante) -> Vetor\nfunção Vetor.zero() -> Vetor\nfunção Vetor.somar(outro: Vetor) -> Vetor\nfunção Vetor.subtrair(outro: Vetor) -> Vetor\nfunção Vetor.escalar(fator: Flutuante) -> Vetor\nfunção Vetor.produto_escalar(outro: Vetor) -> Flutuante\nfunção Vetor.comprimento() -> Flutuante\nfunção Vetor.normalizar() -> Vetor\nfunção Vetor.girar(ângulo: Flutuante) -> Vetor\nfunção Vetor.ângulo() -> Flutuante\nfunção Transformação.identidade() -> Transformação\nfunção Transformação.transladar(dx: Flutuante, dy: Flutuante) -> Transformação\nfunção Transformação.girar(ângulo: Flutuante) -> Transformação\nfunção Transformação.escalar(sx: Flutuante, sy: Flutuante) -> Transformação\nfunção Transformação.cisalhar(kx: Flutuante, ky: Flutuante) -> Transformação\nfunção Transformação.compor(outra: Transformação) -> Transformação\nfunção Transformação.aplicar(ponto: Ponto) -> Ponto\nfunção Transformação.aplicar_vetor(vetor: Vetor) -> Vetor\nfunção Transformação.inverter() -> Opcional<Transformação>\nfunção Imagem.criar(largura: Inteiro, altura: Inteiro, fundo: Cor) -> Imagem\nfunção Imagem.de_grade(grade: Grade<Cor>) -> Imagem\nfunção Imagem.largura() -> Inteiro\nfunção Imagem.altura() -> Inteiro\nfunção Imagem.quantidade() -> Inteiro\nfunção Imagem.está_vazio() -> Lógico\nfunção Imagem.obter(x: Inteiro, y: Inteiro) -> Opcional<Cor>\nfunção Imagem.preencher(cor: Cor) -> Imagem\nfunção Imagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Imagem\nfunção Imagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Imagem\nfunção Imagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Imagem\nfunção Imagem.para_grade() -> Grade<Cor>\nfunção Imagem.para_png() -> Octetos\nfunção Ruído.com_semente(semente: Inteiro) -> Ruído\nfunção Ruído.valor2d(x: Flutuante, y: Flutuante) -> Flutuante\nfunção Ruído.fbm(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.semente() -> Inteiro\nfunção Mistura.normal() -> Mistura\nfunção Mistura.multiplicar() -> Mistura\nfunção Mistura.tela() -> Mistura\nfunção Mistura.sobrepor() -> Mistura\nfunção Mistura.luz_suave() -> Mistura\nfunção Mistura.adicionar() -> Mistura\nfunção Mistura.escurecer() -> Mistura\nfunção Mistura.clarear() -> Mistura\nfunção Mistura.diferença() -> Mistura\nfunção Mistura.nome() -> Texto\nfunção Luz.direcional(direção: Vetor, cor: Cor, intensidade: Flutuante) -> Luz\nfunção Material.de(cor_base: Cor, rugosidade: Flutuante, metalicidade: Flutuante, relevo: Flutuante, iridescência: Flutuante) -> Material\nfunção Cor.misturar(fundo: Cor, modo: Mistura, força: Flutuante) -> Cor\nfunção Cor.luminância() -> Flutuante\nfunção Cor.iridescente(parte: Flutuante, força: Flutuante) -> Cor\nfunção Cor.sombrear(normal: Vetor, vista: Vetor, luz: Luz, material: Material) -> Cor\nfunção Cor.para_linear() -> Cor\nfunção Cor.de_linear() -> Cor\nfunção Vetor.refletir(normal: Vetor) -> Vetor\nfunção Vetor.perpendicular() -> Vetor\nfunção Vetor.produto_cruzado(outro: Vetor) -> Flutuante\nfunção Ruído.gradiente(x: Flutuante, y: Flutuante, escala: Flutuante) -> Vetor\nfunção Ruído.crista(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.turbulência(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.fbm_torcido(x: Flutuante, y: Flutuante, oitavas: Inteiro, torção: Flutuante) -> Flutuante\nfunção Imagem.montador() -> MontadorDeImagem\nfunção Imagem.misturar(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Imagem\nfunção Imagem.desfocar(raio: Flutuante) -> Imagem\nfunção Imagem.brilho(raio: Flutuante, força: Flutuante) -> Imagem\nfunção Imagem.mapear_tom(exposição: Flutuante, contraste: Flutuante, saturação: Flutuante) -> Imagem\nfunção Imagem.vinheta(força: Flutuante, suavidade: Flutuante) -> Imagem\nfunção Imagem.reduzir(fator: Inteiro) -> Imagem\nfunção Imagem.textura_ruído(ruído: Ruído, escala: Flutuante, cor1: Cor, cor2: Cor, força: Flutuante, modo: Mistura) -> Imagem\nfunção Imagem.iluminar_relevo(ruído: Ruído, escala: Flutuante, força: Flutuante, luz: Luz) -> Imagem\nfunção Imagem.névoa(cor: Cor, força: Flutuante, base: Flutuante) -> Imagem\nfunção MontadorDeImagem.largura() -> Inteiro\nfunção MontadorDeImagem.altura() -> Inteiro\nfunção MontadorDeImagem.preencher(cor: Cor) -> Unidade\nfunção MontadorDeImagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Unidade\nfunção MontadorDeImagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Unidade\nfunção MontadorDeImagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Unidade\nfunção MontadorDeImagem.camada(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Unidade\nfunção MontadorDeImagem.congelar() -> Imagem\nfunção Estrangeiras.abrir(nome: Texto) -> Resultado<BibliotecaEstrangeira, ErroEstrangeiro>\nfunção Estrangeiras.restritas_a(nomes: Lista<Texto>) -> Estrangeiras\nfunção Estrangeiras.falsas(nomes: Lista<Texto>) -> Estrangeiras\nfunção BibliotecaEstrangeira.declarar(nome: Texto, assinatura: Texto) -> Resultado<FunçãoEstrangeira, ErroEstrangeiro>\nfunção BibliotecaEstrangeira.fechar() -> Unidade\nfunção BibliotecaEstrangeira.nome() -> Texto\nfunção BibliotecaEstrangeira.está_aberta() -> Lógico\nfunção FunçãoEstrangeira.chamar(argumentos: Lista<ValorEstrangeiro>) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção FunçãoEstrangeira.nome() -> Texto\nfunção FunçãoEstrangeira.assinatura() -> Texto\nfunção ValorEstrangeiro.de_inteiro(valor: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_flutuante(valor: Flutuante) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_texto(valor: Texto) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_octetos(valor: Octetos) -> ValorEstrangeiro\nfunção ValorEstrangeiro.nulo() -> ValorEstrangeiro\nfunção ValorEstrangeiro.unidade() -> ValorEstrangeiro\nfunção ValorEstrangeiro.célula() -> ValorEstrangeiro\nfunção ValorEstrangeiro.memória(quantidade: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.como_inteiro() -> Opcional<Inteiro>\nfunção ValorEstrangeiro.como_flutuante() -> Opcional<Flutuante>\nfunção ValorEstrangeiro.como_texto() -> Opcional<Texto>\nfunção ValorEstrangeiro.como_octetos() -> Opcional<Octetos>\nfunção ValorEstrangeiro.como_ponteiro() -> Opcional<ValorEstrangeiro>\nfunção ValorEstrangeiro.é_nulo() -> Lógico\nfunção ValorEstrangeiro.é_ponteiro() -> Lógico\nfunção ValorEstrangeiro.selo() -> Inteiro\nfunção ValorEstrangeiro.ler_inteiro(deslocamento: Inteiro, tamanho: Inteiro) -> Resultado<Inteiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_flutuante(deslocamento: Inteiro) -> Resultado<Flutuante, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_texto(deslocamento: Inteiro) -> Resultado<Texto, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_octetos(deslocamento: Inteiro, quantidade: Inteiro) -> Resultado<Octetos, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_inteiro(deslocamento: Inteiro, tamanho: Inteiro, valor: Inteiro) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_octetos(deslocamento: Inteiro, valor: Octetos) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.avançar(deslocamento: Inteiro) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção Ponto3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Ponto3\nfunção Ponto3.origem() -> Ponto3\nfunção Ponto3.somar(vetor: Vetor3) -> Ponto3\nfunção Ponto3.diferença(outro: Ponto3) -> Vetor3\nfunção Ponto3.distância(outro: Ponto3) -> Flutuante\nfunção Ponto3.interpolar(outro: Ponto3, parte: Flutuante) -> Ponto3\nfunção Vetor3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Vetor3\nfunção Vetor3.zero() -> Vetor3\nfunção Vetor3.somar(outro: Vetor3) -> Vetor3\nfunção Vetor3.subtrair(outro: Vetor3) -> Vetor3\nfunção Vetor3.escalar(fator: Flutuante) -> Vetor3\nfunção Vetor3.produto_escalar(outro: Vetor3) -> Flutuante\nfunção Vetor3.produto_vetorial(outro: Vetor3) -> Vetor3\nfunção Vetor3.comprimento() -> Flutuante\nfunção Vetor3.normalizar() -> Vetor3\nfunção Vetor3.refletir(normal: Vetor3) -> Vetor3\nfunção Textura.lisa(cor: Cor) -> Textura\nfunção Textura.xadrez(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.listras(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.ruído(ruído: Ruído, cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.pontos(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Superfície.de(material: Material, textura: Textura) -> Superfície\nfunção Forma.esfera(centro: Ponto3, raio: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.elipsoide(centro: Ponto3, raios: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.caixa(centro: Ponto3, meias: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.plano(ponto: Ponto3, normal: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.cilindro(base: Ponto3, eixo: Vetor3, raio: Flutuante, altura: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.triângulo(a: Ponto3, b: Ponto3, c: Ponto3, superfície: Superfície) -> Forma\nfunção Luz3.pontual(posição: Ponto3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.direcional(direção: Vetor3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.ambiente(cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Câmera.de(posição: Ponto3, olhar_para: Ponto3, cima: Vetor3, campo_visão: Flutuante) -> Câmera\nfunção Cena.de(fundo: Cor) -> Cena\nfunção Cena.com_forma(forma: Forma) -> Cena\nfunção Cena.com_luz(luz: Luz3) -> Cena\nfunção Cena.quantidade_formas() -> Inteiro\nfunção Cena.quantidade_luzes() -> Inteiro\nfunção Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, amostras: Inteiro) -> Imagem\nfunção Forma.malha(vértices: Lista<Ponto3>, triângulos: Lista<Inteiro>, superfície: Superfície) -> Forma\nfunção Forma.grupo(formas: Lista<Forma>) -> Forma\nfunção Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3) -> Forma\nfunção Material.físico(cor, rugosidade, metalicidade, relevo,\n  iridescência, transmissão, subsuperfície, anisotropia) -> Material\nfunção Material.vidro(cor) -> Material\nfunção Material.pele(cor) -> Material\nfunção Material.cabelo(cor) -> Material\nfunção Material.tecido(cor) -> Material\nfunção Material.metal_gasto(cor) -> Material\nfunção Luz3.área(posição: Ponto3, cor: Cor, intensidade: Flutuante,\n  raio: Flutuante) -> Luz3\nfunção Câmera.fotográfica(posição, olhar_para, cima, campo,\n  abertura, foco) -> Câmera\nfunção Imagem.sobrepor(camada: Imagem, x: Inteiro, y: Inteiro,\n  opacidade: Flutuante) -> Imagem\nfunção Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,\n  tamanho: Inteiro, cor: Cor) -> Imagem\nfunção Vídeo.de(quadros: Lista<Imagem>, quadros_por_segundo: Inteiro) -> Vídeo\nfunção Vídeo.quantidade_quadros() -> Inteiro\nfunção Vídeo.largura() -> Inteiro\nfunção Vídeo.altura() -> Inteiro\nfunção Vídeo.duração() -> Flutuante\nfunção Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>\nfunção Vídeo.para_gif() -> Octetos\nfunção Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()\n\n## Catálogo de erros e avisos\n- APR001 arquivo não é UTF-8 válido ou tem BOM\n- APR002 caractere de controle cru em literal `Texto\n- APR003 literal `Inteiro` fora do intervalo de 64 bits\n- APR004 literal `Decimal` além de 38 dígitos significativos\n- APR005 literal numérico mal formado (ponto decimal inglês, agrupamento torto), com correção\n- APR006 concordância da escala errada (`1 milhões`, `2 milhão`), com correção\n- APR007 argumento de linha de comando não é UTF-8 válido, recusado pelo hospedeiro\n- APR101 ponto e vírgula ou símbolo que a linguagem não tem\n- APR102 palavra-chave usada como identificador\n- APR103 comparação encadeada\n- APR104 construção fora da gramática, com o esperado nomeado\n- APR201 importe` de nome não declarado `público\n- APR202 módulo importado não encontrado\n- APR203 ciclo de importação\n- APR204 nome repetido ou sombreamento no mesmo escopo\n- APR205 redeclaração de nome reservado do núcleo\n- APR206 importação não usada\n- APR207 nome não declarado, com sugestão quando houver próximo\n- APR301 registro literal sem campo obrigatório\n- APR302 registro literal com campo repetido ou desconhecido\n- APR303 construtor de variante sem tipo conhecido nem qualificação\n- APR304 tipo` sem `registro`, `variantes` ou `distinto\n- APR305 anotação de tipo diferente do valor inicial\n- APR306 condição que não é `Lógico\n- APR307 igualdade ou comparação entre tipos diferentes ou sem igualdade\n- APR308 operador sobre tipo que não o aceita\n- APR309 operação do tipo interno sobre `distinto\n- APR310 função guardada onde a v0.1 não permite\n- APR311 tente` com tipo de erro diferente do retorno da função\n- APR312 tente` sobre valor que não é `Resultado` nem `Opcional\n- APR313 tente` fora de função\n- APR314 ramos de `se` ou braços de `caso` com tipos diferentes\n- APR315 chave repetida em mapa literal\n- APR316 método inexistente, com sugestão do nome mais próximo\n- APR317 ordenar` sobre elemento não comparável\n- APR318 argumento com tipo diferente do parâmetro\n- APR319 quantidade de argumentos diferente da assinatura\n- APR320 resultado(...)` sobre expressão não numérica ou aninhado\n- APR321 para cada` sobre tipo não iterável (só `Lista`, `Intervalo` e `Grade`)\n- APR401 capacidade guardada, devolvida, posta em coleção ou forjada\n- APR402 efeito sem capacidade declarada como parâmetro\n- APR403 capacidade falsa fora de bloco `teste\n- APR404 principal` ausente no `executar`, repetida ou com parâmetro que não é capacidade\n- APR501 caminho de função sem `retorne\n- APR502 valor descartado, incluindo `Resultado` e `Opcional` ignorados\n- APR503 verifique` fora de `teste` ou com expressão que não é `Lógico\n- APR504 atribuição a quem não é `variável` local\n- APR505 seja`, `variável` ou parâmetro não usado\n- APR506 caso` não exaustivo, listando o que falta\n- APR507 função anônima capturando `variável\n- APR508 braço de `caso` inalcançável\n- APR509 pare` ou `continue` fora de `para cada\n- APR601 conta fora de `resultado(...)` estourou ou dividiu por zero\n- APR602 pilha esgotada por recursão sem fim\n- APR603 construção fora do subconjunto do gerador nativo, com o limite nomeado (seção 9.6)\n- APR901 nome fora da convenção da seção 2.3\n- APR902 coleção com nome no singular ou item com nome no plural\n\n## Correspondência inglês -> Aprumo por contexto\nSinônimo em inglês cai no mesmo equivalente; mesma palavra\nem outro contexto pode ter outro equivalente.\n- fn / function / def -> função\n- let / const -> seja — constante; imutável por padrão\n- var / mut -> variável — só local, nunca global\n- return -> retorne\n- if -> se\n- else -> senão — obrigatório: se é expressão\n- match / switch -> caso — exaustivo, conferido pelo compilador\n- try -> tente — propagate, ? operator; propaga Resultado/Opcional, não é exceção\n- module -> módulo\n- import / use -> importe — sempre nomeado, sem curinga\n- type -> tipo\n- struct / record / class -> registro — data only; sem herança, sem método escondido\n- enum / union / sum type -> variantes\n- newtype / distinct type -> distinto\n- public / export -> público\n- private -> (padrão, sem palavra) — o que não é público já é privado\n- test -> teste [palavra-chave no código]\n- assert -> verifique\n- main -> principal — declara as capacidades que o hospedeiro entrega\n- true -> verdadeiro\n- false -> falso\n- and -> e\n- or -> ou\n- not -> não\n- scope -> escopo — concorrência estruturada, fase 2\n- spawn -> dispare — só dentro de escopo, nada solto\n- await -> aguarde\n- async -> (sem palavra) — sem coloração assíncrona: tarefa mora no escopo\n- string / str -> Texto\n- int / integer -> Inteiro\n- float / double -> Flutuante — nunca para dinheiro\n- decimal / money -> Decimal\n- bool / boolean -> Lógico\n- bytes / bytearray -> Octetos\n- date / datetime -> Data\n- duration -> Duração\n- unit / void / NoneType -> Unidade\n- list / array / vec -> Lista\n- map / dict / hashmap -> Mapa [tipo coleção chave-valor]\n- set -> Conjunto\n- option / maybe / optional -> Opcional\n- result / either -> Resultado\n- some -> Algum\n- none / null / nil / undefined -> Nenhum — só dentro de Opcional; nulo solto não existe\n- ok -> Certo\n- err / error value -> Erro\n- exception / throw / raise -> (não existe) [mecanismo de erro da linguagem] — tradução literal: exceção; conceito recusado, erro esperado é Resultado\n- exception / exemption -> exceção [regra guardada como dado, permissão, acesso] — tipo variantes com ExceçãoPara(Admin), tratada no caso\n- exception / unless -> se / caso [regra escrita como lógica no código] — em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção\n- any / dynamic -> (não existe) — tipo sempre declarado ou inferido com nome\n- filesystem read / fs read -> LeituraDeArquivos\n- filesystem write / fs write -> EscritaDeArquivos\n- network / http client -> Rede\n- clock / time source -> Relógio\n- random / rng -> Aleatório\n- environment variables / env -> Ambiente\n- logger / log -> Diário — registrar/avisar no diário de eventos\n- command line arguments / argv / args -> Argumentos — Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste\n- fake / mock / stub -> falsa — capability; ex.: LeituraDeArquivos.falsa([...]) em teste\n- capability narrowing / restrict -> restrita_a\n- read_text / read_file -> ler_texto\n- write_text / write_file -> escrever_texto\n- trim / strip -> aparar\n- length / size / count / len -> quantidade — um nome só para os quatro sinônimos\n- split -> separar\n- join -> juntar\n- contains / includes -> conter\n- keys -> chaves\n- values -> valores\n- get -> obter — map; devolve Opcional, nunca nulo\n- parse -> analisar — devolve Resultado\n- format -> para_texto [valor virando texto] — value to text\n- map -> transformar [transformar cada item da lista] — transform each\n- filter -> filtrar\n- reduce / fold -> reduzir\n- find / search -> buscar — devolve Opcional\n- sort -> ordenar\n- first / head -> primeiro — devolve Opcional\n- last -> último — devolve Opcional\n- is_empty -> está_vazio\n- push / append / add -> acrescentar — devolve coleção nova, não muta\n- remove / delete -> remover — devolve coleção nova\n- now -> agora — clock\n- today -> hoje\n- choose / pick -> escolher — random\n- shuffle -> embaralhar\n- seed -> semente — random\n- rename -> mudar_nome — file; renomear não está no dicionário; composto verbo_objeto\n- exists -> existe — file\n- path -> caminho\n- folder / directory -> pasta\n- file -> arquivo\n- check -> aprumo verificar — command\n- format -> aprumo formatar [comando da ferramenta] — command\n- test -> aprumo testar [comando da ferramenta] — command\n- run -> aprumo executar — command\n- context pack for AI -> aprumo contexto — gramática + assinaturas + esta correspondência, num arquivo só\n- api listing -> aprumo api\n- checked arithmetic -> resultado(...) [conta que pode falhar ou estourar] — dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto\n- decimal literal -> 19_90 [literal Decimal no código] — sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00\n- scientific notation / exponent notation -> número com escala (64 milhões, 1_5 bilhões) [magnitude de número] — mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7\n- percent / percentage -> 10% [razão exata] — literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)\n- vocabulary restriction / allowlist arguments -> restritos_ao_vocabulario [argumentos de linha de comando] — canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado\n- synonym -> sinônimo [vocabulário declarado] — do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação\n- acronym / abbreviation -> abreviação [vocabulário declarado] — forma declarada ou prefixo único de pelo menos três letras\n- build profile / release mode -> --perfil rapido / --perfil arvore [escolha no início do projeto] — bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica\n- generational handle / version stamp -> bilhete [referência a fileira montada] — geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada\n- sin -> seno — Flutuante, ângulo em radiano: x.seno()\n- cos -> cosseno — Flutuante, ângulo em radiano: x.cosseno()\n- tan -> tangente — Flutuante, ângulo em radiano: x.tangente()\n- asin -> arco_seno — fora de [-1, 1] devolve não-número\n- acos -> arco_cosseno — fora de [-1, 1] devolve não-número\n- atan -> arco_tangente\n- atan2 -> arco_tangente2 — y.arco_tangente2(x), quadrante pelos sinais\n- exp -> exponencial — grande demais devolve infinito\n- log / ln -> logaritmo — natural; log(0) é -infinito, negativo é não-número\n- log10 -> logaritmo10\n- log2 -> logaritmo2\n- pow -> potência — base.potência(expoente); inválida devolve não-número\n- sqrt -> raiz_quadrada — negativo devolve não-número\n- cbrt -> raiz_cúbica — aceita negativo\n- hypot -> hipotenusa — a.hipotenusa(b), sem estouro intermediário\n- abs -> absoluto — Flutuante e Inteiro; Inteiro no menor valor é estouro definido\n- sign / signum -> sinal — mesmo tipo: -1, zero ou 1\n- min -> mínimo — dois valores; Flutuante propaga não-número\n- max -> máximo — dois valores; Flutuante propaga não-número\n- clamp -> limitar — x.limitar(mínimo, máximo)\n- floor -> piso — devolve Flutuante\n- ceil -> teto — devolve Flutuante\n- round -> arredondar — meio-para-par, documentado; devolve Flutuante\n- trunc -> truncar — em direção a zero; devolve Flutuante\n- fract -> fração — parte fracionária com o sinal do valor\n- euclidean modulo / rem_euclid -> módulo_euclidiano — resto nunca negativo; Inteiro e Flutuante\n- lerp -> interpolar — Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola\n- smoothstep -> passo_suave — Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]\n- pi -> Flutuante.pi() — constante nomeada sem capacidade; nunca aproximação digitada\n- tau -> Flutuante.tau() — exatamente o dobro de pi em double\n- Euler\'s number -> Flutuante.e() — constante nomeada; e sozinho é a conjunção da língua\n- golden ratio -> Flutuante.proporção_áurea() — (1 + raiz(5)) / 2 em double\n- infinity -> Flutuante.infinito() — valor especial de Flutuante, sem capacidade\n- NaN -> Flutuante.não_número() — diferente de si mesmo; domínio inválido devolve direto\n- is_finite -> é_finito\n- is_infinite -> é_infinito\n- is_nan -> é_não_número\n- to_float / as f64 -> para_flutuante — Inteiro/Decimal para Flutuante: double mais próximo, escrito no código\n- float to int conversion -> para_inteiro — Flutuante para Inteiro: trunca e devolve Resultado\n- float to decimal conversion -> para_decimal — Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado\n- for each / for loop -> para cada — uma forma só; com índice: para cada nome, índice em coleção\n- break -> pare — só dentro de para cada; fora é APR509\n- continue -> continue — só dentro de para cada; fora é APR509\n- range -> Intervalo — Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro\n- enumerate -> para cada nome, índice em — enumerar é a forma com índice do para cada, sem método concorrente\n- zip -> (sem método) — parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par\n- grid / matrix -> Grade — Grade<T> largura × altura, ordem de leitura; para cada entrega linha\n- slice -> fatiar — índices presos ao intervalo da lista (clamp), nunca quebra\n- reverse -> inverter — devolve lista nova\n- concat -> concatenar — devolve lista nova\n- generate -> gerar — Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)\n- repeat -> repetir — Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia\n- insert -> inserir — fora de 0 até a quantidade devolve Nenhum\n- neighbors -> vizinhos — 4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo\n- width -> largura — Grade.largura()\n- height -> altura — Grade.altura()\n- step -> passo — Intervalo.com_passo(início, fim, passo); passo zero é vazio\n- color -> Cor — canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa\n- alpha -> alfa — alfa reto 0-255; sobre(fundo) compõe, com_alfa troca\n- gradient -> Gradiente — linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)\n- gradient stop / color stop -> Parada — Parada.de(posição, cor)\n- point -> Ponto — posição x/y Flutuante; y para baixo na tela\n- vector -> Vetor — deslocamento x/y; comprimento, normalizar, girar\n- transform / affine transform -> Transformação — identidade, transladar, girar, escalar, cisalhar, compor, aplicar\n- image / canvas / bitmap -> Imagem — grade de Cor desenhável; desenho devolve imagem nova em lote\n- draw / paint / render -> desenhar — métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono\n- line / stroke -> linha — Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas\n- rectangle / rect -> retângulo — preenchido; retângulo_contorno é a moldura\n- circle -> círculo — preenchido; círculo_contorno é o anel\n- ellipse -> elipse — centro, raio_x, raio_y, rotação em radiano\n- polygon -> polígono — preenchido pela regra par-ímpar; triângulo é o caso de três pontos\n- antialiasing / coverage / supersampling -> cobertura — superamostragem fixa 4x4, alfa efetivo = alfa × cobertura\n- fill -> preencher — compõe alfa sobre o já pintado, não substitui\n- outline / stroke (shape) -> contorno — retângulo_contorno e círculo_contorno\n- noise / value noise / fbm -> Ruído — Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico\n- hash / hashCode -> selo — hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico\n- crc / crc32 / checksum -> crc32 — Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem\n- deflate / compress / zlib -> comprimir — formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão\n- inflate / decompress / unzip -> descomprimir — teto de 256 MiB contra bomba de descompressão\n- png / encode png / save png -> para_png — Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos\n- read file / readFile -> ler_texto — LeituraDeArquivos.ler_texto, caminho relativo restrito\n- write file / writeFile -> escrever_texto — EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG\n- random float / random() -> flutuante — Aleatório.flutuante() em [0,1) determinístico da semente\n- bitwise and / & -> e_bits — bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits\n- shift left / << -> deslocar_esquerda — deslocar_direita é aritmético; fora de 0-63 é definido\n- hex / to hex -> para_hexadecimal — Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo\n- big-endian / byte order -> maior_primeiro — maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian\n- length / magnitude / norm (vector) -> comprimento — Vetor.comprimento(); quantidade continua sendo o tamanho de coleção\n- angle / radians -> ângulo — ângulo sempre em radiano; grau não tem forma canônica\n- blend mode -> Mistura — modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto\n- blend -> misturar — Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)\n- light / directional light -> Luz — Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz\n- material / PBR material -> Material — Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)\n- shade / lighting -> sombrear — Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência\n- canvas builder / batch drawing -> MontadorDeImagem — montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade\n- freeze / build -> congelar — MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável\n- blur -> desfocar — Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa\n- glow / bloom -> brilho — Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância\n- tone mapping -> mapear_tom — Imagem.mapear_tom(exposição, contraste, saturação) fílmico\n- vignette -> vinheta — Imagem.vinheta(força, suavidade) por distância ao centro\n- fog / atmospheric perspective -> névoa — Imagem.névoa(cor, força, base): véu em passo suave até o chão\n- bump mapping -> iluminar_relevo — Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído\n- noise texture -> textura_ruído — Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo\n- luminance -> luminância — Cor.luminância() Rec. 709 sobre canal normalizado\n- iridescence -> iridescente — Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel\n- domain warping -> fbm_torcido — Ruído.fbm_torcido(x, y, oitavas, torção) determinístico\n- ridged noise -> crista — Ruído.crista em [-1,1]; turbulência é |fbm| mapeado\n- foreign function interface / FFI -> a intérprete — categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)\n- dynamic library / shared library -> BibliotecaEstrangeira — aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção\n- symbol / exported function -> declarar — biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado\n- function signature / prototype -> assinatura — declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos\n- handle -> bilhete — posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada\n- null pointer -> Nenhum — retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo\n- out parameter -> célula — ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação\n- buffer -> memória — ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa\n- struct layout / field offset -> planta estrangeira — deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado\n- calling convention / ABI -> assinatura declarada — a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada\n- callback -> fora nomeado — callback estrangeiro não entrou na fatia 17; contorção é cliente extern "C" sem callback\n- variadic function -> fora nomeado — variádica não entrou; declare a forma fixa que a negociação usa\n- exception (foreign) -> Resultado — estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado\n- wrapper / binding -> intérprete — módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele\n- enhance / sharpen / blur (image filter) -> efeito pronto — produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo\n- scene -> Cena — cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova\n- render / ray tracing -> Cena.renderizar — traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas\n- camera / field of view -> Câmera.de — posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]\n- geometry / solid -> Forma — sólido fechado por construtor; forma inválida nunca é acertada pelo raio\n- sphere -> Forma.esfera — centro, raio e superfície\n- ellipsoid -> Forma.elipsoide — centro, raios por eixo e superfície; copa e corpo nascem daqui\n- box -> Forma.caixa — caixa alinhada aos eixos: centro e meias-medidas\n- plane / ground plane -> Forma.plano — plano infinito por ponto e normal; chão da cena\n- cylinder -> Forma.cilindro — cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore\n- triangle / mesh face -> Forma.triângulo — triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado\n- texture (procedural) -> Textura — textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa\n- surface / shader -> Superfície — material + textura; albedo é cor da textura multiplicada pela cor_base do material\n- bump mapping / normal perturbation -> Material.relevo — gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore\n- point light -> Luz3.pontual — atenua com intensidade/(1+0,05·d²)\n- directional light (3D) -> Luz3.direcional — direção da superfície para a luz, sem atenuação\n- ambient light -> Luz3.ambiente — soma sem direção, além da base fixa de 5% do albedo\n- shadow ray / cast shadow -> sombra projetada — raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz\n- reflection bounce -> rebote de reflexo — raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade\n- albedo / diffuse color -> albedo — cor da textura × cor_base do material, canal a canal\n- vector3 / point3 -> Vetor3 / Ponto3 — deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor\n- mesh -> Forma.malha — vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado\n- vertex / index buffer -> vértices / triângulos — dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia\n- smooth normal / vertex normal -> normal suave — calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo\n- winding order -> ordem anti-horária de fora — é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa\n- group / object / prefab -> Forma.grupo — objeto reutilizável definido uma vez: várias formas e malhas como um valor só\n- instance / transform (position rotation scale) -> Forma.transformada — instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta\n- latent space / weights (generative model) -> saber latente nos pesos — o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo\n- transmission / refraction (glass) -> Material.vidro / transmissão — o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel\n- subsurface scattering (skin) -> Material.pele / subsuperfície — difusa abraça além do terminador e luz de trás vaza pela borda\n- anisotropy (hair, brushed metal) -> Material.cabelo / anisotropia — brilho estica ao longo da tangente, não ponto redondo\n- fabric / cloth material -> Material.tecido — fosco, relevo alto, subsuperfície leve\n- worn metal / roughness map look -> Material.metal_gasto — metal com rugosidade e relevo de desgaste\n- physical material / PBR material -> Material.físico — rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado\n- area light / soft shadow -> Luz3.área — janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos\n- depth of field / aperture / focal distance -> Câmera.fotográfica — abertura e foco: amostras no disco da lente convergem no plano de foco\n- overlay / composite layer -> Imagem.sobrepor — camada com deslocamento e opacidade sobre o render\n- text rendering / bitmap font -> Imagem.texto — fonte 5x7 embutida como dado; acento cai para a letra base nesta versão\n- bounding sphere (acceleration) -> esfera envolvente — malha, grupo e transformada cortam o raio antes de testar cada triângulo\n- video / movie -> Vídeo — quadros + ritmo como dado, ritmo preso em 1-60\n- frame -> quadro — imagem de um instante; cena é função do tempo\n- frame rate / fps -> quadros_por_segundo — ritmo do vídeo como dado declarado\n- animation / animate -> animação por tempo — quadro calculado de t: posição, rotação, escala, luz e câmera\n- easing / ease in-out -> suavizar — parte.suavizar() é suavização cúbica presa em 0-1\n- GIF encoding -> Vídeo.para_gif — GIF89a nosso: paleta 3-3-2, pontilhamento determinístico, LZW próprio\n- dithering (Floyd-Steinberg) -> pontilhamento — erro de cor distribuído aos vizinhos, determinístico\n- loop (video) -> laço infinito — GIF repete sem fim pelo bloco NETSCAPE\n- motion blur -> borrão de movimento — fora nomeado: contorno é subquadros misturados\n- keyframe / timeline -> quadro-chave / linha do tempo — fora nomeado nesta fatia; tempo é número do programa\n'
+CONTEXTO_SELO = '8831276263f94284'
+CONTEXTO_EMBUTIDO = '# Aprumo v0.1 — contexto para IA\nLinguagem em português inteiro, feita para IA escrever sem\nadivinhar. Fluência embutida na ferramenta, gerada de\nESPECIFICACAO-v0.1.md e da correspondência; divergência com\na especificação é bug da ferramenta.\nSelo das fontes: 8831276263f94284\n\n## Regras que não se adivinha\n- Capacidade é parâmetro: disco, rede, relógio, aleatório,\n  ambiente, diário e argumentos só existem se entrarem na\n  assinatura. Argumentos.lista() devolve Lista<Texto>;\n  restritos_ao_vocabulario(mapa) canonicaliza o digitado\n  (sem acento, abreviação, sinônimo do sentido ancorado)\n  ou recusa nomeando sugestão/ambiguidade.\n  Função sem capacidade é pura. Só o hospedeiro cria capacidade\n  real para principal; teste cria falsa (LeituraDeArquivos.falsa).\n- Erro esperado é valor: Resultado<T, E> (Certo/Erro) e\n  Opcional<T> (Algum/Nenhum), caso exaustivo, tente propaga.\n  Sem nulo, sem tipo qualquer, sem exceção de fluxo, sem\n  conversão implícita, sem sombreamento, nome não usado é erro.\n- Conta devolve número direto; resultado(conta) confere e\n  devolve Resultado. Decimal é 19_90 (sublinhado = vírgula),\n  milhar com ponto: 1.000_00. Magnitude é número com escala\n  em português: 64 milhões, 1_5 bilhões (concordância\n  conferida, APR006). Percentual é razão exata: 10% é\n  10/100; Decimal.analisar aceita 10%, R$ 1.500 e\n  64 milhões; para_percentual escreve escala quando\n  grande (64 milhões por cento). Dinheiro é Decimal.\n- Conta de verdade (fatia 15A): constante é função do tipo\n  Flutuante.pi()/tau()/e()/proporção_áurea()/infinito()/\n  não_número(), sem capacidade e sem aproximação digitada.\n  Método do valor: x.seno(), x.raiz_quadrada(), x.piso(),\n  x.limitar(mínimo, máximo); sem dono: Flutuante.interpolar\n  (a, b, parte) e Flutuante.passo_suave(borda0, borda1, x).\n  Domínio inválido de Flutuante devolve não-número direto\n  (raiz de negativo, log de negativo; log(0) é -infinito);\n  conversão para Inteiro/Decimal devolve Resultado.\n  Ângulo é radiano. Último bit pode mudar entre motores:\n  conformidade compara com tolerância.\n- Potência e realismo (fatia 16): Mistura é modo fechado\n  por construtor (Mistura.tela()), nunca texto; Luz.\n  direcional(direção p/ a luz, cor, intensidade) e\n  Material.de(base, rugosidade, metalicidade, relevo,\n  iridescência); Cor.sombrear(normal, vista, luz,\n  material) tem difusa/especular/Fresnel/iridescência.\n  Desenho em lote é MontadorDeImagem: img.montador(),\n  desenhar pinta no lugar e devolve Unidade (comando,\n  sem atribuição), congelar() entrega Imagem. Camada:\n  Imagem.misturar(camada, modo, opacidade), desfocar,\n  brilho, mapear_tom, vinheta, reduzir (supersampling),\n  textura_ruído, iluminar_relevo, névoa.\n- A intérprete (fatia 17): negociar produto pronto\n  estrangeiro e trazer o sentido — exceção/estado vira\n  Resultado, nulo vira Nenhum (como_ponteiro), mutação\n  mora em célula/memória e a leitura devolve versão\n  nova, recurso só pela capacidade Estrangeiras\n  (restritas_a nomes exatos, compõe interseção).\n  Assinatura declarada em português como texto:\n  "inteiro32(ponteiro,texto)"; argumento que não\n  traduz não chama. fechar() vence o bilhete de função/\n  ponteiro/célula. chamar mora na intérprete legível em\n  Aprumo por cliente; assinatura/planta mentida pode\n  quebrar o processo e não vira Resultado — fronteira\n  insegura nomeada. Callback/variádica/struct por valor/\n  C++ mangled/Python embutido fora nomeados.\n- O construtor nosso (fatia 18): cena é dado —\n  Forma.esfera/elipsoide/caixa/plano/cilindro/\n  triângulo com Superfície.de(material, textura);\n  Textura é procedural (lisa/xadrez/listras/ruído/\n  pontos) e albedo é textura × cor_base (textura\n  como declarada pede cor_base branca). Luz3.\n  pontual/direcional/ambiente, Câmera.de(posição,\n  olhar_para, cima, campo_visão) e Cena.de(fundo)\n  .com_forma/.com_luz (cena nova, antiga válida).\n  renderizar(câmera, largura, altura, amostras)\n  traça raio primário, sombra projetada por raio e\n  rebote de reflexo até dois saltos; amostras é\n  grade determinística 1–4, mesmo pixel nos dois\n  motores/perfis. Forma inválida nunca é acertada.\n  CSG/textura externa/path tracing completo/\n  cáustica/volume/animação/BVH fora nomeados.\n- Camadas das imagens (fatia 19, dados das\n  imagens de referência, cobertura simples de todas):\n  Forma.malha(vértices, triângulos por índice de\n  três em três anti-horário de fora, superfície)\n  com normal suave por vértice calculada da\n  malha; índice inválido/degenerado é ignorado.\n  Forma.grupo([formas]) é objeto reutilizável\n  definido uma vez; forma.transformada(posição,\n  rotação radianos x→y→z, escala por eixo) é\n  instância consistente dele; escala zero ou\n  não-finita nunca acerta. Material.físico(cor,\n  rugosidade, metalicidade, relevo, iridescência,\n  transmissão, subsuperfície, anisotropia) e\n  receitas Material.vidro/pele/cabelo/tecido/\n  metal_gasto(cor): vidro atravessa por Snell,\n  pele espalha e vaza, cabelo estica o brilho.\n  Luz3.área(posição, cor, intensidade, raio) é\n  janela com sombra suave por fração visível.\n  Câmera.fotográfica(posição, olhar, cima, campo,\n  abertura, foco) borra fora do plano de foco\n  (amostras > 1). Imagem.sobrepor(camada, x, y,\n  opacidade) e Imagem.texto(texto, x, y, tamanho,\n  cor) com fonte 5x7 embutida compõem o quadro.\n  Subdivisão/UV/luz global completa/interface em\n  perspectiva fora nomeados.\n- Vídeo nosso (fatia 20): quadro é função do tempo\n  escrita pelo programa, parte.suavizar() suaviza\n  entrada/saída; Vídeo.de(quadros, quadros_por_\n  segundo 1-60) guarda quadros+ritmo como valor,\n  quantidade_quadros/largura/altura/duração/\n  quadro(i); video.para_gif() codifica GIF89a na\n  casa (pontilhamento, LZW próprio, diferença\n  entre quadros com transparente e recorte na\n  caixa do que mudou, mesmo byte nos motores).\n  Vídeo rápido (7.13): Vídeo.montador(fundo, ritmo)\n  congela fundo, acrescentar(camada)/\n  acrescentar_quadro guardam só a diferença,\n  congelar() entrega; Vídeo guarda partes, não\n  quadros inteiros acumulando. Vídeo.renderizar(\n  quantidade, ritmo, função(quadro) -> Imagem)\n  paraleliza nos núcleos, resultado idêntico.\n  MP4/som/borrão de movimento/GPU fora nomeados.\n- Tipografia e movimento (fatia 21): título e\n  interface usam img.texto_vetorial(texto, x, y,\n  tamanho, peso, espaçamento, cor) — fonte de\n  traços da casa com acento pt-BR desenhado, y é\n  o topo da caixa alta, tamanho é a altura dela,\n  peso 0,13 normal/0,20 pesado; medir antes com\n  Imagem.largura_texto_vetorial(texto, tamanho,\n  espaçamento). texto 5x7 é só ficha miúda.\n  Curvas: parte.suavizar_entrada()/suavizar_\n  saída()/suavizar_entrada_saída() cúbicas presas\n  em 0-1. Fundo e cartão: gradiente_vertical/\n  gradiente_retângulo, retângulo_arredondado e\n  cartão(x, y, largura, altura, raio, cor,\n  sombra) com sombra suave; montador tem os\n  mesmos comandos devolvendo Unidade. Cena troca\n  com img.transicionar(outra, parte). GIF agora\n  tem paleta adaptativa de 255 cores por corte\n  mediano determinístico + índice 255 transparente\n  da diferença entre quadros, sem cubo 3-3-2.\n- Fonte verdadeira (fatia 22, 7.15): arquivo TTF\n  entra como dado — octetos lidos pela capacidade\n  LeituraDeArquivos, fonte = Fonte.de(octetos)\n  com erro nomeado ErroDeFonte; peso é o arquivo\n  (400/700/900 são três valores). Desenhar:\n  img.texto_fonte(fonte, texto, x, y, tamanho,\n  cor) com (x, y) na linha de base e tamanho o\n  corpo (em) em pontos; medir antes com\n  fonte.largura(texto, tamanho) e métricas\n  fonte.ascendente/descendente/altura_linha(\n  tamanho). Contorno quadrático preenchido\n  nonzero, superamostragem 4x4, mesmo pixel nos\n  motores/perfis; montador tem texto_fonte igual\n  devolvendo Unidade. CFF/OTTO, ttcf, cmap sem\n  formato 4, kerning, hinting e shaping fora\n  nomeados; sem glifo usa o .notdef da fonte.\n- Página web (fatia web, 7.16): página é dado —\n  Página.de(título, descrição, [Elemento...]) com\n  Elemento.título(nível,texto)/parágrafo/ligação/\n  botão(texto,id)/imagem(alternativo,origem)/lista/\n  cartão/cabeçalho/navegação/conteúdo_principal/\n  seção(id,filhos)/rodapé/formulário(id,filhos)/\n  campo(id,rótulo,tipo)/área_de_texto/código(texto)/\n  vídeo(rótulo,origem); com_classe/\n  com_estilo devolvem Elemento novo. Estilo.de(mapa)\n  e estilo.com_declaracao(propriedade,valor); página.\n  com_estilo(classe,estilo)/com_tema(fundo,texto,\n  destaque)/com_interação(Interação...). Interação\n  fechada: alternar_classe/contador/mostrar_\n  mensagem/filtrar_lista/alternar_tema — sem JS\n  livre nem HTML solto; texto escapado, destino\n  perigoso vira #. Saída: pagina.para_html() (HTML\n  semântico pt-BR + CSS responsivo + JS embutidos),\n  para_css()/para_javascript() separados; escrever\n  é EscritaDeArquivos. Banco fora nomeado.\n- Dado tipado e consulta (fatia dados, 7.17): quem\n  manda é o tipo declarado — valor.para_json/xml/yaml()\n  e Tipo.de_json/xml/yaml(texto) devolvem Resultado com\n  ErroDeDado nomeado e caminho ($.campo), nunca mapa\n  solto. Registro é objeto de campos, variante é\n  {construtor,valores}, Opcional é ausência, Resultado\n  é certo/erro; Decimal exato, Inteiro 64 bits sem perda\n  silenciosa, YAML subconjunto seguro (on não vira\n  lógico), XML sem DOCTYPE. Consulta estilo GraphQL:\n  registro.consultar_texto("{ nome endereço { cidade } }")\n  ou Consulta.campo/campo_com/quando + consultar;\n  seleção conferida contra o tipo, resposta JSON só com\n  o pedido, apelido/limite/$variável/... quando\n  Construtor entram; campo desconhecido é ErroDeConsulta.\n- ServiçoDeRede e API (fatia serviço, 7.18): rota/pedido/\n  resposta são dado — ServiçoDeRede.de([RotaDoServiço.obter("/itens", f),\n  RotaDoServiço.enviar("/consulta", g)]); servico.atender(pedido)\n  roteia puro e testável (404/405/500 JSON da casa),\n  parâmetro é segmento :nome, método é verbo português\n  (obter/enviar/substituir/apagar/corrigir). RespostaDoServiço.\n  json/texto/página/erro(estado, corpo). Abrir porta é\n  capacidade Servidor na assinatura de principal:\n  servidor.servir(porta, servico) ou servir_uma;\n  Servidor.falso() só em teste. Hospedeiro liga só em\n  127.0.0.1, sem TLS nesta fatia, corpo até 1 MiB.\n- Jogo jogável (fatia jogo, 7.19): Elemento.tela\n  (canvas acessível com rótulo) + Jogo.coleta(título,\n  largura, altura, alvos, segundos), com_cores/\n  com_velocidade e Interação.jogo(jogo, tela, placar,\n  mensagem): coleta gerada com setas/WASD, ponteiro,\n  P pausa, R reinicia; JS é saída gerada, gênero\n  único, sem física/som/sprite; lógica Aprumo no\n  navegador espera WASM\n- se é expressão e senão é obrigatório. Repetição é para\n  cada nome[, índice] em Lista/Intervalo/Grade (linha a\n  linha), com pare/continue só dentro do laço; Intervalo.de/\n  com_passo tem fim exclusivo e vazio sem erro; Grade<T> é\n  largura × altura em ordem de leitura. seja é constante,\n  variável só\n  local, coleção alterada devolve coleção nova.\n- distinto separa identidade de texto. Tipo no singular,\n  coleção no plural regular. Um nome por operação.\n- Linha é unidade de sentido: quebra por estrutura, não por\n  largura de tela. Nome pelo contexto: função declarada com\n  nome maiúsculo é função e só gera aviso APR901; convenção\n  avisa, contexto decide.\n- Comandos: aprumo verificar|formatar|testar|executar|contexto|api\n  [--json]. Diagnóstico tem código APR estável e correção.\n\n## Gramática (EBNF)\narquivo        = [ modulo ] { item } ;\nmodulo         = "módulo" nome ;\nitem           = importe | declaracao_tipo | constante | funcao | teste ;\nconstante      = [ "público" ] "seja" NOME [ ":" tipo_ref ] "=" expressao ;\nimporte        = "importe" texto_literal "{" nome_importado\n                 { "," nome_importado } "}" ;\nnome_importado = nome | Nome ;\n\ndeclaracao_tipo = [ "público" ] "tipo" Nome "=" corpo_tipo ;\ncorpo_tipo     = "registro" "{" campo { "," campo } [ "," ] "}"\n               | "variantes" "{" variante { "," variante } [ "," ] "}"\n               | "distinto" tipo_ref ;\ncampo          = nome ":" tipo_ref ;\nvariante       = Nome [ "(" tipo_ref { "," tipo_ref } ")" ] ;\n\nfuncao         = [ "público" ] "função" nome_funcao "(" [ parametros ] ")"\n                 "->" tipo_ref bloco ;\nparametros     = parametro { "," parametro } ;\nparametro      = nome ":" tipo_ref ;\n\nteste          = "teste" texto_literal bloco ;\n\nbloco          = "{" { comando } [ expressao ] "}" ;\ncomando        = "seja" nome [ ":" tipo_ref ] "=" expressao\n               | "variável" nome [ ":" tipo_ref ] "=" expressao\n               | nome "=" expressao\n               | "retorne" expressao\n               | "verifique" expressao\n               | "para" "cada" nome [ "," nome ] "em" expressao bloco\n               | "pare"\n               | "continue"\n               | expressao ;\n\nexpressao      = expressao_ou ;\nexpressao_ou   = expressao_e { "ou" expressao_e } ;\nexpressao_e    = comparacao { "e" comparacao } ;\ncomparacao     = soma [ op_comparacao soma ] ;\nsoma           = produto { ( "+" | "-" ) produto } ;\nproduto        = unario { ( "*" | "/" | "%" ) unario } ;\nunario         = [ "não" | "-" ] posfixo ;\nposfixo        = primario { "." nome [ "(" [ argumentos ] ")" ]\n                          | "com" "{" nome ":" expressao\n                              { "," nome ":" expressao } "}" } ;\nprimario       = literal\n               | nome_funcao [ "(" [ argumentos ] ")" ]\n               | Nome "{" nome ":" expressao { "," nome ":" expressao } "}"\n               | "se" expressao bloco "senão" bloco\n               | "caso" expressao "{" braco { braco } "}"\n               | "tente" expressao\n               | "resultado" "(" expressao ")"\n               | "função" "(" [ parametros ] ")" "->" tipo_ref bloco\n               | "[" [ expressao { "," expressao } ] "]"\n               | "[" expressao "=>" expressao\n                     { "," expressao "=>" expressao } "]"\n               | "(" expressao ")" ;\nbraco          = padrao "=>" ( expressao | bloco ) ;\npadrao         = literal\n               | Nome [ "(" [ padrao { "," padrao } ] ")" ]\n               | nome\n               | "_" ;\nargumentos     = expressao { "," expressao } ;\n\ntipo_ref       = Nome [ "<" tipo_ref { "," tipo_ref } ">" ]\n               | "(" [ tipo_ref { "," tipo_ref } ] ")" "->" tipo_ref ;\nnome           = identificador minusculo ;\nNome           = identificador Maiusculo ;\nnome_funcao    = nome | Nome ;\nliteral        = texto_literal | numero [ escala ] [ "%" ]\n               | "verdadeiro"\n               | "falso" | "unidade" ;\nnumero         = inteiro_literal | decimal_literal\n               | flutuante_literal ;\nescala         = "mil" | "milhão" | "milhões" | "bilhão"\n               | "bilhões" | "trilhão" | "trilhões" ;\n\n## Palavras-chave (forma canônica; entrada sem acento é\naceita e o formatador corrige)\n- módulo (entrada: modulo) — declara o módulo do arquivo\n- importe — importa nomes de outro módulo\n- tipo — declara registro, variantes ou distinto\n- registro — tipo com campos nomeados\n- variantes — tipo com alternativas fechadas\n- distinto — tipo novo sobre um tipo existente\n- função (entrada: funcao) — declara função ou função anônima\n- público (entrada: publico) — torna item visível fora do módulo\n- seja — constante local\n- variável (entrada: variavel) — variável local mutável\n- retorne — devolve valor da função\n- se — expressão condicional\n- senão (entrada: senao) — ramo obrigatório do `se\n- caso — escolha exaustiva por padrão\n- tente — propaga `Erro`/`Nenhum` para quem chamou\n- teste — bloco de teste\n- verifique — afirmação, só dentro de `teste\n- verdadeiro — literal `Lógico\n- falso — literal `Lógico\n- e — conjunção lógica, com curto-circuito\n- ou — disjunção lógica, com curto-circuito\n- não (entrada: nao) — negação lógica\n- com — cópia de registro com campo trocado\n- resultado — conta conferida: devolve `Resultado` (seção 6.3)\n- para — repetição `para cada` (fatia 15B)\n- cada — repetição `para cada` (fatia 15B)\n- em — coleção do `para cada` (fatia 15B)\n- pare — sai do `para cada` mais interno (fatia 15B)\n- continue — pula para a próxima volta do `para cada` (fatia 15B)\n- reservadas para o futuro, proibidas como nome: escopo, dispare, aguarde\n\n## Literais\n- "Olá, Bruno" : Texto — aspas duplas; escapes `\\"`, `\\\\`, `\\n`, `\\t`, `\\r`, `\\u{...}\n- 42`, `-7`, `1.000.000 : Inteiro — decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal\n- 19_90`, `1.000_00`, `-0_5 : Decimal — _` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo)\n- 10%`, `19_90%`, `64 milhões% : Decimal — percentual exato: dividido por 100 (ver abaixo)\n- 1.5e3`, `2.0` com sufixo : Flutuante — exige expoente ou sufixo `f`: `2.0f\n- verdadeiro`, `falso : Lógico — palavras-chave\n- unidade : Unidade — constante do núcleo, único valor do tipo\n- [1, 2, 3] : Lista<Inteiro> — lista literal; `[]` exige tipo pelo contexto\n- ["nome" => "Bruno"] : Mapa<Texto, Texto> — mapa literal, ao menos um par\n\n## Tipos do núcleo\n- Lógico — verdadeiro`, `falso; sem verdade implícita de outro tipo\n- Inteiro — inteiro de 64 bits com sinal; estouro nunca volta silencioso (seção 6.3)\n- Decimal — decimal exato, até 38 dígitos; dinheiro é `Decimal`, nunca `Flutuante\n- Flutuante — ponto flutuante binário de 64 bits; medida aproximada; não usar para dinheiro\n- Texto — sequência imutável de pontos de código Unicode; sempre UTF-8 válido por construção\n- Octetos — sequência imutável de octetos; dado binário sem interpretação\n- Data — instante em UTC, precisão de segundo; texto é ISO 8601 com `Z\n- Duração — intervalo de tempo em segundos inteiros; pode ser negativa\n- Unidade — só `unidade; ausência de valor útil, explícita\n- Lista<T> — sequência imutável ordenada; alterar devolve lista nova\n- Mapa<C, V> — associação imutável chave → valor; chave: `Texto`, `Inteiro` ou distinto deles\n- Conjunto<T> — coleção imutável sem repetição; elemento com igualdade definida\n- Opcional<T> — Algum(valor)` ou `Nenhum; ausência explícita; não há nulo\n- Resultado<T, E> — Certo(valor)` ou `Erro(erro); falha esperada como valor\n- Intervalo — faixa de `Inteiro` com início, fim exclusivo e passo; vazio sem erro quando o passo não anda para o fim (fatia 15B)\n- Grade<T> — grade imutável largura × altura, ordem de leitura; alterar devolve grade nova (fatia 15B)\n- Cor — cor RGBA, canal `Inteiro` 0–255; alfa reto, não pré-multiplicado (fatia 15C)\n- Parada — posição `Flutuante` + `Cor; parada de gradiente (fatia 15C)\n- Gradiente — paradas ordenadas, linear ou radial; cor_em(parte)` (fatia 15C)\n- Ponto — x`, `y` em `Flutuante; posição; `y` cresce para baixo na tela (fatia 15C)\n- Vetor — x`, `y` em `Flutuante; deslocamento, distinto de `Ponto` (fatia 15C)\n- Transformação — transformação afim 2D; compor, aplicar, inverter (fatia 15C)\n- Imagem — grade de `Cor` desenhável; desenho devolve imagem nova; `para_png()` (fatia 15C)\n- Ruído — ruído de valor 2D com semente; determinístico entre motores (fatia 15C)\n- Mistura — modo de mistura fechado por construtor; normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença (fatia 16)\n- Luz — luz direcional: direção, cor, intensidade; direção aponta da superfície para a luz (fatia 16)\n- Material — cor base, rugosidade, metalicidade, relevo, iridescência; parâmetros em [0,1] presos (fatia 16)\n- MontadorDeImagem — montador mutável local de desenho em lote; pinta no lugar; `congelar()` entrega `Imagem` (fatia 16)\n- Ponto3 — x`, `y`, `z` em `Flutuante; posição no espaço, mão direita, `y` para cima (fatia 18)\n- Vetor3 — x`, `y`, `z` em `Flutuante; deslocamento no espaço, distinto de `Ponto3` (fatia 18)\n- Textura — textura procedural fechada por construtor; lisa/xadrez/listras/ruído/pontos (fatia 18)\n- Superfície — material + textura; albedo é textura × `cor_base` (fatia 18)\n- Forma — sólido fechado por construtor; esfera/elipsoide/caixa/plano/cilindro/triângulo (fatia 18)\n- Luz3 — luz no espaço; pontual/direcional/ambiente (fatia 18)\n- Câmera — posição, olhar, cima, campo de visão; campo vertical em radianos (fatia 18)\n- Cena — cena imutável: fundo, formas, luzes; renderizar` traça raios e devolve `Imagem` (fatia 18)\n- Vídeo — quadros + ritmo como dado; para_gif()` codifica na casa (fatia 20)\n- Fonte — fonte tipográfica TTF validada, octetos como dado; Fonte.de(octetos)`, seção 7.15 (fatia 22)\n- Página — página web como dado: título, descrição, corpo, estilos, interações, tema; para_html()` gera HTML/CSS/JS (fatia web, 7.16)\n- Elemento — elemento semântico fechado por construtor; cabeçalho/navegação/principal/seção/formulário (fatia web)\n- Estilo — declarações de estilo como dado seguro; Estilo.de(mapa)`, `com_declaracao(propriedade, valor)` (fatia web)\n- Interação — comportamento fechado por construtor, sem JS livre; alternar/contador/mensagem/filtro/tema (fatia web)\n- Consulta — seleção de consulta tipada como dado fechado; campo/campo_com/quando; consultar confere contra o tipo (fatia dados, 7.17)\n- PedidoDoServiço — pedido de serviço como dado: método, caminho, corpo, consulta, cabeçalho, parâmetro; tratador recebe, teste constrói à mão (fatia serviço, 7.18)\n- RespostaDoServiço — resposta como dado: estado, corpo, tipo de conteúdo; construtores json/texto/página/erro (fatia serviço)\n- RotaDoServiço — método + modelo de caminho + tratador; segmento `:nome` captura parâmetro (fatia serviço)\n- ServiçoDeRede — lista de rotas roteável sem soquete; atender(pedido)` puro (fatia serviço)\n- Jogo — jogo de coleta como dado: título, tamanho, alvos, segundos, cores, velocidade; Interação.jogo` gera o comportamento na tela (fatia jogo, 7.19)\n- Capacidades: Aleatório, Ambiente, Argumentos, Diário, EscritaDeArquivos, Estrangeiras, LeituraDeArquivos, Rede, Relógio, Servidor\n\n## Assinaturas da biblioteca núcleo\nfunção Texto.quantidade() -> Inteiro\nfunção Texto.está_vazio() -> Lógico\nfunção Texto.aparar() -> Texto\nfunção Texto.separar(separador: Texto) -> Lista<Texto>\nfunção Texto.conter(trecho: Texto) -> Lógico\nfunção Texto.para_octetos() -> Octetos\nfunção Octetos.quantidade() -> Inteiro\nfunção Octetos.para_texto() -> Resultado<Texto, ErroDeTexto>\nfunção Octetos.de(números: Lista<Inteiro>) -> Resultado<Octetos, ErroDeTexto>\nfunção Texto.selo() -> Inteiro\nfunção Octetos.está_vazio() -> Lógico\nfunção Octetos.obter(índice: Inteiro) -> Opcional<Inteiro>\nfunção Octetos.fatiar(início: Inteiro, fim: Inteiro) -> Octetos\nfunção Octetos.concatenar(outro: Octetos) -> Octetos\nfunção Octetos.acrescentar(octeto: Inteiro) -> Resultado<Octetos, ErroDeTexto>\nfunção Octetos.repetir(quantidade: Inteiro) -> Octetos\nfunção Octetos.para_lista() -> Lista<Inteiro>\nfunção Octetos.para_hexadecimal() -> Texto\nfunção Octetos.de_hexadecimal(texto: Texto) -> Resultado<Octetos, ErroDeAnálise>\nfunção Octetos.de_inteiro16(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro32(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.de_inteiro64(número: Inteiro, maior_primeiro: Lógico) -> Octetos\nfunção Octetos.para_inteiro16(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro32(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.para_inteiro64(maior_primeiro: Lógico) -> Opcional<Inteiro>\nfunção Octetos.crc32() -> Inteiro\nfunção Octetos.adler32() -> Inteiro\nfunção Octetos.comprimir() -> Octetos\nfunção Octetos.descomprimir() -> Resultado<Octetos, ErroDeCompressão>\nfunção Octetos.selo() -> Inteiro\ntipo ErroDeTexto = variantes { NãoÉUtf8, ForaDoIntervalo(Inteiro) }\ntipo ErroDeCompressão = variantes { DadosInválidos }\nfunção Lista<T>.quantidade() -> Inteiro\nfunção Lista<T>.está_vazio() -> Lógico\nfunção Lista<T>.primeiro() -> Opcional<T>\nfunção Lista<T>.último() -> Opcional<T>\nfunção Lista<T>.obter(índice: Inteiro) -> Opcional<T>\nfunção Lista<T>.conter(valor: T) -> Lógico\nfunção Lista<T>.acrescentar(valor: T) -> Lista<T>\nfunção Lista<T>.remover(valor: T) -> Lista<T>\nfunção Lista<T>.transformar<U>(f: (T) -> U) -> Lista<U>\nfunção Lista<T>.filtrar(f: (T) -> Lógico) -> Lista<T>\nfunção Lista<T>.buscar(f: (T) -> Lógico) -> Opcional<T>\nfunção Lista<T>.reduzir<U>(inicial: U, f: (U, T) -> U) -> U\nfunção Lista<T>.ordenar() -> Lista<T>\nfunção Lista<Texto>.juntar(separador: Texto) -> Texto\nfunção Lista<T>.vazia() -> Lista<T>\nfunção Lista.gerar<T>(quantidade: Inteiro, f: (Inteiro) -> T) -> Lista<T>\nfunção Lista.repetir<T>(valor: T, quantidade: Inteiro) -> Lista<T>\nfunção Lista<T>.fatiar(início: Inteiro, fim: Inteiro) -> Lista<T>\nfunção Lista<T>.inverter() -> Lista<T>\nfunção Lista<T>.concatenar(outra: Lista<T>) -> Lista<T>\nfunção Lista<T>.definir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.inserir(índice: Inteiro, valor: T) -> Opcional<Lista<T>>\nfunção Lista<T>.remover_em(índice: Inteiro) -> Opcional<Lista<T>>\n\nfunção Intervalo.de(início: Inteiro, fim: Inteiro) -> Intervalo\nfunção Intervalo.com_passo(início: Inteiro, fim: Inteiro, passo: Inteiro) -> Intervalo\nfunção Intervalo.início() -> Inteiro\nfunção Intervalo.fim() -> Inteiro\nfunção Intervalo.passo() -> Inteiro\nfunção Intervalo.quantidade() -> Inteiro\nfunção Intervalo.está_vazio() -> Lógico\nfunção Intervalo.conter(valor: Inteiro) -> Lógico\nfunção Intervalo.primeiro() -> Opcional<Inteiro>\nfunção Intervalo.último() -> Opcional<Inteiro>\nfunção Intervalo.para_lista() -> Lista<Inteiro>\nfunção Intervalo.transformar<U>(f: (Inteiro) -> U) -> Lista<U>\nfunção Intervalo.filtrar(f: (Inteiro) -> Lógico) -> Lista<Inteiro>\nfunção Intervalo.reduzir<U>(inicial: U, f: (U, Inteiro) -> U) -> U\n\nfunção Grade.criar<T>(largura: Inteiro, altura: Inteiro, valor: T) -> Grade<T>\nfunção Grade.gerar<T>(largura: Inteiro, altura: Inteiro, f: (Inteiro, Inteiro) -> T) -> Grade<T>\nfunção Grade<T>.largura() -> Inteiro\nfunção Grade<T>.altura() -> Inteiro\nfunção Grade<T>.quantidade() -> Inteiro\nfunção Grade<T>.está_vazio() -> Lógico\nfunção Grade<T>.obter(x: Inteiro, y: Inteiro) -> Opcional<T>\nfunção Grade<T>.definir(x: Inteiro, y: Inteiro, valor: T) -> Opcional<Grade<T>>\nfunção Grade<T>.transformar<U>(f: (T) -> U) -> Grade<U>\nfunção Grade<T>.vizinhos(x: Inteiro, y: Inteiro) -> Lista<T>\nfunção Grade<T>.para_lista() -> Lista<T>\n\nfunção Mapa<C, V>.quantidade() -> Inteiro\nfunção Mapa<C, V>.está_vazio() -> Lógico\nfunção Mapa<C, V>.obter(chave: C) -> Opcional<V>\nfunção Mapa<C, V>.conter(chave: C) -> Lógico\nfunção Mapa<C, V>.definir(chave: C, valor: V) -> Mapa<C, V>\nfunção Mapa<C, V>.remover(chave: C) -> Mapa<C, V>\nfunção Mapa<C, V>.chaves() -> Lista<C>\nfunção Mapa<C, V>.valores() -> Lista<V>\nfunção Mapa<C, V>.vazio() -> Mapa<C, V>\n\nfunção Conjunto<T>.quantidade() -> Inteiro\nfunção Conjunto<T>.está_vazio() -> Lógico\nfunção Conjunto<T>.conter(valor: T) -> Lógico\nfunção Conjunto<T>.acrescentar(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.remover(valor: T) -> Conjunto<T>\nfunção Conjunto<T>.para_lista() -> Lista<T>\nfunção Conjunto.de<T>(valores: Lista<T>) -> Conjunto<T>\nfunção Conjunto<T>.vazio() -> Conjunto<T>\nfunção Inteiro.para_texto() -> Texto\nfunção Decimal.para_texto() -> Texto\nfunção Decimal.para_percentual() -> Texto\nfunção Flutuante.para_texto() -> Texto\nfunção Lógico.para_texto() -> Texto\nfunção Data.para_texto() -> Texto\nfunção Inteiro.para_decimal() -> Decimal\nfunção Inteiro.para_flutuante() -> Flutuante\nfunção Decimal.para_flutuante() -> Flutuante\nfunção Decimal.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_inteiro() -> Resultado<Inteiro, ErroDeConta>\nfunção Flutuante.para_decimal() -> Resultado<Decimal, ErroDeConta>\nfunção Inteiro.analisar(texto: Texto) -> Resultado<Inteiro, ErroDeAnálise>\nfunção Decimal.analisar(texto: Texto) -> Resultado<Decimal, ErroDeAnálise>\nfunção Flutuante.analisar(texto: Texto) -> Resultado<Flutuante, ErroDeAnálise>\nfunção Flutuante.pi() -> Flutuante\nfunção Flutuante.tau() -> Flutuante\nfunção Flutuante.e() -> Flutuante\nfunção Flutuante.proporção_áurea() -> Flutuante\nfunção Flutuante.infinito() -> Flutuante\nfunção Flutuante.não_número() -> Flutuante\nfunção Flutuante.interpolar(a: Flutuante, b: Flutuante, parte: Flutuante) -> Flutuante\nfunção Flutuante.passo_suave(borda0: Flutuante, borda1: Flutuante, x: Flutuante) -> Flutuante\nfunção Flutuante.seno() -> Flutuante\nfunção Flutuante.cosseno() -> Flutuante\nfunção Flutuante.tangente() -> Flutuante\nfunção Flutuante.arco_seno() -> Flutuante\nfunção Flutuante.arco_cosseno() -> Flutuante\nfunção Flutuante.arco_tangente() -> Flutuante\nfunção Flutuante.arco_tangente2(x: Flutuante) -> Flutuante\nfunção Flutuante.exponencial() -> Flutuante\nfunção Flutuante.logaritmo() -> Flutuante\nfunção Flutuante.logaritmo10() -> Flutuante\nfunção Flutuante.logaritmo2() -> Flutuante\nfunção Flutuante.potência(expoente: Flutuante) -> Flutuante\nfunção Flutuante.raiz_quadrada() -> Flutuante\nfunção Flutuante.raiz_cúbica() -> Flutuante\nfunção Flutuante.hipotenusa(outro: Flutuante) -> Flutuante\nfunção Flutuante.absoluto() -> Flutuante\nfunção Flutuante.sinal() -> Flutuante\nfunção Flutuante.mínimo(outro: Flutuante) -> Flutuante\nfunção Flutuante.máximo(outro: Flutuante) -> Flutuante\nfunção Flutuante.limitar(mínimo: Flutuante, máximo: Flutuante) -> Flutuante\nfunção Flutuante.piso() -> Flutuante\nfunção Flutuante.teto() -> Flutuante\nfunção Flutuante.arredondar() -> Flutuante\nfunção Flutuante.truncar() -> Flutuante\nfunção Flutuante.fração() -> Flutuante\nfunção Flutuante.módulo_euclidiano(divisor: Flutuante) -> Flutuante\nfunção Flutuante.é_finito() -> Lógico\nfunção Flutuante.é_infinito() -> Lógico\nfunção Flutuante.é_não_número() -> Lógico\nfunção Inteiro.absoluto() -> Inteiro\nfunção Inteiro.sinal() -> Inteiro\nfunção Inteiro.mínimo(outro: Inteiro) -> Inteiro\nfunção Inteiro.máximo(outro: Inteiro) -> Inteiro\nfunção Inteiro.limitar(mínimo: Inteiro, máximo: Inteiro) -> Inteiro\nfunção Inteiro.módulo_euclidiano(divisor: Inteiro) -> Inteiro\nfunção Inteiro.e_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_bits(outro: Inteiro) -> Inteiro\nfunção Inteiro.ou_exclusivo(outro: Inteiro) -> Inteiro\nfunção Inteiro.inverter_bits() -> Inteiro\nfunção Inteiro.deslocar_esquerda(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.deslocar_direita(quantidade: Inteiro) -> Inteiro\nfunção Inteiro.selo() -> Inteiro\ntipo ErroDeConta = variantes { Estouro, DivisãoPorZero, NãoÉInteiro, IntervaloVazio, NãoÉDecimal }\ntipo ErroDeAnálise = variantes { FormatoInválido(Texto), ForaDoIntervalo(Texto) }\nfunção Data.analisar(texto: Texto) -> Resultado<Data, ErroDeAnálise>\nfunção Data.somar(duração: Duração) -> Data\nfunção Data.diferença(outra: Data) -> Duração\nfunção Duração.de_segundos(segundos: Inteiro) -> Duração\nfunção Duração.de_minutos(minutos: Inteiro) -> Duração\nfunção Duração.de_horas(horas: Inteiro) -> Duração\nfunção Duração.em_segundos() -> Inteiro\nfunção Relógio.agora() -> Data\nfunção Relógio.hoje() -> Data\nfunção Relógio.falso(instante: Data) -> Relógio\n\nfunção Aleatório.flutuante() -> Flutuante\nfunção Aleatório.inteiro_entre(mínimo: Inteiro, máximo: Inteiro)\n    -> Resultado<Inteiro, ErroDeConta>\nfunção Aleatório.escolher<T>(valores: Lista<T>) -> Opcional<T>\nfunção Aleatório.embaralhar<T>(valores: Lista<T>) -> Lista<T>\nfunção Aleatório.falso(semente: Inteiro) -> Aleatório\nfunção LeituraDeArquivos.ler_texto(caminho: Texto)\n    -> Resultado<Texto, ErroDeArquivo>\nfunção LeituraDeArquivos.ler_octetos(caminho: Texto)\n    -> Resultado<Octetos, ErroDeArquivo>\nfunção LeituraDeArquivos.existe(caminho: Texto) -> Lógico\nfunção LeituraDeArquivos.listar(pasta: Texto)\n    -> Resultado<Lista<Texto>, ErroDeArquivo>\nfunção LeituraDeArquivos.restrita_a(pasta: Texto) -> LeituraDeArquivos\nfunção LeituraDeArquivos.falsa(arquivos: Mapa<Texto, Texto>)\n    -> LeituraDeArquivos\n\nfunção EscritaDeArquivos.escrever_texto(caminho: Texto, conteúdo: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.escrever_octetos(caminho: Texto, conteúdo: Octetos)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.apagar(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.criar_pasta(caminho: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.mudar_nome(origem: Texto, destino: Texto)\n    -> Resultado<Unidade, ErroDeArquivo>\nfunção EscritaDeArquivos.restrita_a(pasta: Texto) -> EscritaDeArquivos\nfunção EscritaDeArquivos.falsa() -> EscritaDeArquivos\ntipo ErroDeArquivo = variantes {\n  NãoEncontrado(Texto),\n  SemPermissão(Texto),\n  ForaDoAlcance(Texto),\n  NãoÉTexto(Texto),\n  FalhaDoSistema(Texto)\n}\nfunção Rede.buscar_texto(endereço: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.enviar_texto(endereço: Texto, conteúdo: Texto)\n    -> Resultado<Texto, ErroDeRede>\nfunção Rede.restrita_a(domínio: Texto) -> Rede\nfunção Rede.falsa(respostas: Mapa<Texto, Texto>) -> Rede\n\nfunção Ambiente.obter(nome: Texto) -> Opcional<Texto>\nfunção Ambiente.restrita_a(nomes: Lista<Texto>) -> Ambiente\nfunção Ambiente.falso(valores: Mapa<Texto, Texto>) -> Ambiente\n\nfunção Diário.registrar(mensagem: Texto) -> Unidade\nfunção Diário.avisar(mensagem: Texto) -> Unidade\nfunção Diário.falso() -> Diário\n\nfunção Argumentos.lista() -> Lista<Texto>\nfunção Argumentos.restritos_ao_vocabulario(vocabulario: Mapa<Texto, Lista<Texto>>)\n    -> Resultado<Lista<Texto>, ErroDeArgumento>\nfunção Argumentos.falsos(valores: Lista<Texto>) -> Argumentos\n\ntipo ErroDeArgumento = variantes {\n  ForaDoVocabulário(Texto, Texto),\n  Ambíguo(Texto, Texto)\n}\ntipo ErroDeRede = variantes {\n  EndereçoInválido(Texto),\n  ForaDoAlcance(Texto),\n  SemResposta(Texto),\n  RespostaDoServiço(Inteiro, Texto)\n}\nfunção Cor.rgba(vermelho: Inteiro, verde: Inteiro, azul: Inteiro, alfa: Inteiro) -> Cor\nfunção Cor.rgb(vermelho: Inteiro, verde: Inteiro, azul: Inteiro) -> Cor\nfunção Cor.de_hexadecimal(texto: Texto) -> Resultado<Cor, ErroDeAnálise>\nfunção Cor.sobre(fundo: Cor) -> Cor\nfunção Cor.com_alfa(alfa: Inteiro) -> Cor\nfunção Cor.interpolar(outra: Cor, parte: Flutuante) -> Cor\nfunção Cor.para_hexadecimal() -> Texto\nfunção Parada.de(posição: Flutuante, cor: Cor) -> Parada\nfunção Gradiente.linear(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.radial(de: Cor, para: Cor) -> Gradiente\nfunção Gradiente.de_paradas(paradas: Lista<Parada>) -> Gradiente\nfunção Gradiente.cor_em(parte: Flutuante) -> Cor\nfunção Gradiente.é_radial() -> Lógico\nfunção Ponto.de(x: Flutuante, y: Flutuante) -> Ponto\nfunção Ponto.origem() -> Ponto\nfunção Ponto.somar(vetor: Vetor) -> Ponto\nfunção Ponto.diferença(outro: Ponto) -> Vetor\nfunção Ponto.distância(outro: Ponto) -> Flutuante\nfunção Ponto.interpolar(outro: Ponto, parte: Flutuante) -> Ponto\nfunção Vetor.de(x: Flutuante, y: Flutuante) -> Vetor\nfunção Vetor.zero() -> Vetor\nfunção Vetor.somar(outro: Vetor) -> Vetor\nfunção Vetor.subtrair(outro: Vetor) -> Vetor\nfunção Vetor.escalar(fator: Flutuante) -> Vetor\nfunção Vetor.produto_escalar(outro: Vetor) -> Flutuante\nfunção Vetor.comprimento() -> Flutuante\nfunção Vetor.normalizar() -> Vetor\nfunção Vetor.girar(ângulo: Flutuante) -> Vetor\nfunção Vetor.ângulo() -> Flutuante\nfunção Transformação.identidade() -> Transformação\nfunção Transformação.transladar(dx: Flutuante, dy: Flutuante) -> Transformação\nfunção Transformação.girar(ângulo: Flutuante) -> Transformação\nfunção Transformação.escalar(sx: Flutuante, sy: Flutuante) -> Transformação\nfunção Transformação.cisalhar(kx: Flutuante, ky: Flutuante) -> Transformação\nfunção Transformação.compor(outra: Transformação) -> Transformação\nfunção Transformação.aplicar(ponto: Ponto) -> Ponto\nfunção Transformação.aplicar_vetor(vetor: Vetor) -> Vetor\nfunção Transformação.inverter() -> Opcional<Transformação>\nfunção Imagem.criar(largura: Inteiro, altura: Inteiro, fundo: Cor) -> Imagem\nfunção Imagem.de_grade(grade: Grade<Cor>) -> Imagem\nfunção Imagem.largura() -> Inteiro\nfunção Imagem.altura() -> Inteiro\nfunção Imagem.quantidade() -> Inteiro\nfunção Imagem.está_vazio() -> Lógico\nfunção Imagem.obter(x: Inteiro, y: Inteiro) -> Opcional<Cor>\nfunção Imagem.preencher(cor: Cor) -> Imagem\nfunção Imagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Imagem\nfunção Imagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Imagem\nfunção Imagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Imagem\nfunção Imagem.para_grade() -> Grade<Cor>\nfunção Imagem.para_png() -> Octetos\nfunção Ruído.com_semente(semente: Inteiro) -> Ruído\nfunção Ruído.valor2d(x: Flutuante, y: Flutuante) -> Flutuante\nfunção Ruído.fbm(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.semente() -> Inteiro\nfunção Mistura.normal() -> Mistura\nfunção Mistura.multiplicar() -> Mistura\nfunção Mistura.tela() -> Mistura\nfunção Mistura.sobrepor() -> Mistura\nfunção Mistura.luz_suave() -> Mistura\nfunção Mistura.adicionar() -> Mistura\nfunção Mistura.escurecer() -> Mistura\nfunção Mistura.clarear() -> Mistura\nfunção Mistura.diferença() -> Mistura\nfunção Mistura.nome() -> Texto\nfunção Luz.direcional(direção: Vetor, cor: Cor, intensidade: Flutuante) -> Luz\nfunção Material.de(cor_base: Cor, rugosidade: Flutuante, metalicidade: Flutuante, relevo: Flutuante, iridescência: Flutuante) -> Material\nfunção Cor.misturar(fundo: Cor, modo: Mistura, força: Flutuante) -> Cor\nfunção Cor.luminância() -> Flutuante\nfunção Cor.iridescente(parte: Flutuante, força: Flutuante) -> Cor\nfunção Cor.sombrear(normal: Vetor, vista: Vetor, luz: Luz, material: Material) -> Cor\nfunção Cor.para_linear() -> Cor\nfunção Cor.de_linear() -> Cor\nfunção Vetor.refletir(normal: Vetor) -> Vetor\nfunção Vetor.perpendicular() -> Vetor\nfunção Vetor.produto_cruzado(outro: Vetor) -> Flutuante\nfunção Ruído.gradiente(x: Flutuante, y: Flutuante, escala: Flutuante) -> Vetor\nfunção Ruído.crista(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.turbulência(x: Flutuante, y: Flutuante, oitavas: Inteiro) -> Flutuante\nfunção Ruído.fbm_torcido(x: Flutuante, y: Flutuante, oitavas: Inteiro, torção: Flutuante) -> Flutuante\nfunção Imagem.montador() -> MontadorDeImagem\nfunção Imagem.misturar(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Imagem\nfunção Imagem.desfocar(raio: Flutuante) -> Imagem\nfunção Imagem.brilho(raio: Flutuante, força: Flutuante) -> Imagem\nfunção Imagem.mapear_tom(exposição: Flutuante, contraste: Flutuante, saturação: Flutuante) -> Imagem\nfunção Imagem.vinheta(força: Flutuante, suavidade: Flutuante) -> Imagem\nfunção Imagem.reduzir(fator: Inteiro) -> Imagem\nfunção Imagem.textura_ruído(ruído: Ruído, escala: Flutuante, cor1: Cor, cor2: Cor, força: Flutuante, modo: Mistura) -> Imagem\nfunção Imagem.iluminar_relevo(ruído: Ruído, escala: Flutuante, força: Flutuante, luz: Luz) -> Imagem\nfunção Imagem.névoa(cor: Cor, força: Flutuante, base: Flutuante) -> Imagem\nfunção MontadorDeImagem.largura() -> Inteiro\nfunção MontadorDeImagem.altura() -> Inteiro\nfunção MontadorDeImagem.preencher(cor: Cor) -> Unidade\nfunção MontadorDeImagem.ponto(x: Inteiro, y: Inteiro, cor: Cor) -> Unidade\nfunção MontadorDeImagem.linha(de: Ponto, para: Ponto, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_contorno(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo(centro: Ponto, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.círculo_contorno(centro: Ponto, raio: Flutuante, espessura: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.elipse(centro: Ponto, raio_x: Flutuante, raio_y: Flutuante, rotação: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.triângulo(a: Ponto, b: Ponto, c: Ponto, cor: Cor) -> Unidade\nfunção MontadorDeImagem.polígono(pontos: Lista<Ponto>, cor: Cor) -> Unidade\nfunção MontadorDeImagem.camada(camada: Imagem, modo: Mistura, opacidade: Flutuante) -> Unidade\nfunção MontadorDeImagem.congelar() -> Imagem\nfunção Estrangeiras.abrir(nome: Texto) -> Resultado<BibliotecaEstrangeira, ErroEstrangeiro>\nfunção Estrangeiras.restritas_a(nomes: Lista<Texto>) -> Estrangeiras\nfunção Estrangeiras.falsas(nomes: Lista<Texto>) -> Estrangeiras\nfunção BibliotecaEstrangeira.declarar(nome: Texto, assinatura: Texto) -> Resultado<FunçãoEstrangeira, ErroEstrangeiro>\nfunção BibliotecaEstrangeira.fechar() -> Unidade\nfunção BibliotecaEstrangeira.nome() -> Texto\nfunção BibliotecaEstrangeira.está_aberta() -> Lógico\nfunção FunçãoEstrangeira.chamar(argumentos: Lista<ValorEstrangeiro>) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção FunçãoEstrangeira.nome() -> Texto\nfunção FunçãoEstrangeira.assinatura() -> Texto\nfunção ValorEstrangeiro.de_inteiro(valor: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_flutuante(valor: Flutuante) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_texto(valor: Texto) -> ValorEstrangeiro\nfunção ValorEstrangeiro.de_octetos(valor: Octetos) -> ValorEstrangeiro\nfunção ValorEstrangeiro.nulo() -> ValorEstrangeiro\nfunção ValorEstrangeiro.unidade() -> ValorEstrangeiro\nfunção ValorEstrangeiro.célula() -> ValorEstrangeiro\nfunção ValorEstrangeiro.memória(quantidade: Inteiro) -> ValorEstrangeiro\nfunção ValorEstrangeiro.como_inteiro() -> Opcional<Inteiro>\nfunção ValorEstrangeiro.como_flutuante() -> Opcional<Flutuante>\nfunção ValorEstrangeiro.como_texto() -> Opcional<Texto>\nfunção ValorEstrangeiro.como_octetos() -> Opcional<Octetos>\nfunção ValorEstrangeiro.como_ponteiro() -> Opcional<ValorEstrangeiro>\nfunção ValorEstrangeiro.é_nulo() -> Lógico\nfunção ValorEstrangeiro.é_ponteiro() -> Lógico\nfunção ValorEstrangeiro.selo() -> Inteiro\nfunção ValorEstrangeiro.ler_inteiro(deslocamento: Inteiro, tamanho: Inteiro) -> Resultado<Inteiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_flutuante(deslocamento: Inteiro) -> Resultado<Flutuante, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_texto(deslocamento: Inteiro) -> Resultado<Texto, ErroEstrangeiro>\nfunção ValorEstrangeiro.ler_octetos(deslocamento: Inteiro, quantidade: Inteiro) -> Resultado<Octetos, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_inteiro(deslocamento: Inteiro, tamanho: Inteiro, valor: Inteiro) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.escrever_octetos(deslocamento: Inteiro, valor: Octetos) -> Resultado<Unidade, ErroEstrangeiro>\nfunção ValorEstrangeiro.avançar(deslocamento: Inteiro) -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrangeiro>\nfunção Ponto3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Ponto3\nfunção Ponto3.origem() -> Ponto3\nfunção Ponto3.somar(vetor: Vetor3) -> Ponto3\nfunção Ponto3.diferença(outro: Ponto3) -> Vetor3\nfunção Ponto3.distância(outro: Ponto3) -> Flutuante\nfunção Ponto3.interpolar(outro: Ponto3, parte: Flutuante) -> Ponto3\nfunção Vetor3.de(x: Flutuante, y: Flutuante, z: Flutuante) -> Vetor3\nfunção Vetor3.zero() -> Vetor3\nfunção Vetor3.somar(outro: Vetor3) -> Vetor3\nfunção Vetor3.subtrair(outro: Vetor3) -> Vetor3\nfunção Vetor3.escalar(fator: Flutuante) -> Vetor3\nfunção Vetor3.produto_escalar(outro: Vetor3) -> Flutuante\nfunção Vetor3.produto_vetorial(outro: Vetor3) -> Vetor3\nfunção Vetor3.comprimento() -> Flutuante\nfunção Vetor3.normalizar() -> Vetor3\nfunção Vetor3.refletir(normal: Vetor3) -> Vetor3\nfunção Textura.lisa(cor: Cor) -> Textura\nfunção Textura.xadrez(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.listras(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.ruído(ruído: Ruído, cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Textura.pontos(cor1: Cor, cor2: Cor, escala: Flutuante) -> Textura\nfunção Superfície.de(material: Material, textura: Textura) -> Superfície\nfunção Forma.esfera(centro: Ponto3, raio: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.elipsoide(centro: Ponto3, raios: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.caixa(centro: Ponto3, meias: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.plano(ponto: Ponto3, normal: Vetor3, superfície: Superfície) -> Forma\nfunção Forma.cilindro(base: Ponto3, eixo: Vetor3, raio: Flutuante, altura: Flutuante, superfície: Superfície) -> Forma\nfunção Forma.triângulo(a: Ponto3, b: Ponto3, c: Ponto3, superfície: Superfície) -> Forma\nfunção Luz3.pontual(posição: Ponto3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.direcional(direção: Vetor3, cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Luz3.ambiente(cor: Cor, intensidade: Flutuante) -> Luz3\nfunção Câmera.de(posição: Ponto3, olhar_para: Ponto3, cima: Vetor3, campo_visão: Flutuante) -> Câmera\nfunção Cena.de(fundo: Cor) -> Cena\nfunção Cena.com_forma(forma: Forma) -> Cena\nfunção Cena.com_luz(luz: Luz3) -> Cena\nfunção Cena.quantidade_formas() -> Inteiro\nfunção Cena.quantidade_luzes() -> Inteiro\nfunção Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, amostras: Inteiro) -> Imagem\nfunção Forma.malha(vértices: Lista<Ponto3>, triângulos: Lista<Inteiro>, superfície: Superfície) -> Forma\nfunção Forma.grupo(formas: Lista<Forma>) -> Forma\nfunção Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3) -> Forma\nfunção Material.físico(cor, rugosidade, metalicidade, relevo,\n  iridescência, transmissão, subsuperfície, anisotropia) -> Material\nfunção Material.vidro(cor) -> Material\nfunção Material.pele(cor) -> Material\nfunção Material.cabelo(cor) -> Material\nfunção Material.tecido(cor) -> Material\nfunção Material.metal_gasto(cor) -> Material\nfunção Luz3.área(posição: Ponto3, cor: Cor, intensidade: Flutuante,\n  raio: Flutuante) -> Luz3\nfunção Câmera.fotográfica(posição, olhar_para, cima, campo,\n  abertura, foco) -> Câmera\nfunção Imagem.sobrepor(camada: Imagem, x: Inteiro, y: Inteiro,\n  opacidade: Flutuante) -> Imagem\nfunção Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,\n  tamanho: Inteiro, cor: Cor) -> Imagem\nfunção Vídeo.de(quadros: Lista<Imagem>, quadros_por_segundo: Inteiro) -> Vídeo\nfunção Vídeo.quantidade_quadros() -> Inteiro\nfunção Vídeo.largura() -> Inteiro\nfunção Vídeo.altura() -> Inteiro\nfunção Vídeo.duração() -> Flutuante\nfunção Vídeo.quadro(índice: Inteiro) -> Opcional<Imagem>\nfunção Vídeo.para_gif() -> Octetos\nfunção Vídeo.montador(fundo: Imagem, quadros_por_segundo: Inteiro) -> MontadorDeVídeo\nfunção MontadorDeVídeo.acrescentar(camada: Imagem) -> Unidade\nfunção MontadorDeVídeo.acrescentar_quadro(quadro: Imagem) -> Unidade\nfunção MontadorDeVídeo.quantidade_quadros() -> Inteiro\nfunção MontadorDeVídeo.largura() -> Inteiro\nfunção MontadorDeVídeo.altura() -> Inteiro\nfunção MontadorDeVídeo.congelar() -> Vídeo\nfunção Vídeo.renderizar(quantidade: Inteiro, quadros_por_segundo: Inteiro,\n    quadro: (Inteiro) -> Imagem) -> Vídeo\nfunção Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar()\nfunção Imagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.largura_texto_vetorial(texto: Texto, tamanho: Flutuante, espaçamento: Flutuante) -> Flutuante\nfunção MontadorDeImagem.texto_vetorial(texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, peso: Flutuante, espaçamento: Flutuante, cor: Cor) -> Unidade\nfunção Flutuante.suavizar_entrada() -> Flutuante\nfunção Flutuante.suavizar_saída() -> Flutuante\nfunção Flutuante.suavizar_entrada_saída() -> Flutuante\nfunção Imagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Imagem\nfunção Imagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Imagem\nfunção Imagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Imagem\nfunção Imagem.transicionar(outra: Imagem, parte: Flutuante) -> Imagem\nfunção MontadorDeImagem.gradiente_vertical(cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.gradiente_retângulo(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, cor_cima: Cor, cor_baixo: Cor) -> Unidade\nfunção MontadorDeImagem.retângulo_arredondado(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor) -> Unidade\nfunção MontadorDeImagem.cartão(x: Flutuante, y: Flutuante, largura: Flutuante, altura: Flutuante, raio: Flutuante, cor: Cor, sombra: Cor) -> Unidade\nfunção MontadorDeImagem.transicionar(outra: Imagem, parte: Flutuante) -> Unidade\nfunção Fonte.de(octetos: Octetos) -> Resultado<Fonte, ErroDeFonte>\nfunção Fonte.largura(texto: Texto, tamanho: Flutuante) -> Flutuante\nfunção Fonte.ascendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.descendente(tamanho: Flutuante) -> Flutuante\nfunção Fonte.altura_linha(tamanho: Flutuante) -> Flutuante\nfunção Fonte.quantidade_glifos() -> Inteiro\nfunção Fonte.unidades_por_em() -> Inteiro\nfunção Fonte.selo() -> Inteiro\nfunção Imagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Imagem\nfunção MontadorDeImagem.texto_fonte(fonte: Fonte, texto: Texto, x: Flutuante, y: Flutuante, tamanho: Flutuante, cor: Cor) -> Unidade\nfunção Página.de(título: Texto, descrição: Texto, corpo: Lista<Elemento>) -> Página\nfunção Página.com_estilo(classe: Texto, estilo: Estilo) -> Página\nfunção Página.com_interação(interação: Interação) -> Página\nfunção Página.com_tema(fundo: Cor, texto: Cor, destaque: Cor) -> Página\nfunção Página.para_html() -> Texto\nfunção Página.para_css() -> Texto\nfunção Página.para_javascript() -> Texto\nfunção Página.título() -> Texto\nfunção Página.quantidade_elementos() -> Inteiro\nfunção Elemento.título(nível: Inteiro, texto: Texto) -> Elemento\nfunção Elemento.parágrafo(texto: Texto) -> Elemento\nfunção Elemento.ligação(texto: Texto, destino: Texto) -> Elemento\nfunção Elemento.botão(texto: Texto, identificador: Texto) -> Elemento\nfunção Elemento.imagem(alternativo: Texto, origem: Texto) -> Elemento\nfunção Elemento.lista(itens: Lista<Texto>) -> Elemento\nfunção Elemento.cartão(título: Texto, texto: Texto) -> Elemento\nfunção Elemento.cabeçalho(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.navegação(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.conteúdo_principal(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.seção(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.rodapé(filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.formulário(identificador: Texto, filhos: Lista<Elemento>) -> Elemento\nfunção Elemento.campo(identificador: Texto, rótulo: Texto, tipo: Texto) -> Elemento\nfunção Elemento.área_de_texto(identificador: Texto, rótulo: Texto) -> Elemento\nfunção Elemento.código(texto: Texto) -> Elemento\nfunção Elemento.vídeo(rótulo: Texto, origem: Texto) -> Elemento\nfunção Elemento.com_classe(classe: Texto) -> Elemento\nfunção Elemento.com_estilo(estilo: Estilo) -> Elemento\nfunção Elemento.com_identificador(identificador: Texto) -> Elemento\nfunção Elemento.para_html() -> Texto\nfunção Elemento.quantidade_elementos() -> Inteiro\nfunção Estilo.vazio() -> Estilo\nfunção Estilo.de(declarações: Mapa<Texto, Texto>) -> Estilo\nfunção Estilo.com_declaracao(propriedade: Texto, valor: Texto) -> Estilo\nfunção Estilo.para_css() -> Texto\nfunção Interação.alternar_classe(botão: Texto, alvo: Texto, classe: Texto) -> Interação\nfunção Interação.contador(botão: Texto, alvo: Texto, inicial: Inteiro) -> Interação\nfunção Interação.mostrar_mensagem(formulário: Texto, alvo: Texto, mensagem: Texto) -> Interação\nfunção Interação.filtrar_lista(campo: Texto, lista: Texto) -> Interação\nfunção Interação.alternar_tema(botão: Texto) -> Interação\nfunção Interação.para_javascript() -> Texto\nfunção valor.para_json() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_xml() -> Resultado<Texto, ErroDeDado>\nfunção valor.para_yaml() -> Resultado<Texto, ErroDeDado>\nfunção Tipo.de_json(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_xml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Tipo.de_yaml(texto: Texto) -> Resultado<Tipo, ErroDeDado>\nfunção Consulta.campo(nome: Texto) -> Consulta\nfunção Consulta.campo_com(nome: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.quando(construtor: Texto, filhos: Lista<Consulta>) -> Consulta\nfunção Consulta.analisar(texto: Texto)\n    -> Resultado<Lista<Consulta>, ErroDeConsulta>\nfunção Consulta.para_texto() -> Texto\nfunção Consulta.nome() -> Texto\nfunção registro_ou_variante.consultar(seleções: Lista<Consulta>)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_texto(consulta: Texto)\n    -> Resultado<Texto, ErroDeConsulta>\nfunção registro_ou_variante.consultar_com_variáveis(\n    seleções: Lista<Consulta>, variáveis: Mapa<Texto, Inteiro>)\n    -> Resultado<Texto, ErroDeConsulta>\ntipo ErroDeDado = variantes {\n  FormatoInválido(Texto), CampoAusente(Texto),\n  CampoDesconhecido(Texto), TipoDiferente(Texto),\n  ForaDoIntervalo(Texto), Duplicado(Texto),\n  NãoRepresentável(Texto)\n}\ntipo ErroDeConsulta = variantes {\n  FormatoInválido(Texto), CampoDesconhecido(Texto),\n  SeleçãoAusente(Texto), SeleçãoIndevida(Texto),\n  ArgumentoDesconhecido(Texto), ArgumentoInválido(Texto),\n  ConstrutorDesconhecido(Texto)\n}\nfunção PedidoDoServiço.de(método: Texto, caminho: Texto, corpo: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.com_consulta(consulta: Mapa<Texto, Texto>) -> PedidoDoServiço\nfunção PedidoDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> PedidoDoServiço\nfunção PedidoDoServiço.método() -> Texto\nfunção PedidoDoServiço.caminho() -> Texto\nfunção PedidoDoServiço.corpo() -> Texto\nfunção PedidoDoServiço.consulta(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.parâmetro(nome: Texto) -> Opcional<Texto>\nfunção PedidoDoServiço.cabeçalho(nome: Texto) -> Opcional<Texto>\nfunção RespostaDoServiço.json(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.texto(estado: Inteiro, corpo: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.página(página: Página) -> RespostaDoServiço\nfunção RespostaDoServiço.erro(estado: Inteiro, mensagem: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.com_cabeçalho(nome: Texto, valor: Texto) -> RespostaDoServiço\nfunção RespostaDoServiço.estado() -> Inteiro\nfunção RespostaDoServiço.corpo() -> Texto\nfunção RespostaDoServiço.tipo_de_conteúdo() -> Texto\nfunção RotaDoServiço.obter(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.enviar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.substituir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.apagar(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.corrigir(caminho: Texto,\n    tratador: (PedidoDoServiço) -> RespostaDoServiço) -> RotaDoServiço\nfunção RotaDoServiço.método() -> Texto\nfunção RotaDoServiço.caminho() -> Texto\nfunção ServiçoDeRede.de(rotas: Lista<RotaDoServiço>) -> ServiçoDeRede\nfunção ServiçoDeRede.atender(pedido: PedidoDoServiço) -> RespostaDoServiço\nfunção ServiçoDeRede.quantidade_rotas() -> Inteiro\nfunção Servidor.servir(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.servir_uma(porta: Inteiro, serviço: ServiçoDeRede)\n    -> Resultado<Unidade, ErroDeServidor>\nfunção Servidor.falso() -> Servidor\ntipo ErroDeServidor = variantes {\n  PortaEmUso(Inteiro), PortaInválida(Inteiro),\n  FalhaDoSistema(Texto)\n}\nfunção Elemento.tela(identificador: Texto, rótulo: Texto,\n    largura: Inteiro, altura: Inteiro) -> Elemento\nfunção Jogo.coleta(título: Texto, largura: Inteiro,\n    altura: Inteiro, alvos: Inteiro, segundos: Inteiro) -> Jogo\nfunção Jogo.com_cores(fundo: Cor, jogador: Cor, alvo: Cor) -> Jogo\nfunção Jogo.com_velocidade(velocidade: Inteiro) -> Jogo\nfunção Jogo.título() -> Texto\nfunção Jogo.largura() -> Inteiro\nfunção Jogo.altura() -> Inteiro\nfunção Jogo.alvos() -> Inteiro\nfunção Jogo.segundos() -> Inteiro\nfunção Interação.jogo(jogo: Jogo, tela: Texto, placar: Texto,\n    mensagem: Texto) -> Interação\n\n## Catálogo de erros e avisos\n- APR001 arquivo não é UTF-8 válido ou tem BOM\n- APR002 caractere de controle cru em literal `Texto\n- APR003 literal `Inteiro` fora do intervalo de 64 bits\n- APR004 literal `Decimal` além de 38 dígitos significativos\n- APR005 literal numérico mal formado (ponto decimal inglês, agrupamento torto), com correção\n- APR006 concordância da escala errada (`1 milhões`, `2 milhão`), com correção\n- APR007 argumento de linha de comando não é UTF-8 válido, recusado pelo hospedeiro\n- APR101 ponto e vírgula ou símbolo que a linguagem não tem\n- APR102 palavra-chave usada como identificador\n- APR103 comparação encadeada\n- APR104 construção fora da gramática, com o esperado nomeado\n- APR201 importe` de nome não declarado `público\n- APR202 módulo importado não encontrado\n- APR203 ciclo de importação\n- APR204 nome repetido ou sombreamento no mesmo escopo\n- APR205 redeclaração de nome reservado do núcleo\n- APR206 importação não usada\n- APR207 nome não declarado, com sugestão quando houver próximo\n- APR301 registro literal sem campo obrigatório\n- APR302 registro literal com campo repetido ou desconhecido\n- APR303 construtor de variante sem tipo conhecido nem qualificação\n- APR304 tipo` sem `registro`, `variantes` ou `distinto\n- APR305 anotação de tipo diferente do valor inicial\n- APR306 condição que não é `Lógico\n- APR307 igualdade ou comparação entre tipos diferentes ou sem igualdade\n- APR308 operador sobre tipo que não o aceita\n- APR309 operação do tipo interno sobre `distinto\n- APR310 função guardada onde a v0.1 não permite\n- APR311 tente` com tipo de erro diferente do retorno da função\n- APR312 tente` sobre valor que não é `Resultado` nem `Opcional\n- APR313 tente` fora de função\n- APR314 ramos de `se` ou braços de `caso` com tipos diferentes\n- APR315 chave repetida em mapa literal\n- APR316 método inexistente, com sugestão do nome mais próximo\n- APR317 ordenar` sobre elemento não comparável\n- APR318 argumento com tipo diferente do parâmetro\n- APR319 quantidade de argumentos diferente da assinatura\n- APR320 resultado(...)` sobre expressão não numérica ou aninhado\n- APR321 para cada` sobre tipo não iterável (só `Lista`, `Intervalo` e `Grade`)\n- APR401 capacidade guardada, devolvida, posta em coleção ou forjada\n- APR402 efeito sem capacidade declarada como parâmetro\n- APR403 capacidade falsa fora de bloco `teste\n- APR404 principal` ausente no `executar`, repetida ou com parâmetro que não é capacidade\n- APR501 caminho de função sem `retorne\n- APR502 valor descartado, incluindo `Resultado` e `Opcional` ignorados\n- APR503 verifique` fora de `teste` ou com expressão que não é `Lógico\n- APR504 atribuição a quem não é `variável` local\n- APR505 seja`, `variável` ou parâmetro não usado\n- APR506 caso` não exaustivo, listando o que falta\n- APR507 função anônima capturando `variável\n- APR508 braço de `caso` inalcançável\n- APR509 pare` ou `continue` fora de `para cada\n- APR601 conta fora de `resultado(...)` estourou ou dividiu por zero\n- APR602 pilha esgotada por recursão sem fim\n- APR603 construção fora do subconjunto do gerador nativo, com o limite nomeado (seção 9.6)\n- APR901 nome fora da convenção da seção 2.3\n- APR902 coleção com nome no singular ou item com nome no plural\n\n## Correspondência inglês -> Aprumo por contexto\nSinônimo em inglês cai no mesmo equivalente; mesma palavra\nem outro contexto pode ter outro equivalente.\n- fn / function / def -> função\n- let / const -> seja — constante; imutável por padrão\n- var / mut -> variável — só local, nunca global\n- return -> retorne\n- if -> se\n- else -> senão — obrigatório: se é expressão\n- match / switch -> caso — exaustivo, conferido pelo compilador\n- try -> tente — propagate, ? operator; propaga Resultado/Opcional, não é exceção\n- module -> módulo\n- import / use -> importe — sempre nomeado, sem curinga\n- type -> tipo\n- struct / record / class -> registro — data only; sem herança, sem método escondido\n- enum / union / sum type -> variantes\n- newtype / distinct type -> distinto\n- public / export -> público\n- private -> (padrão, sem palavra) — o que não é público já é privado\n- test -> teste\n- assert -> verifique\n- main -> principal — declara as capacidades que o hospedeiro entrega\n- true -> verdadeiro\n- false -> falso\n- and -> e\n- or -> ou\n- not -> não\n- scope -> escopo — concorrência estruturada, fase 2\n- spawn -> dispare — só dentro de escopo, nada solto\n- await -> aguarde\n- async -> (sem palavra) — sem coloração assíncrona: tarefa mora no escopo\n- string / str -> Texto\n- int / integer -> Inteiro\n- float / double -> Flutuante — nunca para dinheiro\n- decimal / money -> Decimal\n- bool / boolean -> Lógico\n- bytes / bytearray -> Octetos\n- date / datetime -> Data\n- duration -> Duração\n- unit / void / NoneType -> Unidade\n- list / array / vec -> Lista\n- map / dict / hashmap -> Mapa\n- set -> Conjunto\n- option / maybe / optional -> Opcional\n- result / either -> Resultado\n- some -> Algum\n- none / null / nil / undefined -> Nenhum — só dentro de Opcional; nulo solto não existe\n- ok -> Certo\n- err / error value -> Erro\n- exception / throw / raise -> (não existe) — tradução literal: exceção; conceito recusado, erro esperado é Resultado\n- exception / exemption -> exceção — tipo variantes com ExceçãoPara(Admin), tratada no caso\n- exception / unless -> se / caso — em português a exceção à regra se diz com se: recuse as entradas, se for admin aceite a entrada; no código é se/senão ou caso, sem palavra exceção\n- any / dynamic -> (não existe) — tipo sempre declarado ou inferido com nome; dado de intercâmbio é tipado pelo registro, mapa solto não entra (7.17)\n- filesystem read / fs read -> LeituraDeArquivos\n- filesystem write / fs write -> EscritaDeArquivos\n- network / http client -> Rede\n- clock / time source -> Relógio\n- random / rng -> Aleatório\n- environment variables / env -> Ambiente\n- logger / log -> Diário — registrar/avisar no diário de eventos\n- command line arguments / argv / args -> Argumentos — Argumentos.lista() devolve Lista<Texto> sem o nome do programa; restritos_ao_vocabulario canonicaliza; falsos em teste\n- fake / mock / stub -> falsa — capability; ex.: LeituraDeArquivos.falsa([...]) em teste\n- capability narrowing / restrict -> restrita_a\n- read_text / read_file -> ler_texto\n- write_text / write_file -> escrever_texto\n- trim / strip -> aparar\n- length / size / count / len -> quantidade — um nome só para os quatro sinônimos\n- split -> separar\n- join -> juntar\n- contains / includes -> conter\n- keys -> chaves\n- values -> valores\n- get -> obter — map; devolve Opcional, nunca nulo\n- parse -> analisar — devolve Resultado\n- format -> para_texto — value to text\n- map -> transformar — transform each\n- filter -> filtrar\n- reduce / fold -> reduzir\n- find / search -> buscar — devolve Opcional\n- sort -> ordenar\n- first / head -> primeiro — devolve Opcional\n- last -> último — devolve Opcional\n- is_empty -> está_vazio\n- push / append / add -> acrescentar — devolve coleção nova, não muta\n- remove / delete -> remover — devolve coleção nova\n- now -> agora — clock\n- today -> hoje\n- choose / pick -> escolher — random\n- shuffle -> embaralhar\n- seed -> semente — random\n- rename -> mudar_nome — file; renomear não está no dicionário; composto verbo_objeto\n- exists -> existe — file\n- path -> caminho\n- folder / directory -> pasta\n- file -> arquivo\n- check -> aprumo verificar — command\n- format -> aprumo formatar — command\n- test -> aprumo testar — command\n- run -> aprumo executar — command\n- context pack for AI -> aprumo contexto — gramática + assinaturas + esta correspondência, num arquivo só\n- api listing -> aprumo api\n- checked arithmetic -> resultado(...) — dentro dos parênteses a conta avalia conferida e devolve Certo ou Erro; fora, conta devolve número direto\n- decimal literal -> 19_90 — sublinhado ocupa o lugar da vírgula decimal brasileira, sem competir com a vírgula de argumentos; ponto separa milhar: 1.000_00\n- scientific notation / exponent notation -> número com escala (64 milhões, 1_5 bilhões) — mantissa + palavra de magnitude em português: mil, milhão/milhões, bilhão/bilhões, trilhão/trilhões, com concordância conferida (APR006); sem fileira de zeros e sem 6.4e7\n- percent / percentage -> 10% — literal Decimal dividido por 100; Decimal.para_percentual escreve, grande em escala (64 milhões por cento)\n- vocabulary restriction / allowlist arguments -> restritos_ao_vocabulario — canonicaliza sem acento, abreviação e sinônimo do sentido ancorado; fora recusa com sugestão, ambiguidade é erro nomeado\n- synonym -> sinônimo — do tesauro pt-BR, só do sentido ancorado pela forma declarada; seção conjunta embutida na compilação\n- acronym / abbreviation -> abreviação — forma declarada ou prefixo único de pelo menos três letras\n- build profile / release mode -> --perfil rapido / --perfil arvore — bifurcação: rapido é o trem-bala de projeto pequeno e rápido, arvore é a árvore que floresce de projeto grande; mesma língua e semântica\n- generational handle / version stamp -> bilhete — geração+versão conferidos antes de tocar a fileira; bilhete vencido é recusado sem tocar memória errada\n- sin -> seno — Flutuante, ângulo em radiano: x.seno()\n- cos -> cosseno — Flutuante, ângulo em radiano: x.cosseno()\n- tan -> tangente — Flutuante, ângulo em radiano: x.tangente()\n- asin -> arco_seno — fora de [-1, 1] devolve não-número\n- acos -> arco_cosseno — fora de [-1, 1] devolve não-número\n- atan -> arco_tangente\n- atan2 -> arco_tangente2 — y.arco_tangente2(x), quadrante pelos sinais\n- exp -> exponencial — grande demais devolve infinito\n- log / ln -> logaritmo — natural; log(0) é -infinito, negativo é não-número\n- log10 -> logaritmo10\n- log2 -> logaritmo2\n- pow -> potência — base.potência(expoente); inválida devolve não-número\n- sqrt -> raiz_quadrada — negativo devolve não-número\n- cbrt -> raiz_cúbica — aceita negativo\n- hypot -> hipotenusa — a.hipotenusa(b), sem estouro intermediário\n- abs -> absoluto — Flutuante e Inteiro; Inteiro no menor valor é estouro definido\n- sign / signum -> sinal — mesmo tipo: -1, zero ou 1\n- min -> mínimo — dois valores; Flutuante propaga não-número\n- max -> máximo — dois valores; Flutuante propaga não-número\n- clamp -> limitar — x.limitar(mínimo, máximo)\n- floor -> piso — devolve Flutuante\n- ceil -> teto — devolve Flutuante\n- round -> arredondar — meio-para-par, documentado; devolve Flutuante\n- trunc -> truncar — em direção a zero; devolve Flutuante\n- fract -> fração — parte fracionária com o sinal do valor\n- euclidean modulo / rem_euclid -> módulo_euclidiano — resto nunca negativo; Inteiro e Flutuante\n- lerp -> interpolar — Flutuante.interpolar(a, b, parte); fora de [0, 1] extrapola\n- smoothstep -> passo_suave — Flutuante.passo_suave(borda0, borda1, x), preso a [0, 1]\n- pi -> Flutuante.pi() — constante nomeada sem capacidade; nunca aproximação digitada\n- tau -> Flutuante.tau() — exatamente o dobro de pi em double\n- Euler\'s number -> Flutuante.e() — constante nomeada; e sozinho é a conjunção da língua\n- golden ratio -> Flutuante.proporção_áurea() — (1 + raiz(5)) / 2 em double\n- infinity -> Flutuante.infinito() — valor especial de Flutuante, sem capacidade\n- NaN -> Flutuante.não_número() — diferente de si mesmo; domínio inválido devolve direto\n- is_finite -> é_finito\n- is_infinite -> é_infinito\n- is_nan -> é_não_número\n- to_float / as f64 -> para_flutuante — Inteiro/Decimal para Flutuante: double mais próximo, escrito no código\n- float to int conversion -> para_inteiro — Flutuante para Inteiro: trunca e devolve Resultado\n- float to decimal conversion -> para_decimal — Flutuante para Decimal: representação mais curta que volta ao mesmo flutuante, Resultado\n- for each / for loop -> para cada — uma forma só; com índice: para cada nome, índice em coleção\n- break -> pare — só dentro de para cada; fora é APR509\n- continue -> continue — só dentro de para cada; fora é APR509\n- range -> Intervalo — Intervalo.de(início, fim) fim exclusivo; com_passo para passo; vazio sem erro\n- enumerate -> para cada nome, índice em — enumerar é a forma com índice do para cada, sem método concorrente\n- zip -> (sem método) — parear não entra nesta fatia; índice do para cada com obter cobre, sem tipo par\n- grid / matrix -> Grade — Grade<T> largura × altura, ordem de leitura; para cada entrega linha\n- slice -> fatiar — índices presos ao intervalo da lista (clamp), nunca quebra\n- reverse -> inverter — devolve lista nova\n- concat -> concatenar — devolve lista nova\n- generate -> gerar — Lista.gerar(quantidade, função do índice); Grade.gerar(largura, altura, função de x e y)\n- repeat -> repetir — Lista.repetir(valor, quantidade); quantidade menor ou igual a zero é vazia\n- insert -> inserir — fora de 0 até a quantidade devolve Nenhum\n- neighbors -> vizinhos — 4 ortogonais em ordem de leitura: cima, esquerda, direita, baixo\n- width -> largura — Grade.largura()\n- height -> altura — Grade.altura()\n- step -> passo — Intervalo.com_passo(início, fim, passo); passo zero é vazio\n- color -> Cor — canal Inteiro 0-255 com clamp; Cor.rgba/rgb, campos vermelho/verde/azul/alfa\n- alpha -> alfa — alfa reto 0-255; sobre(fundo) compõe, com_alfa troca\n- gradient -> Gradiente — linear/radial de duas cores e de_paradas com paradas múltiplas; cor_em(parte)\n- gradient stop / color stop -> Parada — Parada.de(posição, cor)\n- point -> Ponto — posição x/y Flutuante; y para baixo na tela\n- vector -> Vetor — deslocamento x/y; comprimento, normalizar, girar\n- transform / affine transform -> Transformação — identidade, transladar, girar, escalar, cisalhar, compor, aplicar\n- image / canvas / bitmap -> Imagem; na página, Elemento.tela (canvas do jogo, 7.19) — grade de Cor desenhável; desenho devolve imagem nova em lote\n- draw / paint / render -> desenhar — métodos da Imagem: preencher, ponto, linha, retângulo, círculo, elipse, triângulo, polígono\n- line / stroke -> linha — Imagem.linha(de, para, espessura, cor), cápsula de pontas redondas\n- rectangle / rect -> retângulo — preenchido; retângulo_contorno é a moldura\n- circle -> círculo — preenchido; círculo_contorno é o anel\n- ellipse -> elipse — centro, raio_x, raio_y, rotação em radiano\n- polygon -> polígono — preenchido pela regra par-ímpar; triângulo é o caso de três pontos\n- antialiasing / coverage / supersampling -> cobertura — superamostragem fixa 4x4, alfa efetivo = alfa × cobertura\n- fill -> preencher — compõe alfa sobre o já pintado, não substitui\n- outline / stroke (shape) -> contorno — retângulo_contorno e círculo_contorno\n- noise / value noise / fbm -> Ruído — Ruído.com_semente, valor2d em [-1,1], fbm com oitavas; determinístico\n- hash / hashCode -> selo — hash determinístico estável: Inteiro.selo, Texto.selo, Octetos.selo; não criptográfico\n- crc / crc32 / checksum -> crc32 — Octetos.crc32() IEEE, Inteiro não-negativo; adler32 idem\n- deflate / compress / zlib -> comprimir — formato zlib RFC 1950 nível 6; descomprimir devolve Resultado com ErroDeCompressão\n- inflate / decompress / unzip -> descomprimir — teto de 256 MiB contra bomba de descompressão\n- png / encode png / save png -> para_png — Imagem.para_png() -> Octetos, 8 bits RGBA, filtro nenhum; escrever com EscritaDeArquivos\n- read file / readFile -> ler_texto — LeituraDeArquivos.ler_texto, caminho relativo restrito\n- write file / writeFile -> escrever_texto — EscritaDeArquivos.escrever_texto; escrever_octetos para binário/PNG\n- random float / random() -> flutuante — Aleatório.flutuante() em [0,1) determinístico da semente\n- bitwise and / & -> e_bits — bits de Inteiro são métodos, sem operador novo: e_bits, ou_bits, ou_exclusivo, inverter_bits\n- shift left / << -> deslocar_esquerda — deslocar_direita é aritmético; fora de 0-63 é definido\n- hex / to hex -> para_hexadecimal — Cor.para_hexadecimal #RRGGBBAA; Octetos.para_hexadecimal minúsculo sem prefixo\n- big-endian / byte order -> maior_primeiro — maior_primeiro verdadeiro = octeto mais significativo primeiro; falso = little-endian\n- length / magnitude / norm (vector) -> comprimento — Vetor.comprimento(); quantidade continua sendo o tamanho de coleção\n- angle / radians -> ângulo — ângulo sempre em radiano; grau não tem forma canônica\n- blend mode -> Mistura — modo fechado por construtor: normal/multiplicar/tela/sobrepor/luz_suave/adicionar/escurecer/clarear/diferença; nunca texto solto\n- blend -> misturar — Cor.misturar(fundo, modo, força) e Imagem.misturar(camada, modo, opacidade)\n- light / directional light -> Luz — Luz.direcional(direção, cor, intensidade); direção aponta da superfície para a luz\n- material / PBR material -> Material — Material.de(cor_base, rugosidade, metalicidade, relevo, iridescência)\n- shade / lighting -> sombrear — Cor.sombrear(normal, vista, luz, material): difusa, especular, Fresnel, iridescência\n- canvas builder / batch drawing -> MontadorDeImagem; jogo de coleta: Jogo.coleta + Interação.jogo (7.19) — montador mutável local: pinta no lugar, congelar() entrega Imagem; desenho devolve Unidade\n- freeze / build -> congelar — MontadorDeImagem.congelar() copia uma vez e entrega Imagem imutável\n- blur -> desfocar — Imagem.desfocar(raio): caixa separável pré-multiplicada, borda presa\n- glow / bloom -> brilho — Imagem.brilho(raio, força): soma cópia desfocada pesada pela luminância\n- tone mapping -> mapear_tom — Imagem.mapear_tom(exposição, contraste, saturação) fílmico\n- vignette -> vinheta — Imagem.vinheta(força, suavidade) por distância ao centro\n- fog / atmospheric perspective -> névoa — Imagem.névoa(cor, força, base): véu em passo suave até o chão\n- bump mapping -> iluminar_relevo — Imagem.iluminar_relevo(ruído, escala, força, luz): normal do gradiente do ruído\n- noise texture -> textura_ruído — Imagem.textura_ruído com fbm_torcido entre duas cores pelo modo\n- luminance -> luminância — Cor.luminância() Rec. 709 sobre canal normalizado\n- iridescence -> iridescente — Cor.iridescente(parte, força): paleta cíclica; no sombrear pesa pelo Fresnel\n- domain warping -> fbm_torcido — Ruído.fbm_torcido(x, y, oitavas, torção) determinístico\n- ridged noise -> crista — Ruído.crista em [-1,1]; turbulência é |fbm| mapeado\n- foreign function interface / FFI -> a intérprete — categoria: negociação; não é tradutor de palavra: conhece a língua estrangeira e a Aprumo e traz o sentido (exceção vira Resultado, nulo vira Nenhum, mutação vira versão nova)\n- dynamic library / shared library -> BibliotecaEstrangeira — aberta só pela capacidade Estrangeiras, pelo nome simples exato; restritas_a estreita e compõe interseção\n- symbol / exported function -> declarar — biblioteca.declarar(nome, assinatura em português) devolve FunçãoEstrangeira ou ErroEstrangeiro.SímboloNãoEncontrado\n- function signature / prototype -> assinatura — declarada em português como texto: inteiro32(ponteiro,texto); até 8 parâmetros, sem retorno octetos\n- handle -> bilhete — posse na fronteira: fechar() sobe a geração e função/ponteiro/célula velhos são BilheteVencido sem tocar a biblioteca fechada\n- null pointer -> Nenhum — retorno ponteiro nulo volta nulo e como_ponteiro() devolve Nenhum, com caso cobrado; nulo nunca solto na Aprumo\n- out parameter -> célula — ValorEstrangeiro.célula() é o lugar de saída; conteúdo() lê a versão nova depois da negociação\n- buffer -> memória — ValorEstrangeiro.memória(n) zerado; mutação estrangeira mora nele e a leitura devolve cópia nossa\n- struct layout / field offset -> planta estrangeira — deslocamento e tamanho declarados pela intérprete com procedência de cabeçalho/versão/plataforma; planta errada pode quebrar o processo e não vira Resultado\n- calling convention / ABI -> assinatura declarada — a ponte chama pela convenção da plataforma (libffi no nativo); assinatura mentida é fronteira insegura nomeada\n- callback -> fora nomeado — callback estrangeiro não entrou na fatia 17; contorção é cliente extern "C" sem callback\n- variadic function -> fora nomeado — variádica não entrou; declare a forma fixa que a negociação usa\n- exception (foreign) -> Resultado — estado/exceção estrangeira traduz para Resultado na intérprete; exceção C++ atravessando a fronteira está fora nomeado\n- wrapper / binding -> intérprete — módulo legível em Aprumo por cliente estrangeiro, com API em português; chamar mora dentro dele\n- enhance / sharpen / blur (image filter) -> efeito pronto — produto negociado: GraphicsMagick entrega realce/nitidez/desfoque/relevo/óleo/carvão; cena, cor, ordem e força são decisão da Aprumo\n- scene -> Cena — cena imutável como dado: fundo, formas e luzes; com_forma/com_luz devolvem cena nova\n- render / ray tracing -> Cena.renderizar — traçador de raios próprio: raio primário, sombra por raio e rebote de reflexo até dois saltos, amostras determinísticas\n- camera / field of view -> Câmera.de — posição, olhar_para, cima e campo_visão vertical em radianos preso a [0,05; 2,8]\n- geometry / solid -> Forma — sólido fechado por construtor; forma inválida nunca é acertada pelo raio\n- sphere -> Forma.esfera — centro, raio e superfície\n- ellipsoid -> Forma.elipsoide — centro, raios por eixo e superfície; copa e corpo nascem daqui\n- box -> Forma.caixa — caixa alinhada aos eixos: centro e meias-medidas\n- plane / ground plane -> Forma.plano — plano infinito por ponto e normal; chão da cena\n- cylinder -> Forma.cilindro — cilindro finito com tampas: base, eixo, raio e altura; tronco da árvore\n- triangle / mesh face -> Forma.triângulo — triângulo avulso; malha de triângulos é Forma.malha (fatia 19), malha importada de arquivo fora nomeado\n- texture (procedural) -> Textura — textura procedural fechada: lisa, xadrez, listras, ruído com semente, pontos; sem imagem externa\n- surface / shader -> Superfície — material + textura; albedo é cor da textura multiplicada pela cor_base do material\n- bump mapping / normal perturbation -> Material.relevo — gradiente do ruído perturba a normal antes de sombrear; casca de laranja e de árvore\n- point light -> Luz3.pontual — atenua com intensidade/(1+0,05·d²)\n- directional light (3D) -> Luz3.direcional — direção da superfície para a luz, sem atenuação\n- ambient light -> Luz3.ambiente — soma sem direção, além da base fixa de 5% do albedo\n- shadow ray / cast shadow -> sombra projetada — raio do ponto para cada luz; forma no caminho apaga difusa, especular e iridescência daquela luz\n- reflection bounce -> rebote de reflexo — raio refletido traçado de novo até dois saltos, peso de Fresnel, rugosidade e metalicidade\n- albedo / diffuse color -> albedo — cor da textura × cor_base do material, canal a canal\n- vector3 / point3 -> Vetor3 / Ponto3 — deslocamento e posição no espaço são tipos distintos; ponto menos ponto é vetor\n- mesh -> Forma.malha — vértices Lista<Ponto3> e triângulos Lista<Inteiro> de três em três, anti-horário visto de fora; índice inválido ou degenerado é ignorado\n- vertex / index buffer -> vértices / triângulos — dado explícito da malha: posição por vértice, face por índice; sem UV nesta fatia\n- smooth normal / vertex normal -> normal suave — calculada da própria malha na construção, média das faces ponderada pela área, interpolada no triângulo\n- winding order -> ordem anti-horária de fora — é a ordem dos índices que aponta a normal para fora; invertida sombreia como lado de dentro, sem correção silenciosa\n- group / object / prefab -> Forma.grupo — objeto reutilizável definido uma vez: várias formas e malhas como um valor só\n- instance / transform (position rotation scale) -> Forma.transformada — instância consistente do objeto: posição, rotação em radianos x depois y depois z, escala por eixo; escala zero ou não-finita nunca acerta\n- latent space / weights (generative model) -> saber latente nos pesos — o gerador sabe o detalhe de forma estatística nos pesos, não como código legível; traduzir é tornar explícito como dado na Aprumo\n- transmission / refraction (glass) -> Material.vidro / transmissão — o raio atravessa dobrando pela lei de Snell, índice 1,5, misturado pelo Fresnel\n- subsurface scattering (skin) -> Material.pele / subsuperfície — difusa abraça além do terminador e luz de trás vaza pela borda\n- anisotropy (hair, brushed metal) -> Material.cabelo / anisotropia — brilho estica ao longo da tangente, não ponto redondo\n- fabric / cloth material -> Material.tecido — fosco, relevo alto, subsuperfície leve\n- worn metal / roughness map look -> Material.metal_gasto — metal com rugosidade e relevo de desgaste\n- physical material / PBR material -> Material.físico — rugosidade, metalicidade, relevo, iridescência, transmissão, subsuperfície e anisotropia como dado\n- area light / soft shadow -> Luz3.área — janela com raio; sombra suave pela fração visível amostrada em seis pontos determinísticos\n- depth of field / aperture / focal distance -> Câmera.fotográfica — abertura e foco: amostras no disco da lente convergem no plano de foco\n- overlay / composite layer -> Imagem.sobrepor — camada com deslocamento e opacidade sobre o render\n- text rendering / bitmap font -> Imagem.texto — fonte 5x7 embutida como dado para ficha miúda; título com arquivo usa Imagem.texto_fonte (fatia 22), sem arquivo Imagem.texto_vetorial (fatia 21)\n- bounding sphere (acceleration) -> esfera envolvente — malha, grupo e transformada cortam o raio antes de testar cada triângulo\n- video / movie -> Vídeo — quadros + ritmo como dado, ritmo preso em 1-60\n- frame -> quadro — imagem de um instante; cena é função do tempo\n- frame rate / fps -> quadros_por_segundo — ritmo do vídeo como dado declarado\n- animation / animate -> animação por tempo — quadro calculado de t: posição, rotação, escala, luz e câmera\n- easing / ease in-out -> suavizar — parte.suavizar() é suavização cúbica presa em 0-1\n- GIF encoding -> Vídeo.para_gif — GIF89a nosso: paleta adaptativa de 255 cores + índice transparente, diferença entre quadros recortada na caixa do que mudou, pontilhamento, LZW próprio\n- dithering (Floyd-Steinberg) -> pontilhamento — erro de cor distribuído aos vizinhos, determinístico\n- loop (video) -> laço infinito — GIF repete sem fim pelo bloco NETSCAPE\n- motion blur -> borrão de movimento — fora nomeado: contorno é subquadros misturados\n- keyframe / timeline -> quadro-chave / linha do tempo — fora nomeado nesta fatia; tempo é número do programa\n- vector font / stroke font -> Imagem.texto_vetorial — fonte de traços como dado da linguagem, acento pt-BR desenhado; (texto, x, y, tamanho, peso, espaçamento, cor), y é o topo da caixa alta\n- measure text / text width -> Imagem.largura_texto_vetorial — método do tipo: largura total com espaçamento, para centrar antes de desenhar\n- font weight / bold -> peso — em texto_vetorial é espessura do traço como fração do tamanho (0,13 normal, 0,20 pesado); em Fonte o peso é o arquivo (Archivo 400/700/900 são três valores)\n- letter-spacing / tracking -> espaçamento — acréscimo entre glifos em pontos em texto_vetorial, pode ser negativo\n- antialiasing / coverage -> cobertura suave — texto vetorial, arredondado e cartão por distância; texto_fonte por superamostragem 4x4 com máscara de subamostras\n- ease-in -> suavizar_entrada — parte ao cubo, presa em 0-1: começa devagar\n- ease-out -> suavizar_saída — 1-(1-parte) ao cubo, presa em 0-1: termina devagar\n- ease-in-out (cubic) -> suavizar_entrada_saída — cúbica dos dois lados, presa em 0-1\n- linear gradient (vertical) -> Imagem.gradiente_vertical — preenche a imagem de cima para baixo compondo sobre o fundo; gradiente_retângulo faz num retângulo\n- rounded rectangle / border-radius -> Imagem.retângulo_arredondado — forma pela distância com sinal, raio preso à metade do menor lado\n- card / drop shadow / box-shadow -> Imagem.cartão — arredondado com sombra suave deslocada para baixo; alfa da cor da sombra manda\n- crossfade / dissolve transition -> Imagem.transicionar — mistura cruzada ponto a ponto com parte presa em 0-1; fora da outra vale transparente\n- adaptive palette / median cut quantization -> paleta adaptativa — 255 cores por corte mediano determinístico sobre amostra dos quadros no para_gif, índice 255 reservado ao transparente, substituindo o cubo fixo 3-3-2\n- frame differencing / disposal method -> diferença entre quadros (partes do Vídeo e recorte do GIF, 7.13) — só o recorte do que mudou fica guardado; fundo parado não acumula\n- font / typeface -> Fonte — fonte TTF validada como valor; octetos como dado, arquivo lido pela capacidade (fatia 22, seção 7.15)\n- load font / font file / TrueType / TTF -> Fonte.de — Fonte.de(octetos) -> Resultado<Fonte, ErroDeFonte>; parser nosso cmap formato 4 e glyf simples/composto, validação inteira na carga\n- outline font / filled glyph / text with font -> Imagem.texto_fonte — (fonte, texto, x, y, tamanho, cor); (x, y) é a origem da linha de base, tamanho é o corpo (em) em pontos; montador tem o mesmo comando devolvendo Unidade\n- measure text with font / advance width -> Fonte.largura — fonte.largura(texto, tamanho) soma avanços de hmtx vezes a escala, para centrar antes de desenhar\n- baseline -> linha de base — y de texto_fonte é a linha de base, não o topo da caixa alta como em texto_vetorial\n- ascender / descender / line height -> Fonte.ascendente / Fonte.descendente / Fonte.altura_linha — métricas do hhea em pontos no tamanho dado; descendente é profundidade positiva abaixo da base\n- units per em / em size / font size -> Fonte.unidades_por_em / tamanho — escala do desenho é tamanho dividido por unidades_por_em\n- glyph / composite glyph -> glifo / glifo composto — composto monta componente com escala, matriz 2x2, encaixe por ponto e métrica emprestada; quantidade em fonte.quantidade_glifos()\n- .notdef / missing glyph / tofu -> glifo 0 — código sem mapa usa o .notdef da própria fonte com o avanço dele; na Archivo é vazio, avança e não pinta\n- kerning / hinting / shaping / ligature -> fora nomeado (7.15) — avanço é só o de hmtx; sem ajuste de par, sem ajuste à grade e sem modelagem de texto; acento pré-composto é glifo do arquivo\n- CFF / OpenType OTTO / variable font / font collection -> ErroDeFonte.FormatoNãoAceito — contorno cúbico, coleção ttcf e cmap sem formato 4 são erro nomeado na carga, nunca quebra\n- web page / page -> Página — página web como dado imutável; HTML/CSS/JS são saída gerada (7.16)\n- element / DOM node -> Elemento — construtor fechado: cabeçalho, navegação, seção, cartão, formulário; sem HTML solto\n- stylesheet / style declarations -> Estilo — declarações como dado seguro; fora da forma segura é descartada na geração\n- event listener / click handler -> Interação — comportamento fechado por construtor; sem JavaScript livre\n- header -> Elemento.cabeçalho\n- nav / navigation -> Elemento.navegação — com aria-label gerado\n- main -> Elemento.conteúdo_principal — um por página, por desenho do programa\n- section -> Elemento.seção — identificador + filhos\n- footer -> Elemento.rodapé\n- heading / h1-h6 -> Elemento.título — nível preso em 1-6\n- paragraph -> Elemento.parágrafo — texto escapado na geração\n- link / anchor / href -> Elemento.ligação — destino perigoso vira #\n- button -> Elemento.botão — texto + identificador para a Interação\n- image / img / alt text -> Elemento.imagem — alternativo obrigatório por assinatura\n- list / ul / li -> Elemento.lista\n- card / article -> Elemento.cartão — article com título e texto\n- form -> Elemento.formulário\n- input / form field / label -> Elemento.campo — rótulo ligado por for/id; tipo em português (correio, senha, número)\n- textarea -> Elemento.área_de_texto\n- class / className -> com_classe — devolve Elemento novo; classe só com letra, dígito, hífen, sublinhado\n- id / identifier -> com_identificador\n- inline style -> Elemento.com_estilo — estilo como dado no elemento\n- CSS rule / selector -> Página.com_estilo — classe + Estilo viram regra na folha gerada\n- theme / color scheme / dark mode -> Página.com_tema / Interação.alternar_tema — tema é Cor da casa; alternar troca data-tema claro/escuro\n- responsive design / media query -> folha gerada responsiva — grade auto-fit, clamp e @media de tela estreita nascem na para_css; consulta nomeada pelo programa é fatia futura\n- flexbox / grid layout -> cabeçalho flexível / classe grade — layout da folha gerada; eixo nomeado em português é fatia futura\n- toggle class -> Interação.alternar_classe — com aria-expanded\n- counter -> Interação.contador\n- submit handler / preventDefault -> Interação.mostrar_mensagem — mensagem sem recarregar, role=status\n- live filter / search filter -> Interação.filtrar_lista — filtra li ao digitar\n- render to HTML / innerHTML -> para_html — gera documento inteiro escapado; innerHTML solto não existe\n- fetch / HTTP request -> fora nomeado (7.16) — rede no navegador não entrou; Rede é capacidade do hospedeiro, servidor é Servidor/ServiçoDeRede (7.18)\n- server / routes -> Servidor (capacidade) + ServiçoDeRede/RotaDoServiço — rota/pedido/resposta como dado; rotear puro, soquete só pela capacidade (7.18)\n- JSON -> para_json / Tipo.de_json(texto) — dado tipado pelo registro/variante declarado; analisar devolve o tipo ou ErroDeDado com caminho, nunca mapa solto (7.17)\n- XML -> para_xml / Tipo.de_xml(texto) — árvore tipada pelo esquema; DOCTYPE recusado, lógico verdadeiro/falso (7.17)\n- YAML / config file -> para_yaml / Tipo.de_yaml(texto) — subconjunto seguro; esquema decide o escalar, on/sim não viram lógico; âncora/etiqueta fora nomeados (7.17)\n- GraphQL query / schema -> Consulta + consultar/consultar_texto — seleção conferida contra registro/variante; esquema é o tipo declarado, resposta JSON só com o pedido (7.17)\n- goroutine / channel / actor / process -> escopo/dispare (reservado) — concorrência estruturada já reservada; canal/processo nomeado em português é a fatia\n- ownership / borrowing / lifetime -> posse (proposto) — Aprumo é imutável por padrão; posse explícita só onde houver recurso/mutação local\n- trait / interface / protocol -> capacidade declarada (proposto) — contrato nomeado sem herança; registro continua só dado\n- async / await / promise / future -> aguarde (reservado) — sem coloração assíncrona: tarefa mora no escopo\n- stream / observable -> fluxo (proposto) — sequência no tempo com cancelamento dentro do escopo\n- generics / type parameters -> fora nomeado (seção 13) — genérico do usuário além do núcleo continua fora por decisão\n- macro / metaprogramming -> (não existe) — recusado pelo desenho; gerador de código é ferramenta, não macro\n- exception -> (não existe) — já traduzido: erro esperado é Resultado\n- code block / pre -> Elemento.código — bloco de código escapado como dado (7.16)\n- video element -> Elemento.vídeo — vídeo com controles, origem conferida (7.16)\n- serialize / encode / marshal -> para_json/para_xml/para_yaml — codifica pelo tipo declarado; Flutuante não finito é ErroDeDado.NãoRepresentável\n- deserialize / decode / unmarshal / parse JSON -> Tipo.de_json/de_xml/de_yaml — devolve Resultado<Tipo, ErroDeDado>; campo ausente/desconhecido/repetido nomeado com caminho\n- field selection / selection set -> Consulta.campo/campo_com — seleção como dado fechado; subseleção obrigatória em campo composto\n- alias (GraphQL) -> apelido: campo — na sintaxe da consulta; campo repetido sem apelido recusa\n- inline fragment / union fragment -> ... quando Construtor { ... } — fragmento sobre variante, conferido contra os construtores do tipo\n- query variables -> consultar_com_variáveis — variável $nome só Inteiro (limite/deslocamento), entregue como Mapa<Texto, Inteiro>\n- __typename / introspection -> __tipo — nome do tipo registro/variante; introspecção além disso fora nomeada\n- request / HTTP request object -> PedidoDoServiço — método em português (obter/enviar/...), caminho, corpo, consulta, cabeçalho, parâmetro\n- response / HTTP response -> RespostaDoServiço — estado/corpo/tipo de conteúdo como dado; construtores json/texto/página/erro\n- route / endpoint / handler registration -> RotaDoServiço.obter/enviar/substituir/apagar/corrigir — GET/POST/PUT/DELETE/PATCH viram verbo português; :nome captura parâmetro\n- router / dispatch -> ServiçoDeRede.atender — roteamento puro e testável sem soquete; 404/405/500 JSON da casa\n- listen / serve / bind port -> Servidor.servir/servir_uma — capacidade: só hospedeiro entrega a real; falso só em teste; 127.0.0.1 nesta fatia\n- session / cookie -> fora nomeado (7.18) — sessão como valor com dono é fatia futura; nada de global\n- path parameter / route param -> pedido.parâmetro(nome) — segmento :nome do modelo de caminho\n- query string parameter -> pedido.consulta(nome) — consulta ?nome=valor como Mapa<Texto, Texto>\n- game (playable) -> Jogo.coleta (gênero fechado de coleta, 7.19) — jogo é dado sobre a página; JS gerado, nunca escrito à mão\n- game loop / requestAnimationFrame -> laço gerado por Interação.jogo — passo de tempo limitado; lógica Aprumo no navegador espera WASM\n- keyboard input -> controles gerados do jogo (setas/WASD, P pausa, R reinicia) — sem ouvinte solto fora de Interação\n- score / timer (game) -> placar e mensagem nomeados em Interação.jogo — estado também em dataset da tela\n- pause / restart (game) -> P pausa, R reinicia, gerado por Interação.jogo — partida reproduzível: primeiro alvo fixo, demais de semente fixa\n- sprite / physics engine -> fora nomeado (7.19) — sem sprite, física, obstáculo ou som nesta fatia\n- video builder / frame accumulator -> MontadorDeVídeo (Vídeo.montador + acrescentar + congelar) — fundo congelado, camada móvel compõe, só a diferença guarda\n- parallel rendering / multicore -> Vídeo.renderizar(quantidade, ritmo, quadro) — quadro é função pura do índice; hospedeiro paraleliza nos núcleos, resultado idêntico\n- static background / cached layer -> fundo congelado do MontadorDeVídeo — princípio do MontadorDeImagem/congelar() aplicado ao vídeo\n'
 # --- fim do contexto embutido ---
 
 def gerar_contexto():
