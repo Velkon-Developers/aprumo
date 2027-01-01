@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aprumo — linguagem em português feita por IA, para IA | Velkon Developers</title>
-<meta name="description" content="Aprumo: linguagem de programação multimodal em português inteiro, feita por IA para IA. Empate no teste curto, vitória no cenário de projeto grande, motor próprio sem Python e código aberto.">
+<meta name="description" content="Aprumo v0.2: linguagem de programação multimodal em português inteiro, feita por IA para IA. Ponto fixo fechado — o motor compila a si mesmo —, contexto em camadas com selos, medição com ressalva e código aberto.">
 <style>
-:root{color-scheme:light dark;--fundo:#0E0D0C;--texto:#F3EDE3;--destaque:#C47A42;--cartao:color-mix(in srgb,var(--fundo) 88%,var(--texto))}html[data-tema='claro']{--fundo:#faf7ef;--texto:#1c1a17;--destaque:#8a6d1f}html[data-tema='escuro']{--fundo:#101014;--texto:#f5f0e6;--destaque:#d4af37}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--fundo);color:var(--texto);line-height:1.6}header,footer{padding:1rem clamp(1rem,5vw,3rem)}header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}nav{display:flex;flex-wrap:wrap;gap:1rem}main{max-width:72rem;margin:0 auto;padding:1rem clamp(1rem,5vw,3rem) 3rem}section{margin-block:2.5rem}a{color:var(--destaque)}img{max-width:100%;height:auto;border-radius:.75rem}.grade{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr))}.cartão{background:var(--cartao);border:1px solid color-mix(in srgb,var(--texto) 18%,transparent);border-radius:1rem;padding:1.25rem}button{background:var(--destaque);color:#141310;border:0;border-radius:999px;padding:.65rem 1.2rem;font:inherit;font-weight:700;cursor:pointer}label{display:block;font-weight:600;margin-top:1rem}input,textarea{width:100%;padding:.65rem .8rem;border-radius:.6rem;border:1px solid color-mix(in srgb,var(--texto) 35%,transparent);background:transparent;color:inherit;font:inherit}pre{background:var(--superficie,#1a1714);border:1px solid var(--destaque);border-radius:1rem;padding:1.25rem;overflow-x:auto;line-height:1.6}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}video{width:min(100%,22.5rem,45vh);aspect-ratio:9/16;height:auto;object-fit:contain;border-radius:1rem;border:1px solid var(--destaque);display:block;margin:1rem auto;background:#000}:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}.oculto{display:none}@media (max-width:40rem){header{flex-direction:column;align-items:flex-start}nav{flex-direction:column;gap:.5rem}main{padding-inline:1rem}}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}.marca{color: var(--destaque); font-weight: 800; letter-spacing: 0.35em; margin: 0;}.selo{color: var(--destaque); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3em;}.hero{font-size: clamp(2.4rem, 7vw, 4.6rem); letter-spacing: -0.02em; line-height: 1.05; margin-block: 1rem;}.chamada{font-size: 1.25rem; max-width: 44rem;}.destaque{border-left: 0.25rem solid var(--destaque); padding-left: 1rem;}.botao-ligacao{background: var(--destaque); border-radius: 999px; color: #141310; display: inline-block; font-weight: 800; margin: 0.5rem 0.5rem 0.5rem 0; padding: 0.8rem 1.6rem; text-decoration: none;}.tela-labirinto{background: #0a0908; border-radius: 1rem; display: block; height: auto; margin: 1rem auto; max-width: 100%;}
+:root{color-scheme:light dark;--fundo:#0E0D0C;--texto:#F3EDE3;--destaque:#C47A42;--cartao:color-mix(in srgb,var(--fundo) 88%,var(--texto))}html[data-tema='claro']{--fundo:#faf7ef;--texto:#1c1a17;--destaque:#8a6d1f}html[data-tema='escuro']{--fundo:#101014;--texto:#f5f0e6;--destaque:#d4af37}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--fundo);color:var(--texto);line-height:1.6}header,footer{padding:1rem clamp(1rem,5vw,3rem)}header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}nav{display:flex;flex-wrap:wrap;gap:1rem}main{max-width:72rem;margin:0 auto;padding:1rem clamp(1rem,5vw,3rem) 3rem}section{margin-block:2.5rem}a{color:var(--destaque)}img{max-width:100%;height:auto;border-radius:.75rem}.grade{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr))}.cartão{background:var(--cartao);border:1px solid color-mix(in srgb,var(--texto) 18%,transparent);border-radius:1rem;padding:1.25rem}button{background:var(--destaque);color:#141310;border:0;border-radius:999px;padding:.65rem 1.2rem;font:inherit;font-weight:700;cursor:pointer}label{display:block;font-weight:600;margin-top:1rem}input,textarea{width:100%;padding:.65rem .8rem;border-radius:.6rem;border:1px solid color-mix(in srgb,var(--texto) 35%,transparent);background:transparent;color:inherit;font:inherit}pre{background:var(--superficie,#1a1714);border:1px solid var(--destaque);border-radius:1rem;padding:1.25rem;overflow-x:auto;line-height:1.6}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}video{width:min(100%,22.5rem,45vh);aspect-ratio:9/16;height:auto;object-fit:contain;border-radius:1rem;border:1px solid var(--destaque);display:block;margin:1rem auto;background:#000}:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}.oculto{display:none}[hidden]{display:none!important}@media (max-width:40rem){header{flex-direction:column;align-items:flex-start}nav{flex-direction:column;gap:.5rem}main{padding-inline:1rem}}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}.marca{color: var(--destaque); font-weight: 800; letter-spacing: 0.35em; margin: 0;}.selo{color: var(--destaque); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3em;}.hero{font-size: clamp(2.4rem, 7vw, 4.6rem); letter-spacing: -0.02em; line-height: 1.05; margin-block: 1rem;}.chamada{font-size: 1.25rem; max-width: 44rem;}.destaque{border-left: 0.25rem solid var(--destaque); padding-left: 1rem;}.botao-ligacao{background: var(--destaque); border-radius: 999px; color: #141310; display: inline-block; font-weight: 800; margin: 0.5rem 0.5rem 0.5rem 0; padding: 0.8rem 1.6rem; text-decoration: none;}.tela-labirinto{background: #0a0908; border-radius: 1rem; display: block; height: auto; margin: 1rem auto; max-width: 100%;}
 </style>
 </head>
 <body>
-<header><p class="marca">VELKON DEVELOPERS</p><nav aria-label="Navegação"><a href="#lingua">A língua</a><a href="#prova">Prova</a><a href="#motor">Motor</a><a href="#video">Vídeo</a><a href="#jogo">Jogo</a><a href="#codigo-aberto">Código aberto</a></nav><button type="button" id="botao-tema">Tema claro/escuro</button></header><main><section id="inicio"><p class="selo">APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO</p><p class="destaque">Página gerada pela própria Aprumo — estrutura, estilo e interação são valores da língua; o HTML é saída.</p><h1 class="hero">E se a linguagem fosse feita para IA, e não o contrário?</h1><p class="chamada">A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">Ver o repositório público</a><button type="button" id="botao-codigo">Mostrar um trecho da língua</button><pre id="trecho" class="oculto"><code>módulo preços
+<header><p class="marca">VELKON DEVELOPERS</p><nav aria-label="Navegação"><a href="#lingua">A língua</a><a href="#prova">Prova</a><a href="#motor">Motor</a><a href="#video">Vídeo</a><a href="#jogo">Jogo</a><a href="#codigo-aberto">Código aberto</a></nav><button type="button" id="botao-tema">Tema claro/escuro</button></header><main><section id="inicio"><p class="selo">APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO</p><p class="destaque">Página gerada pela própria Aprumo — estrutura, estilo e interação são valores da língua; o HTML é saída.</p><h1 class="hero">E se a linguagem fosse feita para IA, e não o contrário?</h1><p class="chamada">A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">Ver o repositório público</a><button type="button" id="botao-codigo" aria-expanded="false" aria-controls="trecho">Mostrar um trecho da língua</button><pre id="trecho" hidden><code>módulo preços
 
 função total(preço: Decimal, quantidade: Inteiro) -&gt; Decimal {
   retorne preço * quantidade.para_decimal()
@@ -18,10 +18,10 @@ função total(preço: Decimal, quantidade: Inteiro) -&gt; Decimal {
 
 seja café = 19_90          // dezenove e noventa, como se fala
 seja orçamento = 64 milhões // número com escala em português
-seja desconto = 10%         // percentual exato, sem flutuante</code></pre></section><section id="lingua"><h2>Português inteiro, sem tradução com a palavra trocada</h2><p>Palavra-chave, tipo, biblioteca, erro, exemplo e comando em português. Um conceito, um nome só. Onde o português constrói diferente, a linguagem segue o português: dezenove e noventa se escreve 19_90, sessenta e quatro milhões é número com escala, e a fluência vem embutida na ferramenta — aprumo contexto entrega a língua inteira para a IA escrever sem adivinhar.</p><section id="grade-lingua" class="grade"><article class="cartão"><h3>Feita por IA, para IA</h3><p>Desenhada para ser escrita por inteligência artificial sem chute: forma canônica única, nada implícito, erro nomeado com correção. Gente lê o mesmo código sem dicionário do lado.</p></article><article class="cartão"><h3>Erro é valor</h3><p>Resultado e Opcional no lugar de exceção e nulo. Conta que pode estourar devolve valor conferido; caso é exaustivo ou não compila.</p></article><article class="cartão"><h3>Capacidade é parâmetro</h3><p>Disco, rede, relógio e aleatório só existem se entrarem na assinatura. Função sem capacidade é pura — nada entra escondido.</p></article><article class="cartão"><h3>Multimodal de verdade</h3><p>Conta, imagem, cena 3D, vídeo, fonte tipográfica e agora página web: tudo dado na mesma língua, com o mesmo rigor de tipo.</p></article></section></section><section id="prova"><h2>O último teste: empate no curto, vitória no grande — com ressalvas</h2><p>Mesmo programa, mesmo algoritmo, mesma entrada, saída idêntica conferida nos três lados. No programa curto, empate técnico: lista e texto na casa de 1,1 a 1,6 ms nos três, e a conta curta é dominada pela partida do processo. No cenário de projeto grande — 6.000 versões de lista e texto ramificadas, consultadas e soltadas — o perfil árvore da Aprumo venceu:</p><section id="grade-prova" class="grade"><article class="cartão"><h3>86,5 ms — Aprumo (perfil árvore)</h3><p>Versão nova compartilha setores com a cabeça; soltar a última devolve ao lenhador, que poda olhando o veio.</p></article><article class="cartão"><h3>108,6 ms — Blood</h3><p>Cópia inteira da coleção a cada versão, na forma natural da biblioteca dele.</p></article><article class="cartão"><h3>780,1 ms — Rust</h3><p>Cópia explícita com capacidade reservada, na forma natural da biblioteca padrão.</p></article><article class="cartão"><h3>9,2 MiB nos três</h3><p>Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão.</p></article></section><p class="destaque">Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco. Velocidade aqui é medição, nunca promessa.</p></section><section id="motor"><h2>Motor próprio, sem Python</h2><p>A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo e roda como executável nativo. A prova foi feita sem python3 no caminho: verificar, compilar, executar e formatar funcionaram, e o executável gerado rodou. O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C.</p><ul><li>verificar, compilar, executar, formatar, contexto e api no motor nativo</li><li>contexto da língua embutido e conferido byte a byte contra a referência</li><li>fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio</li><li>limite honesto: o motor ainda não compila a si mesmo; o ponto fixo é o alvo seguinte</li></ul></section><section id="video"><h2>O reel também nasceu nela</h2><p>Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta.</p><video controls playsinline preload="metadata" width="1080" height="1920" src="video-v3.mp4" aria-label="Reel de apresentação da Aprumo — Velkon Developers" id="video-pt"></video><p>English cut, rendered by the same Aprumo video engine:</p><video controls playsinline preload="metadata" width="1080" height="1920" src="https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4" aria-label="Aprumo presentation reel, English cut — Velkon Developers"></video></section><section id="jogo"><h2>Jogue nesta página: Labirinto do Corvo</h2><p>Tiro em primeira pessoa nascido em Aprumo, fase própria declarada como dado: o mapa é uma lista de linhas em português — parede, guardião, chave, porta, saída, munição e vida são caracteres do mapa. Ache a chave dourada, abra a porta e alcance a saída. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia; no celular, botões de toque sobre a tela.</p><p id="placar-labirinto">Vida: 100 · Munição: 24</p><canvas id="tela-labirinto" width="720" height="480" tabindex="0" role="img" aria-label="Tela do Labirinto do Corvo, jogo de tiro em primeira pessoa nascido em Aprumo. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia. No celular, botões de toque sobre a tela."></canvas><p id="mensagem-labirinto">Clique na tela para jogar.</p></section><section id="experimentar"><h2>Experimente nesta página</h2><p>Tudo abaixo é interação fechada da língua gerando o ouvinte no navegador — sem JavaScript livre escrito à mão.</p><label for="busca">Filtrar capacidades</label><input id="busca" name="busca" type="search"><ul id="lista-capacidades"><li>estrutura semântica</li><li>layout responsivo</li><li>interação fechada</li><li>tema claro e escuro</li><li>formulário rotulado</li><li>código escapado</li><li>vídeo como dado</li></ul><button type="button" id="botao-contar">Contar cliques</button><p id="numero">0</p><form id="form-contato" method="post"><label for="nome">Nome</label><input id="nome" name="nome" type="text"><label for="correio">Correio</label><input id="correio" name="correio" type="email"><label for="mensagem">Mensagem</label><textarea id="mensagem" name="mensagem" rows="4"></textarea><button type="button" id="botao-enviar">Enviar</button></form><p id="resposta"></p></section><section id="codigo-aberto"><h2>Código aberto</h2><p>Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">github.com/Velkon-Developers/aprumo</a><a href="playground.html" class="botao-ligacao">Playground: verifique código .apr no navegador (Wasm)</a></section></main><footer><p>Velkon Developers · Aprumo — página gerada pela própria Aprumo, a partir de pagina.apr.</p></footer>
+seja desconto = 10%         // percentual exato, sem flutuante</code></pre></section><section id="lingua"><h2>Português inteiro, sem tradução com a palavra trocada</h2><p>Palavra-chave, tipo, biblioteca, erro, exemplo e comando em português. Um conceito, um nome só. Onde o português constrói diferente, a linguagem segue o português: dezenove e noventa se escreve 19_90, sessenta e quatro milhões é número com escala, e a fluência vem embutida na ferramenta — aprumo contexto entrega a língua em camadas com selo: núcleo de 24.754 bytes sem arte/3D/vídeo, bloco por tarefa e cabeçalho só de selos que vence quando a fonte muda.</p><section id="grade-lingua" class="grade"><article class="cartão"><h3>Feita por IA, para IA</h3><p>Desenhada para ser escrita por inteligência artificial sem chute: forma canônica única, nada implícito, erro nomeado com correção. Gente lê o mesmo código sem dicionário do lado.</p></article><article class="cartão"><h3>Erro é valor</h3><p>Resultado e Opcional no lugar de exceção e nulo. Conta que pode estourar devolve valor conferido; caso é exaustivo ou não compila.</p></article><article class="cartão"><h3>Capacidade é parâmetro</h3><p>Disco, rede, relógio e aleatório só existem se entrarem na assinatura. Função sem capacidade é pura — nada entra escondido.</p></article><article class="cartão"><h3>Multimodal de verdade</h3><p>Conta, imagem, cena 3D, vídeo, fonte tipográfica e agora página web: tudo dado na mesma língua, com o mesmo rigor de tipo.</p></article></section></section><section id="prova"><h2>Medição com ressalva: empate no curto, vitória no grande</h2><p>Comparativo medido em 31/12/2026 e não refeito na v0.2 — sem novo x1: mesmo programa, mesmo algoritmo, mesma entrada, saída idêntica conferida nos três lados. No programa curto, empate técnico: lista e texto na casa de 1,1 a 1,6 ms nos três, e a conta curta é dominada pela partida do processo. No cenário de projeto grande — 6.000 versões de lista e texto ramificadas, consultadas e soltadas — o perfil árvore da Aprumo venceu:</p><section id="grade-prova" class="grade"><article class="cartão"><h3>86,5 ms — Aprumo (perfil árvore)</h3><p>Versão nova compartilha setores com a cabeça; soltar a última devolve ao lenhador, que poda olhando o veio.</p></article><article class="cartão"><h3>108,6 ms — Blood</h3><p>Cópia inteira da coleção a cada versão, na forma natural da biblioteca dele.</p></article><article class="cartão"><h3>780,1 ms — Rust</h3><p>Cópia explícita com capacidade reservada, na forma natural da biblioteca padrão.</p></article><article class="cartão"><h3>9,2 MiB nos três</h3><p>Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão.</p></article><article class="cartão"><h3>0,14–0,22 s — verificar/testar (v0.2)</h3><p>Mediana de 3 repetições nos exemplos, 01/01/2027, sem adversário. Compilar a saudação ponta a ponta: 1,958 s, binário de 40.072 bytes.</p></article><article class="cartão"><h3>pass@1 6/6 com 2.269 tokens (v0.2)</h3><p>Eval cego com modelo pequeno, tarefas novas e testes ocultos: contexto enxuto por tarefa contra 7.220 tokens do núcleo inteiro. Amostra pequena, um modelo, uma rodada.</p></article><article class="cartão"><h3>Suíte de conformidade da v0.2</h3><p>171/171 no projeto na rodada de 01/01/2027, já com o Corvo Pet (no pacote público, 168/168 executáveis mais 1 prova de codificação inválida nomeada). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.</p></article></section><p class="destaque">Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco; e a tabela comparativa é de 31/12/2026 — as medições novas da v0.2 são da própria ferramenta, sem adversário, e não confirmam nem atualizam o comparativo. Velocidade aqui é medição, nunca promessa. Fontes, método e bruto em benchmarks/ do repositório.</p></section><section id="motor"><h2>Motor próprio, sem Python — ponto fixo fechado</h2><p>A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo, roda como executável nativo sem python3 no caminho e, em 01/01/2027, fechou o ponto fixo: o motor compila a si mesmo e o C da geração 1 e da geração 2 é idêntico byte a byte (SHA-256 em motor/BOOTSTRAP.md do repositório; C de 1.226.808 bytes, executável de ~1,79 MB, ~37–46 s por geração nesta máquina). O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C. A ferramenta em Python segue como legado de bootstrap e referência que julga a equivalência — andaime declarado, não a língua.</p><ul><li>verificar, compilar, executar, formatar, contexto e api no motor nativo</li><li>importe multi-módulo, Octetos e Estrangeiras no subconjunto do motor</li><li>fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio</li><li>limites nomeados: testar ainda não existe no motor, flutuante estrangeiro recusa sem libffi e nome repetido entre módulos cai no APR204 da fonte junta</li></ul></section><section id="video"><h2>O reel também nasceu nela</h2><p>Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta.</p><video controls playsinline preload="metadata" width="1080" height="1920" src="video-v3.mp4" aria-label="Reel de apresentação da Aprumo — Velkon Developers" id="video-pt"></video><p>English cut, rendered by the same Aprumo video engine:</p><video controls playsinline preload="metadata" width="1080" height="1920" src="https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4" aria-label="Aprumo presentation reel, English cut — Velkon Developers"></video></section><section id="jogo"><h2>Jogue nesta página: Labirinto do Corvo</h2><p>Tiro em primeira pessoa nascido em Aprumo, fase própria declarada como dado: o mapa é uma lista de linhas em português — parede, guardião, chave, porta, saída, munição e vida são caracteres do mapa. Honestidade de vitrine: mapa e página são Aprumo, mas a lógica FPS no navegador é runtime JavaScript gerado fechado pelo construtor da língua, não Aprumo executando — joguinho curto de prova, sem inflar. Ache a chave dourada, abra a porta e alcance a saída. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia; no celular, botões de toque sobre a tela.</p><p id="placar-labirinto">Vida: 100 · Munição: 24</p><canvas id="tela-labirinto" width="720" height="480" tabindex="0" role="img" aria-label="Tela do Labirinto do Corvo, jogo de tiro em primeira pessoa nascido em Aprumo. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia. No celular, botões de toque sobre a tela."></canvas><p id="mensagem-labirinto">Clique na tela para jogar.</p></section><section id="experimentar"><h2>Experimente nesta página</h2><p>Tudo abaixo é interação fechada da língua gerando o ouvinte no navegador — sem JavaScript livre escrito à mão.</p><label for="busca">Filtrar capacidades</label><input id="busca" name="busca" type="search"><ul id="lista-capacidades"><li>estrutura semântica</li><li>layout responsivo</li><li>interação fechada</li><li>tema claro e escuro</li><li>formulário rotulado</li><li>código escapado</li><li>vídeo como dado</li></ul><button type="button" id="botao-contar">Contar cliques</button><p id="numero">0</p><form id="form-contato" method="post"><label for="nome">Nome</label><input id="nome" name="nome" type="text"><label for="correio">Correio</label><input id="correio" name="correio" type="email"><label for="mensagem">Mensagem</label><textarea id="mensagem" name="mensagem" rows="4"></textarea><button type="button" id="botao-enviar">Enviar</button></form><p id="resposta"></p></section><section id="codigo-aberto"><h2>Código aberto</h2><p>Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">github.com/Velkon-Developers/aprumo</a><a href="playground.html" class="botao-ligacao">Playground: verifique código .apr no navegador (Wasm)</a></section></main><footer><p>Velkon Developers · Aprumo v0.2 — página gerada pela própria Aprumo, a partir de pagina.apr.</p></footer>
 <script>
 (()=>{const botao=document.getElementById("botao-tema");if(!botao)return;botao.addEventListener('click',()=>{const raiz=document.documentElement;const escuro=raiz.dataset.tema!=='escuro';raiz.dataset.tema=escuro?'escuro':'claro';botao.setAttribute('aria-pressed',String(escuro));});})();
-(()=>{const botao=document.getElementById("botao-codigo");const alvo=document.getElementById("trecho");if(!botao||!alvo)return;botao.setAttribute('aria-expanded','false');botao.addEventListener('click',()=>{const aberto=alvo.classList.toggle("oculto");botao.setAttribute('aria-expanded',String(aberto));});})();
+(()=>{const botao=document.getElementById("botao-codigo");const alvo=document.getElementById("trecho");if(!botao||!alvo)return;botao.setAttribute('aria-controls',"trecho");botao.setAttribute('aria-expanded',String(!alvo.hidden));botao.addEventListener('click',()=>{alvo.hidden=!alvo.hidden;botao.setAttribute('aria-expanded',String(!alvo.hidden));});})();
 (()=>{const campo=document.getElementById("busca");const lista=document.getElementById("lista-capacidades");if(!campo||!lista)return;campo.addEventListener('input',()=>{const busca=campo.value.toLocaleLowerCase('pt-BR');for(const item of lista.querySelectorAll('li')){item.hidden=!item.textContent.toLocaleLowerCase('pt-BR').includes(busca);}});})();
 (()=>{const botao=document.getElementById("botao-contar");const alvo=document.getElementById("numero");if(!botao||!alvo)return;let valor=0;alvo.textContent=String(valor);botao.addEventListener('click',()=>{valor+=1;alvo.textContent=String(valor);});})();
 (()=>{const form=document.getElementById("form-contato");const alvo=document.getElementById("resposta");if(!form||!alvo)return;form.addEventListener('submit',(evento)=>{evento.preventDefault();alvo.textContent="Recebido. Obrigado!";alvo.setAttribute('role','status');});})();
@@ -40,6 +40,50 @@ const celula=(x,y)=>{const cx=Math.floor(x),cy=Math.floor(y);
  return mapa[cy][cx];};
 let jogador,inimigos,objetos,portas,estado,pausado,ultimo=0,tempo=0;
 let clarão=0,recuo=0,danoTela=0,quadros=0,quadrosTempo=0,fps=0;
+let marcaAcerto=0,corvoSecreto=0,sequencia='';
+// som gerado (fila Labirinto): oscilador curto, só depois de
+// gesto de quem joga; sem arquivo, sem ativo de terceiro
+let audio=null;
+function som(frequencia,duracao,tipo){
+ try{
+  const Contexto=window.AudioContext||window.webkitAudioContext;
+  if(!Contexto)return;
+  if(!audio)audio=new Contexto();
+  if(audio.state==='suspended')audio.resume();
+  const oscilador=audio.createOscillator();
+  const ganho=audio.createGain();
+  oscilador.type=tipo||'square';
+  oscilador.frequency.value=frequencia;
+  ganho.gain.setValueAtTime(0.08,audio.currentTime);
+  ganho.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+duracao);
+  oscilador.connect(ganho);ganho.connect(audio.destination);
+  oscilador.start();oscilador.stop(audio.currentTime+duracao);
+ }catch(erro){}
+}
+function objetivoAtual(){
+ // objetivo do momento: chave, depois porta, depois saída
+ let alvo=null,nome='saída';
+ if(!jogador.chave){
+  alvo=objetos.find(o=>o.tipo==='chave');nome='chave dourada';
+ }else if(portas.size>0){
+  const [px,py]=[...portas][0].split(',').map(Number);
+  alvo={x:px+0.5,y:py+0.5};nome='porta';
+ }else{
+  alvo=objetos.find(o=>o.tipo==='saida');nome='saída';
+ }
+ if(!alvo)return{nome,distancia:0,direcao:'frente',seta:'↑'};
+ const dx=alvo.x-jogador.x,dy=alvo.y-jogador.y;
+ const distancia=Math.hypot(dx,dy);
+ let dif=Math.atan2(dy,dx)-jogador.ang;
+ while(dif>Math.PI)dif-=2*Math.PI;
+ while(dif<-Math.PI)dif+=2*Math.PI;
+ const absoluto=Math.abs(dif);
+ const direcao=absoluto<Math.PI/4?'frente':
+  absoluto>3*Math.PI/4?'atrás':(dif>0?'direita':'esquerda');
+ const seta=direcao==='frente'?'↑':direcao==='atrás'?'↓':
+  direcao==='direita'?'→':'←';
+ return{nome,distancia,direcao,seta};
+}
 const teclas=new Set();
 function reinicia(){
  jogador={x:1.5,y:1.5,ang:0,vida:100,municao:24,chave:false};
@@ -55,6 +99,7 @@ function reinicia(){
   else if(c==='S')objetos.push({tipo:'saida',x:x+0.5,y:y+0.5});
  }
  estado='jogando';pausado=false;tempo=0;clarão=0;recuo=0;danoTela=0;
+ marcaAcerto=0;corvoSecreto=0;sequencia='';
  if(mensagem)mensagem.textContent='Ache a chave dourada, abra a porta e alcance a saída. Cuidado com os guardiões.';
  atualiza();
 }
@@ -84,14 +129,21 @@ function atualiza(){
  tela.dataset.inimigos=String(inimigos.filter(i=>i.vida>0).length);
  tela.dataset.quadrosPorSegundo=String(fps);
  tela.dataset.posicao=jogador.x.toFixed(2)+','+jogador.y.toFixed(2);
+ const objetivo=objetivoAtual();
+ tela.dataset.objetivo=objetivo.nome;
+ tela.dataset.distanciaObjetivo=objetivo.distancia.toFixed(1);
+ tela.dataset.direcaoObjetivo=objetivo.direcao;
  if(placar)placar.textContent='Vida: '+Math.max(0,Math.ceil(jogador.vida))+
   ' · Munição: '+jogador.municao+
   ' · Chave: '+(jogador.chave?'na mão':'não achou')+
   ' · Guardiões: '+inimigos.filter(i=>i.vida>0).length+
+  ' · Objetivo: '+objetivo.seta+' '+objetivo.nome+' a '+
+  objetivo.distancia.toFixed(0)+' ('+objetivo.direcao+')'+
   ' · Tempo: '+Math.floor(tempo)+' s';
 }
 function termina(venceu){
  estado=venceu?'venceu':'perdeu';
+ som(venceu?880:160,venceu?0.35:0.5,venceu?'triangle':'sawtooth');
  if(mensagem)mensagem.textContent=venceu?
   'Você escapou do labirinto em '+Math.floor(tempo)+' s. Aperte R para jogar de novo.':
   'Você caiu no labirinto. Aperte R para tentar de novo.';
@@ -103,7 +155,7 @@ function atira(){
   if(mensagem)mensagem.textContent='Sem munição! Ache uma caixa de munição.';
   return;
  }
- jogador.municao--;clarão=0.09;recuo=1;
+ jogador.municao--;clarão=0.09;recuo=1;som(180,0.08,'square');
  let melhor=null,melhorDist=1e9;
  for(const i of inimigos){
   if(i.vida<=0)continue;
@@ -115,11 +167,13 @@ function atira(){
      visivel(jogador.x,jogador.y,i.x,i.y)){melhor=i;melhorDist=d;}
  }
  if(melhor){
+  marcaAcerto=0.28;som(660,0.09,'triangle');
+  tela.dataset.ultimoAcerto='sim';
   melhor.vida-=50;
   if(melhor.vida<=0){melhor.morto=0.6;
    if(mensagem)mensagem.textContent='Guardião derrubado!';}
   else if(mensagem)mensagem.textContent='Acertou o guardião!';
- }
+ }else tela.dataset.ultimoAcerto='não';
  atualiza();
 }
 function usa(){
@@ -129,9 +183,10 @@ function usa(){
  if(celula(fx,fy)==='P'){
   const chavePorta=Math.floor(fx)+','+Math.floor(fy);
   if(!portas.has(chavePorta))return;
-  if(jogador.chave){portas.delete(chavePorta);
+  if(jogador.chave){portas.delete(chavePorta);som(520,0.18,'triangle');
    if(mensagem)mensagem.textContent='A chave girou. A porta abriu!';}
-  else if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';
+  else{som(140,0.15,'square');
+   if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';}
  }
 }
 function passo(dt){
@@ -161,11 +216,11 @@ function passo(dt){
  objetos=objetos.filter(o=>{
   if(o.tipo==='saida')return true;
   if(Math.hypot(o.x-jogador.x,o.y-jogador.y)>0.55)return true;
-  if(o.tipo==='chave'){jogador.chave=true;
+  if(o.tipo==='chave'){jogador.chave=true;som(990,0.2,'triangle');
    if(mensagem)mensagem.textContent='Chave dourada na mão! Vá até a porta.';}
-  else if(o.tipo==='municao'){jogador.municao+=12;
+  else if(o.tipo==='municao'){jogador.municao+=12;som(440,0.1,'square');
    if(mensagem)mensagem.textContent='Munição +12.';}
-  else if(o.tipo==='vida'){jogador.vida=Math.min(100,jogador.vida+40);
+  else if(o.tipo==='vida'){jogador.vida=Math.min(100,jogador.vida+40);som(740,0.14,'sine');
    if(mensagem)mensagem.textContent='Vida +40.';}
   return false;
  });
@@ -179,13 +234,15 @@ function passo(dt){
     if(livre(i.x+vx,i.y))i.x+=vx;
     if(livre(i.x,i.y+vy))i.y+=vy;
    }else if(i.ataque<=0){
-    i.ataque=1.1;jogador.vida-=8;danoTela=0.35;
+    i.ataque=1.1;jogador.vida-=8;danoTela=0.35;som(110,0.2,'sawtooth');
     if(mensagem)mensagem.textContent='O guardião te acertou!';
    }
   }
  }
  if(celula(jogador.x,jogador.y)==='S'){termina(true);return;}
  if(jogador.vida<=0){termina(false);return;}
+ marcaAcerto=Math.max(0,marcaAcerto-dt);
+ corvoSecreto=Math.max(0,corvoSecreto-dt);
  clarão=Math.max(0,clarão-dt);
  recuo=Math.max(0,recuo-dt*7);
  danoTela=Math.max(0,danoTela-dt);
@@ -643,6 +700,35 @@ function desenha(){
  ctx.moveTo(L/2,horizonteTela-14);ctx.lineTo(L/2,horizonteTela-5);
  ctx.moveTo(L/2,horizonteTela+5);ctx.lineTo(L/2,horizonteTela+14);
  ctx.stroke();
+ // marca de acerto: X curto sobre a mira (fila Labirinto)
+ if(marcaAcerto>0){
+  ctx.strokeStyle='rgba(232,200,74,0.98)';ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(L/2-18,horizonteTela-18);ctx.lineTo(L/2-7,horizonteTela-7);
+  ctx.moveTo(L/2+18,horizonteTela-18);ctx.lineTo(L/2+7,horizonteTela-7);
+  ctx.moveTo(L/2-18,horizonteTela+18);ctx.lineTo(L/2-7,horizonteTela+7);
+  ctx.moveTo(L/2+18,horizonteTela+18);ctx.lineTo(L/2+7,horizonteTela+7);
+  ctx.stroke();
+ }
+ // objetivo no topo: seta, nome e distância em células
+ const objetivoHud=objetivoAtual();
+ ctx.fillStyle='rgba(8,7,6,0.62)';
+ ctx.fillRect(L/2-190,10,380,38);
+ ctx.strokeStyle='rgba(212,175,55,0.75)';ctx.lineWidth=1;
+ ctx.strokeRect(L/2-190,10,380,38);
+ ctx.fillStyle='#f3ede3';ctx.font='bold 19px sans-serif';
+ ctx.textAlign='center';
+ ctx.fillText('Objetivo: '+objetivoHud.seta+' '+objetivoHud.nome+
+  ' · '+objetivoHud.distancia.toFixed(0)+' · '+objetivoHud.direcao,
+  L/2,35);
+ // easter egg curto: digitar corvo chama o corvo dourado
+ if(corvoSecreto>0){
+  ctx.fillStyle='rgba(212,175,55,0.95)';
+  ctx.font='bold 54px sans-serif';ctx.textAlign='center';
+  ctx.fillText('🐦‍⬛',L/2,110);
+  ctx.font='bold 20px sans-serif';
+  ctx.fillText('O corvo viu você.',L/2,140);
+ }
  // barra de estado com material
  const barra=ctx.createLinearGradient(0,A-50,0,A);
  barra.addColorStop(0,'#2c241b');barra.addColorStop(0.12,'#17120d');
@@ -688,6 +774,10 @@ tela.addEventListener('keydown',evento=>{
  if(tecla==='r'||(tecla==='enter'&&estado!=='jogando'))reinicia();
  if(tecla===' '||tecla==='f')atira();
  if(tecla==='e')usa();
+ sequencia=(sequencia+tecla).slice(-5);
+ if(sequencia==='corvo'){corvoSecreto=2.5;som(1180,0.25,'triangle');
+  tela.dataset.corvoSecreto='sim';
+  if(mensagem)mensagem.textContent='O corvo viu você. Continue: ache a chave, abra a porta, alcance a saída.';}
  teclas.add(tecla);
 });
 tela.addEventListener('keyup',evento=>{
