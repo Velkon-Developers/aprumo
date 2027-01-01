@@ -135,7 +135,7 @@ small/fast programs — linear arena, seal as travel ticket.
 
 ## Status
 
-v0.2, built in the open. **Conformance suite: 169/169** in the project; in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
+v0.2, built in the open. **Conformance suite: 171/171** in the project (2027-01-01 run, including Corvo Pet); in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
 Capabilities as parameters, errors as values
 (`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
 via `resultado(...)`, local and context-driven inference, a
