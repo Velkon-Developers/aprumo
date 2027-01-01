@@ -2973,6 +2973,106 @@ função Jogo.mapa() -> Lista<Texto>
   variável e andar de cima, rede/multijogador, salvar
   partida e lógica Aprumo no navegador (gerador WASM).
 
+### 7.21 Pet de tela — cérebro pulsado e corpo como dado
+
+Fatia corvo pet: o mecanismo de pet de desktop que aprende
+com o usuário, traduzido para a língua. Crédito de inspiração
+ao Pestinha (mille-okws/pestinha), projeto aberto que mostrou
+o gênero; código, frases, desenho e personagem aqui são da
+casa, sem copiar código, texto ou imagem de terceiro — o
+núcleo segue Apache-2.0 sem contaminação GPL.
+
+```apr
+função Pet.corvo(nome: Texto, tamanho: Inteiro) -> Pet
+função Pet.com_temperamento(temperamento: Inteiro) -> Pet
+função Pet.com_neurônios(neurônios: Inteiro) -> Pet
+função Pet.com_semente(semente: Inteiro) -> Pet
+função Pet.com_frases(frases: Lista<Texto>) -> Pet
+função Pet.nome() -> Texto
+função Pet.tamanho() -> Inteiro
+função Pet.temperamento() -> Inteiro
+função Pet.neurônios() -> Inteiro
+função Pet.frases() -> Lista<Texto>
+função Pet.cérebro() -> Cérebro
+função Pet.corpo() -> Corpo
+função Pet.para_c() -> Texto
+função Cérebro.pulsado(neurônios: Inteiro,
+    semente: Inteiro) -> Cérebro
+função Cérebro.de_texto(texto: Texto)
+    -> Resultado<Cérebro, ErroDeAnálise>
+função Cérebro.estimular(canal: Texto,
+    força: Flutuante) -> Cérebro
+função Cérebro.aprender(recompensa: Flutuante) -> Cérebro
+função Cérebro.emoção() -> Texto
+função Cérebro.energia() -> Flutuante
+função Cérebro.disparos() -> Inteiro
+função Cérebro.neurônios() -> Inteiro
+função Cérebro.para_texto() -> Texto
+função Corpo.de(x: Flutuante, y: Flutuante,
+    largura: Flutuante, altura: Flutuante) -> Corpo
+função Corpo.com_velocidade(vx: Flutuante,
+    vy: Flutuante) -> Corpo
+função Corpo.passo(segundos: Flutuante,
+    gravidade: Flutuante, chão: Flutuante,
+    plataformas: Lista<Plataforma>) -> Corpo
+função Corpo.girar(graus: Flutuante) -> Corpo
+função Corpo.x() -> Flutuante
+função Corpo.y() -> Flutuante
+função Corpo.vx() -> Flutuante
+função Corpo.vy() -> Flutuante
+função Corpo.ângulo() -> Flutuante
+função Corpo.pousado() -> Lógico
+função Plataforma.de(x: Flutuante, y: Flutuante,
+    largura: Flutuante) -> Plataforma
+função Plataforma.x() -> Flutuante
+função Plataforma.y() -> Flutuante
+função Plataforma.largura() -> Flutuante
+```
+
+- **Cérebro puro e testável:** rede neural pulsada própria —
+  neurônios de integração e disparo com vazamento (padrão
+  470), canais de entrada nomeados em português (`carinho`,
+  `cutucada`, `arremesso`, `tédio`, `trabalho`, `cursor`,
+  `castigo`, `bolinha`), motores de emoção (`feliz`,
+  `contente`, `curioso`, `observando`, `bravo`, `triste`,
+  `assustado`, `dormindo`) e aprendizado por recompensa:
+  carinho reforça os pesos, consequência enfraquece.
+  Estimular e aprender devolvem cérebro novo; `para_texto`/
+  `de_texto` guardam e restauram a memória aprendida como
+  dado, sem arquivo escondido — escrever é
+  `EscritaDeArquivos` de quem chama.
+- **Corpo puro:** posição, velocidade, ângulo e `passo` com
+  gravidade, quique e pouso. `Plataforma` é só geometria —
+  topo de janela como dado, nunca título nem conteúdo.
+- **Programa de tela gerado:** `para_c()` gera o programa
+  completo em C a partir do runtime próprio da casa
+  (`aprumo/corvo_pet_runtime.c.txt`), com nome, tamanho,
+  temperamento, neurônios, semente e frases do dado virando
+  configuração. O programa gerado tem janela transparente
+  sem moldura sempre no topo no formato da carinha: só uma
+  telinha arredondada com dois olhos expressivos, sem corpo
+  inteiro — desenho nosso por código, expressão na
+  sobrancelha, na pálpebra, na pupila que segue o cursor e
+  na piscada. Tem física
+  (gravidade, quique, arrastar, arremessar, rodinha gira),
+  pouso em barra de título lendo só geometria das janelas,
+  cursor e tempo ocioso, nome do processo em primeiro plano
+  só para reconhecer trabalho — nunca título, nunca
+  conteúdo, nada sai da máquina —, travessuras com post-it
+  de frases próprias, bolinha com física, notebook quando
+  programa de trabalho está em primeiro plano, protesto,
+  tristeza, sono, cantinho do castigo, menu de botão
+  direito, bandeja no Windows, memória local persistente
+  com pesos e contadores, uma cópia por vez e pânico
+  `Ctrl+Alt+Shift+B` que desliga e fica desligado até
+  religar. Gerar é puro; escrever e compilar é de quem
+  chama. No gerador nativo é `APR603` nomeando o limite,
+  como página e jogo.
+- Fora desta fatia, nomeado: som, vários pets ao mesmo
+  tempo, sincronizar memória entre máquinas, bandeja real
+  no Linux/X11 (menu do pet cobre) e instalador assinado.
+
+
 ## 8. Exemplos completos
 
 ### 8.1 Saudação e leitura com capacidade

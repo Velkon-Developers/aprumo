@@ -137,11 +137,12 @@ contra outra linguagem. Ressalva geral: uma máquina, poucas
 repetições, programas pequenos — ordem de grandeza da
 ferramenta hoje, não promessa nem veredito.
 
-Suíte de conformidade na mesma data: **173/173** no projeto
-(rodada local de 01/01/2027, já com o Corvo Pet e as
-Estrangeiras falsas; no pacote
-público, 168/168 executáveis mais 1 prova de codificação
-inválida nomeada).
+Suíte de conformidade na mesma data: **173/173** no projeto e
+**173/173 executáveis** no pacote público (rodadas locais de
+01/01/2027, 15h25–15h46 America/Sao_Paulo, já com o Corvo Pet
+e as Estrangeiras falsas), mais 1 prova pulada nomeada no
+pacote (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
+snapshot UTF-8; roda no projeto).
 
 ### Latência da ferramenta e tamanho de binário
 

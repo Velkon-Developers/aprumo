@@ -1,0 +1,2344 @@
+/* ============================================================================
+ * CORVO PET - runtime de tela ORIGINAL da casa (Aprumo / Velkon)
+ * ----------------------------------------------------------------------------
+ * Mecanismo aprendido estudando o genero "pet de desktop", reescrito do zero:
+ * nenhum codigo, frase, meme ou imagem de terceiros foi copiado. Personagem,
+ * desenho, frases em portugues e rede neural sao proprios desta casa.
+ *
+ * Um unico arquivo C99, dois backends por #ifdef _WIN32:
+ *   Windows: Win32 (janela com regiao, bandeja Shell_NotifyIcon, hotkey)
+ *   Linux:   X11 + Xext/Shape (sem bandeja real: ver comentario no backend;
+ *            o menu do pet cobre tudo, esconder vira uma mini telinha clicavel)
+ *
+ * Configuracao por macros (a Aprumo pode gerar este arquivo com outros valores):
+ *   PET_NOME         texto exibido (padrao "Corvo")
+ *   PET_TAMANHO      altura aproximada da carinha em px (padrao 120)
+ * Desenho nosso por codigo: so a carinha - uma telinha arredondada
+ * com dois olhos expressivos, sem corpo inteiro.
+ *   PET_NEURONIOS    neuronios LIF da rede pulsada (padrao 470)
+ *   PET_SEMENTE      semente do gerador proprio (padrao 20270101)
+ *   PET_TEMPERAMENTO 0..100: 0 mansinho, 100 arteiro (padrao 55)
+ *
+ * Privacidade (regra dura): NUNCA le titulo nem conteudo de janela. So
+ * geometria das janelas (para pousar nas barras), posicao do cursor, tempo
+ * ocioso e o NOME do processo em primeiro plano (so para reconhecer trabalho).
+ * Sem rede, sem telemetria: nada sai da maquina. Memoria local em
+ * corvo-pet-memoria.txt ao lado do executavel (ou pasta de dados do usuario;
+ * CORVO_PET_MEMORIA sobrescreve o caminho, util para teste).
+ *
+ * Panico: Ctrl+Alt+Shift+B desliga na hora e grava "desligado=1" na memoria.
+ * So religa editando/apagando a memoria ou com o argumento --religar.
+ * --teste acelera os tempos (sono, tedio, travessura, castigo).
+ *
+ * Compilar no Linux:
+ *   gcc -O2 -std=c99 corvo_pet_runtime.c -o corvo-pet -lX11 -lXext -lm
+ * Compilar no Windows (MinGW ou MSVC, fonte renomeada para .c):
+ *   gcc -O2 -std=c99 corvo_pet_runtime.c -o corvo-pet.exe -lgdi32 -luser32 -lshell32 -lm -mwindows
+ * ========================================================================== */
+
+#ifndef PET_NOME
+#define PET_NOME "Corvo"
+#endif
+#ifndef PET_TAMANHO
+#define PET_TAMANHO 120
+#endif
+#ifndef PET_NEURONIOS
+#define PET_NEURONIOS 470
+#endif
+#ifndef PET_SEMENTE
+#define PET_SEMENTE 20270101u
+#endif
+#ifndef PET_TEMPERAMENTO
+#define PET_TEMPERAMENTO 55
+#endif
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#else
+#define _POSIX_C_SOURCE 200809L
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <dlfcn.h>
+#include <time.h>
+#endif
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <ctype.h>
+
+#define PI_D 3.14159265358979323846
+#define MAX_PLATAFORMAS 64
+#define CANAIS 8
+#define EMOCOES 8
+#define SINAPSES_POR_NEURONIO 6
+
+typedef struct { int x, y, w, h; } Retangulo;
+typedef struct { int x, y; } Ponto;
+
+/* Canais de entrada da rede (o que o mundo faz com ele). */
+enum { CAN_CARINHO, CAN_CUTUCADA, CAN_ARREMESSO, CAN_TEDIO,
+       CAN_TRABALHO, CAN_CURSOR, CAN_CASTIGO, CAN_BOLINHA };
+/* Motores de emocao (o que a rede devolve). */
+enum { EMO_FELIZ, EMO_CONTENTE, EMO_CURIOSO, EMO_BRAVO,
+       EMO_TRISTE, EMO_ASSUSTADO, EMO_DORMINDO, EMO_OBSERVANDO };
+/* Modos de comportamento por cima da emocao. */
+enum { MODO_NORMAL, MODO_DORMINDO, MODO_PROTESTO, MODO_TRISTE,
+       MODO_CASTIGO, MODO_NOTEBOOK };
+/* Alvos de desenho / janelas extras. */
+enum { ALVO_PET, ALVO_BOLINHA, ALVO_PLACA, ALVO_MENU };
+/* Acoes do menu (botao direito e bandeja). */
+enum { MENU_CUTUCAR = 1, MENU_CARINHO, MENU_BOLINHA, MENU_NOTEBOOK,
+       MENU_TRAVESSURA, MENU_DORMIR, MENU_CANTINHO, MENU_TRAVESSURAS_LIGA,
+       MENU_TAMANHO, MENU_ESCONDER, MENU_FECHAR };
+
+static const char *MENU_ROTULOS[] = {
+    "", "Cutucar", "Fazer carinho", "Pedir bolinha", "Trabalhar no notebook",
+    "Fazer uma travessura", "Dormir / acordar", "Cantinho do castigo",
+    "Travessuras: ligar/desligar", "Tamanho: alternar",
+    "Esconder / mostrar", "Fechar"
+};
+#define MENU_TOTAL 11
+
+/* Frases proprias do corvo (escritas para ele, em portugues).
+   Se o programa Aprumo declarou frases (Pet.com_frases), elas
+   viram as frases de travessura do pet gerado. */
+#ifdef PET_QUANTIDADE_FRASES
+#define FRASES_TRAVESSURA PET_FRASES
+#define N_FRASES_TRAVESSURA PET_QUANTIDADE_FRASES
+#else
+static const char *FRASES_TRAVESSURA[] = {
+    "Guardei um brilho.\nNão conto onde.",
+    "O vento pediu licença.\nEu deixei, sou educado.",
+    "Contei seus cliques.\nPerdi a conta de propósito.",
+    "Hoje eu vigio.\nAmanhã eu apronto.",
+    "Um corvo parado\nesta so ensaiando voo.",
+    "Dois olhos, zero corpo.\nÉ o conceito.",
+    "Se eu piscar devagar,\né estratégia.",
+    "O telhado é meu.\nO resto, negociamos."
+};
+#endif
+static const char *FRASES_CARINHO[] = {
+    "Assim. Exatamente assim.",
+    "Registrado: você presta.",
+    "Pode continuar.\nEu permito."
+};
+static const char *FRASES_TRABALHO[] = {
+    "Trabalhando junto.\nEu vigio o cursor.",
+    "Código bom é código\ncom corvo olhando.",
+    "Se travar, eu encaro\no problema."
+};
+#ifndef PET_QUANTIDADE_FRASES
+#define N_FRASES_TRAVESSURA 8
+#endif
+#define N_FRASES_CARINHO 3
+#define N_FRASES_TRABALHO 3
+
+/* ---------------- estado global do pet ---------------- */
+static struct {
+    double x, y;              /* canto da janela, em coordenadas da tela */
+    double vx, vy;
+    double angulo, vel_angular;
+    int tamanho;              /* px, configuravel */
+    int tela_w, tela_h;
+    int modo;
+    int emocao;
+    int virado;               /* 1 olha p/ direita, -1 p/ esquerda */
+    int no_chao;
+    int arrastando;
+    int escondido;
+    int sair;
+    int teste;                /* --teste: tempos acelerados */
+    double escala_tempo;
+    double energia;           /* 0..100 */
+    double frustracao;        /* 0..100 */
+    double tedio;             /* 0..100 */
+    double carinho_recente;   /* segundos restantes de olhos ^^ */
+    double susto;             /* segundos restantes de assustado */
+    double ultimo_contato;    /* segundos desde a ultima interacao */
+    double tempo_bravo;       /* bravo continuo -> protesto */
+    double timer_modo;        /* protesto / castigo / tristeza */
+    double timer_travessura;  /* contagem ate a proxima travessura */
+    double postit_restante;   /* post-it visivel */
+    const char *postit_texto;
+    int travessuras_ligadas;
+    int notebook_manual;
+    int trabalhando;          /* processo de trabalho em primeiro plano */
+    int cursor_x, cursor_y;
+    long ocioso_ms;
+    double relogio;           /* segundos desde o inicio */
+    double salvar_em;         /* proximo salvamento periodico */
+    double plataformas_em;    /* proxima leitura de geometria */
+    double ambiente_em;       /* proxima leitura de processo/ocioso */
+    Retangulo plataformas[MAX_PLATAFORMAS];
+    int n_plataformas;
+    /* bolinha */
+    int bolinha_ativa;
+    double bola_x, bola_y, bola_vx, bola_vy;
+    /* placa do cantinho */
+    int placa_ativa;
+    int placa_x, placa_y;
+    /* contadores persistidos */
+    long n_carinhos, n_cutucadas, n_travessuras, n_fugas;
+    int desligado;            /* panico gravado na memoria */
+} pet;
+
+static int canvas_w(void) { return pet.tamanho * 22 / 10; }
+static int canvas_h(void) { return pet.tamanho * 19 / 10; }
+static int pes_y(void) { return (int)pet.y + canvas_h() - 6; }
+static int centro_x(void) { return (int)pet.x + canvas_w() / 2; }
+
+/* ---------------- gerador aleatorio proprio (xorshift) ---------------- */
+static unsigned int rng_estado = PET_SEMENTE;
+static unsigned int rng_next(void) {
+    unsigned int x = rng_estado ? rng_estado : 2463534242u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    rng_estado = x;
+    return x;
+}
+static double rng_uniforme(void) { return (rng_next() >> 8) / 16777216.0; }
+static double rng_faixa(double a, double b) { return a + (b - a) * rng_uniforme(); }
+static int rng_inteiro(int n) { return n > 0 ? (int)(rng_next() % (unsigned)n) : 0; }
+static double limitar(double v, double a, double b) {
+    return v < a ? a : (v > b ? b : v);
+}
+
+/* ---------------- rede neural pulsada (LIF) ----------------
+ * Neuronios de integracao-e-disparo com vazamento (leaky integrate-and-fire).
+ * Entrada: 8 canais. Saida: 8 motores de emocao. Meio: recorrencia esparsa
+ * deterministica (semente + temperamento). Aprendizado hebbiano simples:
+ * pre disparou pouco antes do pos -> sinapse reforca; recompensa (carinho)
+ * amplifica, consequencia (castigo/cutucada) enfraquece. A matriz canal x
+ * emocao abaixo e o resumo persistido dos pesos (vai para a memoria). */
+static struct {
+    int n;
+    double *v;                /* potencial de membrana */
+    double *ultimo_disparo;   /* instante do ultimo spike */
+    int *refratario;          /* quadros restantes de refratariedade */
+    int *alvo;                /* sinapses: n * SINAPSES_POR_NEURONIO */
+    float *peso;              /* peso de cada sinapse */
+    double canal[CANAIS];     /* corrente de entrada por canal (decai) */
+    double motor[EMOCOES];    /* taxa suavizada de disparo por emocao */
+    double matriz[CANAIS][EMOCOES]; /* resumo aprendido canal -> emocao */
+    double recompensa;        /* sinal recente: + carinho, - consequencia */
+} rede;
+
+static int neuronio_tipo(int i) { /* 0 entrada, 1 oculto, 2 motor */
+    int corte1 = rede.n * 40 / 100, corte2 = rede.n * 80 / 100;
+    return i < corte1 ? 0 : (i < corte2 ? 1 : 2);
+}
+static int neuronio_canal(int i) { return i % CANAIS; }
+static int neuronio_emocao(int i) { return i % EMOCOES; }
+
+static void rede_iniciar(void) {
+    int i, s;
+    rede.n = PET_NEURONIOS > 32 ? PET_NEURONIOS : 32;
+    rede.v = (double *)calloc((size_t)rede.n, sizeof(double));
+    rede.ultimo_disparo = (double *)calloc((size_t)rede.n, sizeof(double));
+    rede.refratario = (int *)calloc((size_t)rede.n, sizeof(int));
+    rede.alvo = (int *)malloc(sizeof(int) * (size_t)rede.n * SINAPSES_POR_NEURONIO);
+    rede.peso = (float *)malloc(sizeof(float) * (size_t)rede.n * SINAPSES_POR_NEURONIO);
+    for (i = 0; i < rede.n; i++) {
+        rede.ultimo_disparo[i] = -10.0;
+        for (s = 0; s < SINAPSES_POR_NEURONIO; s++) {
+            unsigned int h = (unsigned)(i * 2654435761u) ^
+                             (unsigned)(s * 40503u) ^ PET_SEMENTE ^
+                             (unsigned)(PET_TEMPERAMENTO * 97);
+            h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+            rede.alvo[i * SINAPSES_POR_NEURONIO + s] = (int)(h % (unsigned)rede.n);
+            rede.peso[i * SINAPSES_POR_NEURONIO + s] =
+                (float)(0.05 + 0.20 * ((h >> 8) % 1000) / 1000.0);
+        }
+    }
+    /* Vies inicial modesto; o aprendizado mexe daqui para frente. */
+    rede.matriz[CAN_CARINHO][EMO_FELIZ] = 0.6;
+    rede.matriz[CAN_CARINHO][EMO_CONTENTE] = 0.4;
+    rede.matriz[CAN_CUTUCADA][EMO_BRAVO] = 0.5;
+    rede.matriz[CAN_ARREMESSO][EMO_ASSUSTADO] = 0.5;
+    rede.matriz[CAN_TEDIO][EMO_CURIOSO] = 0.4;
+    rede.matriz[CAN_TRABALHO][EMO_OBSERVANDO] = 0.4;
+    rede.matriz[CAN_CURSOR][EMO_OBSERVANDO] = 0.5;
+    rede.matriz[CAN_CASTIGO][EMO_TRISTE] = 0.4;
+    rede.matriz[CAN_BOLINHA][EMO_CURIOSO] = 0.5;
+    rede.matriz[CAN_BOLINHA][EMO_FELIZ] = 0.3;
+}
+
+static void rede_estimular(int canal, double forca) {
+    if (canal >= 0 && canal < CANAIS)
+        rede.canal[canal] = limitar(rede.canal[canal] + forca, 0.0, 3.0);
+}
+
+/* Recompensa/consequencia: reforca ou enfraquece o caminho canal->emocao. */
+static void rede_aprender(int canal, int emocao, double delta) {
+    if (canal < 0 || canal >= CANAIS || emocao < 0 || emocao >= EMOCOES) return;
+    rede.matriz[canal][emocao] =
+        limitar(rede.matriz[canal][emocao] + delta, -1.0, 2.0);
+    rede.recompensa = limitar(rede.recompensa + delta * 4.0, -1.0, 1.0);
+}
+
+static void rede_passo(double dt) {
+    int i, s, c, e;
+    double decaimento = exp(-dt / 0.35); /* vazamento da membrana */
+    for (c = 0; c < CANAIS; c++) rede.canal[c] *= exp(-dt / 1.2);
+    rede.recompensa *= exp(-dt / 2.0);
+    for (e = 0; e < EMOCOES; e++) rede.motor[e] *= exp(-dt / 1.5);
+
+    for (i = 0; i < rede.n; i++) {
+        double corrente = 0.0;
+        int tipo = neuronio_tipo(i);
+        if (rede.refratario[i] > 0) { rede.refratario[i]--; continue; }
+        if (tipo == 0) {
+            corrente += rede.canal[neuronio_canal(i)] * 1.4;
+        } else if (tipo == 2) {
+            e = neuronio_emocao(i);
+            for (c = 0; c < CANAIS; c++)
+                corrente += rede.canal[c] * rede.matriz[c][e] * 0.55;
+        }
+        corrente += 0.012 * PET_TEMPERAMENTO / 100.0; /* ruido de fundo */
+        rede.v[i] = rede.v[i] * decaimento + corrente * dt * 6.0;
+        if (rede.v[i] >= 1.0) { /* disparou */
+            rede.v[i] = 0.0;
+            rede.refratario[i] = 2;
+            rede.ultimo_disparo[i] = pet.relogio;
+            if (tipo == 2) rede.motor[neuronio_emocao(i)] += 0.08;
+            /* Propaga pelas sinapses de saida. */
+            for (s = 0; s < SINAPSES_POR_NEURONIO; s++) {
+                int t = rede.alvo[i * SINAPSES_POR_NEURONIO + s];
+                if (rede.refratario[t] == 0)
+                    rede.v[t] += rede.peso[i * SINAPSES_POR_NEURONIO + s] * 0.35;
+            }
+            /* Hebbiano: quem disparou logo antes de mim ganha forca
+             * (mais ainda sob recompensa, menos sob consequencia). */
+            {
+                int j;
+                double taxa = 0.004 * (1.0 + rede.recompensa);
+                for (j = 0; j < rede.n; j++) {
+                    double atraso = pet.relogio - rede.ultimo_disparo[j];
+                    if (j == i || atraso < 0.0 || atraso > 0.08) continue;
+                    for (s = 0; s < SINAPSES_POR_NEURONIO; s++) {
+                        if (rede.alvo[j * SINAPSES_POR_NEURONIO + s] == i) {
+                            float *p = &rede.peso[j * SINAPSES_POR_NEURONIO + s];
+                            *p = (float)limitar(*p + taxa, 0.0, 0.9);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static int rede_emocao_dominante(void) {
+    int e, melhor = EMO_CONTENTE;
+    double maior = -1e9;
+    for (e = 0; e < EMOCOES; e++) {
+        if (rede.motor[e] > maior) { maior = rede.motor[e]; melhor = e; }
+    }
+    return maior > 0.02 ? melhor : EMO_CONTENTE;
+}
+
+/* ---------------- memoria local persistente ---------------- */
+static char caminho_memoria[1024] = "";
+
+static void memoria_definir_caminho(const char *exe_dir) {
+    const char *env = getenv("CORVO_PET_MEMORIA");
+    FILE *f;
+    if (env && env[0]) {
+        strncpy(caminho_memoria, env, sizeof(caminho_memoria) - 1);
+        return;
+    }
+    if (exe_dir && exe_dir[0]) {
+        snprintf(caminho_memoria, sizeof(caminho_memoria),
+                 "%s/corvo-pet-memoria.txt", exe_dir);
+        f = fopen(caminho_memoria, "a");
+        if (f) { fclose(f); return; }
+    }
+    /* Pasta de dados do usuario como reserva. */
+#ifdef _WIN32
+    {
+        const char *appdata = getenv("APPDATA");
+        snprintf(caminho_memoria, sizeof(caminho_memoria),
+                 "%s\\corvo-pet-memoria.txt", appdata ? appdata : ".");
+    }
+#else
+    {
+        const char *home = getenv("HOME");
+        snprintf(caminho_memoria, sizeof(caminho_memoria),
+                 "%s/.local/share/corvo-pet-memoria.txt", home ? home : ".");
+    }
+#endif
+}
+
+static void memoria_salvar(void) {
+    FILE *f;
+    int c, e;
+    if (!caminho_memoria[0]) return;
+#ifndef _WIN32
+    { /* garante a pasta de dados, se for o caminho de reserva */
+        char pasta[1024]; char *barra;
+        strncpy(pasta, caminho_memoria, sizeof(pasta) - 1);
+        pasta[sizeof(pasta) - 1] = 0;
+        barra = strrchr(pasta, '/');
+        if (barra) { *barra = 0; mkdir(pasta, 0755); }
+    }
+#endif
+    f = fopen(caminho_memoria, "w");
+    if (!f) return;
+    fprintf(f, "# Memoria do %s (local, nada sai da maquina)\n", PET_NOME);
+    fprintf(f, "desligado=%d\n", pet.desligado);
+    fprintf(f, "tamanho=%d\n", pet.tamanho);
+    fprintf(f, "travessuras=%d\n", pet.travessuras_ligadas);
+    fprintf(f, "energia=%.1f\n", pet.energia);
+    fprintf(f, "posicao_x=%d\nposicao_y=%d\n", (int)pet.x, (int)pet.y);
+    fprintf(f, "carinhos=%ld\ncutucadas=%ld\ntravessuras_feitas=%ld\nfugas=%ld\n",
+            pet.n_carinhos, pet.n_cutucadas, pet.n_travessuras, pet.n_fugas);
+    fprintf(f, "# pesos resumidos canal x emocao (aprendizado hebbiano)\n");
+    for (c = 0; c < CANAIS; c++) {
+        fprintf(f, "pesos_%d=", c);
+        for (e = 0; e < EMOCOES; e++)
+            fprintf(f, "%.3f%s", rede.matriz[c][e], e + 1 < EMOCOES ? "," : "\n");
+    }
+    fclose(f);
+}
+
+static void memoria_carregar(void) {
+    FILE *f;
+    char linha[1024];
+    if (!caminho_memoria[0]) return;
+    f = fopen(caminho_memoria, "r");
+    if (!f) return;
+    while (fgets(linha, sizeof(linha), f)) {
+        char *igual = strchr(linha, '=');
+        const char *valor;
+        if (!igual) continue;
+        *igual = 0; valor = igual + 1;
+        if (!strcmp(linha, "desligado")) pet.desligado = atoi(valor);
+        else if (!strcmp(linha, "tamanho")) {
+            int t = atoi(valor);
+            if (t >= 60 && t <= 260) pet.tamanho = t;
+        }
+        else if (!strcmp(linha, "travessuras")) pet.travessuras_ligadas = atoi(valor);
+        else if (!strcmp(linha, "energia")) pet.energia = limitar(atof(valor), 0, 100);
+        else if (!strcmp(linha, "posicao_x")) pet.x = atof(valor);
+        else if (!strcmp(linha, "posicao_y")) pet.y = atof(valor);
+        else if (!strcmp(linha, "carinhos")) pet.n_carinhos = atol(valor);
+        else if (!strcmp(linha, "cutucadas")) pet.n_cutucadas = atol(valor);
+        else if (!strcmp(linha, "travessuras_feitas")) pet.n_travessuras = atol(valor);
+        else if (!strcmp(linha, "fugas")) pet.n_fugas = atol(valor);
+        else if (!strncmp(linha, "pesos_", 6)) {
+            int c = atoi(linha + 6), e;
+            const char *p = valor;
+            if (c < 0 || c >= CANAIS) continue;
+            for (e = 0; e < EMOCOES && p && *p; e++) {
+                rede.matriz[c][e] = limitar(strtod(p, (char **)&p), -1.0, 2.0);
+                if (*p == ',') p++;
+            }
+        }
+    }
+    fclose(f);
+}
+
+/* ---------------- interface da plataforma (backend) ---------------- */
+static int  plat_iniciar(void);            /* janela, bandeja/hotkey, trava unica */
+static void plat_encerrar(void);
+static void plat_processar_eventos(void);  /* nao bloqueante */
+static long plat_agora_ms(void);
+static void plat_dormir_ms(int ms);
+static void plat_mover_pet(int x, int y);
+static void plat_redimensionar_pet(int w, int h);
+static void plat_cursor(int *x, int *y);
+static long plat_ocioso_ms(void);
+static void plat_processo_frente(char *buf, int n); /* so o nome, nunca titulo */
+static int  plat_plataformas(Retangulo *out, int max); /* so geometria */
+static void plat_alvo(int alvo);           /* escolhe a janela de desenho */
+static void plat_comecar_desenho(void);
+static void plat_terminar_desenho(void);   /* apresenta (double buffer) */
+static void plat_cor(int r, int g, int b);
+static void plat_retangulo(int x, int y, int w, int h);
+static void plat_elipse(int x, int y, int w, int h);
+static void plat_linha(int x1, int y1, int x2, int y2, int largura);
+static void plat_poligono(Ponto *pts, int n);
+static void plat_texto(int x, int y, const char *texto); /* aceita \n */
+static void plat_forma_comecar(void);      /* mascara/regiao do corvo */
+static void plat_forma_elipse(int x, int y, int w, int h);
+static void plat_forma_retangulo(int x, int y, int w, int h);
+static void plat_forma_terminar(void);
+static void plat_extra_mostrar(int alvo, int mostrar, int w, int h);
+static void plat_extra_mover(int alvo, int x, int y);
+static void plat_menu_mostrar(int x, int y);
+static void plat_esconder(int esconder);   /* Win32: some p/ bandeja; X11: mini telinha */
+
+/* Chamadas do backend para o comportamento. */
+static void pet_mouse_descer(int rx, int ry, int botao);
+static void pet_mouse_subir(int rx, int ry, int botao);
+static void pet_mouse_mover(int rx, int ry);
+static void pet_rodinha(int direcao);
+static void pet_extra_mouse(int alvo, int rx, int ry, int botao, int desceu);
+static void pet_menu_acao(int acao);
+static void pet_panico(void);
+static void pet_fechar(void);
+
+/* ---------------- interacoes (compartilhadas) ---------------- */
+static void mostrar_postit(const char *texto, double segundos) {
+    pet.postit_texto = texto;
+    pet.postit_restante = segundos;
+}
+
+static void fazer_carinho(int pelo_menu) {
+    pet.n_carinhos++;
+    pet.ultimo_contato = 0;
+    pet.carinho_recente = 1.6;
+    pet.frustracao = limitar(pet.frustracao - 25, 0, 100);
+    pet.tedio = limitar(pet.tedio - 30, 0, 100);
+    rede_estimular(CAN_CARINHO, 2.2);
+    rede_aprender(CAN_CARINHO, EMO_FELIZ, 0.05); /* carinho reforca */
+    if (pet.modo == MODO_CASTIGO) { /* carinho perdoa: sai do cantinho */
+        pet.modo = MODO_NORMAL;
+        mostrar_postit("Perdoado?\nVou fingir que aprendi.", 4.0);
+    } else if (pet.modo == MODO_PROTESTO || pet.modo == MODO_TRISTE) {
+        pet.modo = MODO_NORMAL;
+        pet.tempo_bravo = 0;
+        mostrar_postit(FRASES_CARINHO[rng_inteiro(N_FRASES_CARINHO)], 3.5);
+    } else if (pelo_menu && rng_uniforme() < 0.5) {
+        mostrar_postit(FRASES_CARINHO[rng_inteiro(N_FRASES_CARINHO)], 3.5);
+    }
+    if (pet.modo == MODO_DORMINDO) pet.modo = MODO_NORMAL;
+}
+
+static void cutucar(void) {
+    pet.n_cutucadas++;
+    pet.ultimo_contato = 0;
+    pet.frustracao = limitar(pet.frustracao + 12 + PET_TEMPERAMENTO * 0.1, 0, 100);
+    pet.susto = 0.5;
+    if (pet.no_chao && pet.modo != MODO_CASTIGO) {
+        pet.vy = -260; pet.vx += rng_faixa(-90, 90); pet.no_chao = 0;
+    }
+    rede_estimular(CAN_CUTUCADA, 2.0);
+    rede_aprender(CAN_CUTUCADA, EMO_BRAVO, 0.03);
+    rede_aprender(CAN_TEDIO, EMO_CURIOSO, -0.01); /* consequencia enfraquece */
+    if (pet.modo == MODO_DORMINDO) { pet.modo = MODO_NORMAL; pet.susto = 1.0; }
+}
+
+static void fazer_travessura(void) {
+    pet.n_travessuras++;
+    pet.tedio = limitar(pet.tedio - 45, 0, 100);
+    rede_estimular(CAN_TEDIO, 1.2);
+    mostrar_postit(FRASES_TRAVESSURA[rng_inteiro(N_FRASES_TRAVESSURA)], 7.0);
+    if (pet.no_chao) { pet.vy = -200; pet.no_chao = 0; }
+}
+
+static void pedir_bolinha(void) {
+    pet.bolinha_ativa = 1;
+    pet.bola_x = centro_x() + pet.virado * (pet.tamanho * 2);
+    pet.bola_y = 40;
+    pet.bola_vx = rng_faixa(-60, 60); pet.bola_vy = 0;
+    plat_extra_mostrar(ALVO_BOLINHA, 1, 36, 36);
+    rede_estimular(CAN_BOLINHA, 2.0);
+    pet.ultimo_contato = 0;
+}
+
+static void alternar_placa(void) {
+    pet.placa_ativa = !pet.placa_ativa;
+    if (pet.placa_ativa) {
+        pet.placa_x = pet.tela_w - 150;
+        pet.placa_y = pet.tela_h - 110;
+        plat_extra_mostrar(ALVO_PLACA, 1, 124, 84);
+        plat_extra_mover(ALVO_PLACA, pet.placa_x, pet.placa_y);
+        mostrar_postit("Placa posta.\nNão me arraste até lá.", 4.0);
+    } else {
+        plat_extra_mostrar(ALVO_PLACA, 0, 124, 84);
+        if (pet.modo == MODO_CASTIGO) pet.modo = MODO_NORMAL;
+    }
+}
+
+static void pet_menu_acao(int acao) {
+    pet.ultimo_contato = 0;
+    switch (acao) {
+    case MENU_CUTUCAR: cutucar(); break;
+    case MENU_CARINHO: fazer_carinho(1); break;
+    case MENU_BOLINHA: pedir_bolinha(); break;
+    case MENU_NOTEBOOK:
+        pet.notebook_manual = !pet.notebook_manual;
+        if (pet.notebook_manual)
+            mostrar_postit(FRASES_TRABALHO[rng_inteiro(N_FRASES_TRABALHO)], 4.0);
+        break;
+    case MENU_TRAVESSURA: fazer_travessura(); break;
+    case MENU_DORMIR:
+        if (pet.modo == MODO_DORMINDO) { pet.modo = MODO_NORMAL; pet.energia = limitar(pet.energia + 20, 0, 100); }
+        else pet.modo = MODO_DORMINDO;
+        break;
+    case MENU_CANTINHO: alternar_placa(); break;
+    case MENU_TRAVESSURAS_LIGA:
+        pet.travessuras_ligadas = !pet.travessuras_ligadas;
+        mostrar_postit(pet.travessuras_ligadas ? "Travessuras liberadas.\nSegura essa." :
+                                                 "Travessuras pausadas.\nEu espero.", 3.5);
+        memoria_salvar();
+        break;
+    case MENU_TAMANHO:
+        pet.tamanho = pet.tamanho < 105 ? 120 : (pet.tamanho < 140 ? 155 : 90);
+        plat_redimensionar_pet(canvas_w(), canvas_h());
+        memoria_salvar();
+        break;
+    case MENU_ESCONDER:
+        pet.escondido = !pet.escondido;
+        plat_esconder(pet.escondido);
+        break;
+    case MENU_FECHAR: pet_fechar(); break;
+    default: break;
+    }
+}
+
+static void pet_panico(void) { /* Ctrl+Alt+Shift+B: desliga e grava */
+    pet.desligado = 1;
+    memoria_salvar();
+    pet.sair = 1;
+}
+static void pet_fechar(void) {
+    memoria_salvar();
+    pet.sair = 1;
+}
+
+/* ---------------- mouse: arrastar, arremessar, cutucar, carinho -------- */
+static struct {
+    int desceu_x, desceu_y;
+    long desceu_ms;
+    int ultimo_x, ultimo_y;
+    long ultimo_ms;
+    double vel_x, vel_y;      /* velocidade do arrasto (px/s) */
+    int arrasto_dx, arrasto_dy;
+    /* carinho: va-e-vem do cursor sobre a cabeca */
+    int direcao_anterior;
+    int inversoes;
+    long inversao_ms;
+    int ultimo_cursor_x;
+} mouse;
+
+static void pet_mouse_descer(int rx, int ry, int botao) {
+    if (pet.escondido) { /* mini telinha do X11 / clique restaura */
+        pet.escondido = 0; plat_esconder(0); return;
+    }
+    if (botao == 3) { plat_menu_mostrar(rx, ry); return; }
+    if (botao != 1) return;
+    if (pet.modo == MODO_DORMINDO) { /* clique acorda */
+        pet.modo = MODO_NORMAL; pet.susto = 0.8; pet.ultimo_contato = 0;
+        rede_estimular(CAN_CUTUCADA, 0.8);
+        return;
+    }
+    pet.arrastando = 1;
+    pet.no_chao = 0;
+    mouse.desceu_x = mouse.ultimo_x = rx;
+    mouse.desceu_y = mouse.ultimo_y = ry;
+    mouse.desceu_ms = mouse.ultimo_ms = plat_agora_ms();
+    mouse.vel_x = mouse.vel_y = 0;
+    mouse.arrasto_dx = rx - (int)pet.x;
+    mouse.arrasto_dy = ry - (int)pet.y;
+    pet.vx = pet.vy = 0;
+    pet.ultimo_contato = 0;
+}
+
+static void pet_mouse_mover(int rx, int ry) {
+    long agora = plat_agora_ms();
+    if (pet.arrastando) {
+        double dt;
+        if (rx == mouse.ultimo_x && ry == mouse.ultimo_y) return;
+        dt = (agora - mouse.ultimo_ms) / 1000.0;
+        if (dt > 0.001) {
+            mouse.vel_x = 0.6 * mouse.vel_x + 0.4 * (rx - mouse.ultimo_x) / dt;
+            mouse.vel_y = 0.6 * mouse.vel_y + 0.4 * (ry - mouse.ultimo_y) / dt;
+        }
+        pet.x = rx - mouse.arrasto_dx;
+        pet.y = ry - mouse.arrasto_dy;
+        mouse.ultimo_x = rx; mouse.ultimo_y = ry; mouse.ultimo_ms = agora;
+        plat_mover_pet((int)pet.x, (int)pet.y);
+        return;
+    }
+    /* Carinho: passar o mouse de um lado a outro sobre ele. */
+    {
+        int cx = centro_x(), topo = (int)pet.y + canvas_h() / 3;
+        int sobre = rx > cx - pet.tamanho / 2 && rx < cx + pet.tamanho / 2 &&
+                    ry > topo - pet.tamanho / 2 && ry < topo + pet.tamanho / 2;
+        int dx = rx - mouse.ultimo_cursor_x;
+        if (sobre && (dx > 6 || dx < -6)) {
+            int direcao = dx > 0 ? 1 : -1;
+            if (mouse.direcao_anterior != 0 && direcao != mouse.direcao_anterior) {
+                if (agora - mouse.inversao_ms > 1400) mouse.inversoes = 0;
+                mouse.inversoes++;
+                mouse.inversao_ms = agora;
+                if (mouse.inversoes >= 2) {
+                    mouse.inversoes = 0;
+                    fazer_carinho(0); /* olhos ^^ e aprende */
+                }
+            }
+            mouse.direcao_anterior = direcao;
+        }
+        mouse.ultimo_cursor_x = rx;
+    }
+}
+
+static void pet_mouse_subir(int rx, int ry, int botao) {
+    long duracao;
+    int distancia;
+    (void)rx; (void)ry;
+    if (botao != 1 || !pet.arrastando) return;
+    pet.arrastando = 0;
+    duracao = plat_agora_ms() - mouse.desceu_ms;
+    distancia = abs(rx - mouse.desceu_x) + abs(ry - mouse.desceu_y);
+    if (duracao < 260 && distancia < 8) { cutucar(); return; } /* clique rapido */
+    /* Arrastou ate a placa do cantinho? Castigo com timer. */
+    if (pet.placa_ativa &&
+        centro_x() > pet.placa_x - 30 && centro_x() < pet.placa_x + 154 &&
+        pes_y() > pet.placa_y - 40 && pes_y() < pet.placa_y + 124) {
+        pet.modo = MODO_CASTIGO;
+        pet.timer_modo = pet.teste ? 6.0 : 30.0;
+        pet.vx = pet.vy = 0;
+        rede_estimular(CAN_CASTIGO, 2.4);
+        rede_aprender(CAN_TEDIO, EMO_CURIOSO, -0.04);
+        mostrar_postit("Castigo? Logo eu,\nso tenho olhos.", 4.0);
+        return;
+    }
+    /* Soltou rapido: arremesso com a velocidade do arrasto. */
+    pet.vx = limitar(mouse.vel_x, -1400, 1400);
+    pet.vy = limitar(mouse.vel_y, -1400, 1400);
+    if (fabs(pet.vx) + fabs(pet.vy) > 650) {
+        pet.susto = 1.2;
+        pet.frustracao = limitar(pet.frustracao + 10, 0, 100);
+        pet.vel_angular = pet.vx / 220.0;
+        rede_estimular(CAN_ARREMESSO, 2.4);
+        rede_aprender(CAN_ARREMESSO, EMO_ASSUSTADO, 0.03);
+    }
+}
+
+static void pet_rodinha(int direcao) { /* rodinha gira o corvo */
+    pet.vel_angular += direcao * 2.4;
+    pet.ultimo_contato = 0;
+    rede_estimular(CAN_CUTUCADA, 0.7);
+}
+
+static void pet_extra_mouse(int alvo, int rx, int ry, int botao, int desceu) {
+    static int placa_dx, placa_dy, placa_arrastando;
+    if (alvo == ALVO_BOLINHA && desceu == 1 && botao == 1) {
+        pet.bola_vx = rng_faixa(-420, 420);
+        pet.bola_vy = -520;
+        rede_estimular(CAN_BOLINHA, 1.6);
+    }
+    if (alvo == ALVO_PLACA) {
+        if (desceu == 1 && botao == 1) {
+            placa_arrastando = 1;
+            placa_dx = rx - pet.placa_x; placa_dy = ry - pet.placa_y;
+        } else if (!desceu) placa_arrastando = 0;
+        else if (placa_arrastando) {
+            pet.placa_x = rx - placa_dx; pet.placa_y = ry - placa_dy;
+            plat_extra_mover(ALVO_PLACA, pet.placa_x, pet.placa_y);
+        }
+    }
+    if (alvo == ALVO_MENU && desceu) {
+        /* O backend X11 traduz o clique em acao; aqui so fecha se fora. */
+        (void)rx; (void)ry; (void)botao;
+    }
+}
+
+/* ---------------- ambiente com privacidade ---------------- */
+static int nome_eh_trabalho(const char *nome) {
+    static const char *lista[] = {
+        "code", "devenv", "pycharm", "claude", "codex", "terminal",
+        "gnome-terminal", "konsole", "cmd", "powershell", "windowsterminal",
+        "idea", "webstorm", "sublime", "vim", "nvim", "emacs", NULL
+    };
+    char baixo[128];
+    int i;
+    size_t k;
+    if (!nome || !nome[0]) return 0;
+    for (k = 0; k < sizeof(baixo) - 1 && nome[k]; k++)
+        baixo[k] = (char)tolower((unsigned char)nome[k]);
+    baixo[k] = 0;
+    for (i = 0; lista[i]; i++)
+        if (strstr(baixo, lista[i])) return 1;
+    return 0;
+}
+
+static void ambiente_atualizar(void) {
+    char processo[128];
+    plat_cursor(&pet.cursor_x, &pet.cursor_y);
+    pet.ocioso_ms = plat_ocioso_ms();
+    plat_processo_frente(processo, sizeof(processo)); /* so o nome */
+    pet.trabalhando = nome_eh_trabalho(processo);
+    if (pet.trabalhando) rede_estimular(CAN_TRABALHO, 0.5);
+}
+
+/* ---------------- fisica e comportamento ---------------- */
+static void fisica_passo(double dt) {
+    int chao = pet.tela_h - 4;
+    int pes_antes = pes_y();
+    int i;
+    if (pet.arrastando || pet.escondido) return;
+    if (pet.modo == MODO_PROTESTO || pet.modo == MODO_CASTIGO ||
+        pet.modo == MODO_NOTEBOOK || pet.modo == MODO_DORMINDO) {
+        pet.vx *= exp(-dt * 6.0);
+        if (!pet.no_chao) pet.vy += 1800.0 * dt; /* ainda cai ate pousar */
+    } else {
+        pet.vy += 1800.0 * dt; /* gravidade */
+    }
+    pet.x += pet.vx * dt;
+    pet.y += pet.vy * dt;
+    /* Paredes da tela: quica. */
+    if (pet.x < -canvas_w() / 4) { pet.x = -canvas_w() / 4; pet.vx = fabs(pet.vx) * 0.6; }
+    if (pet.x > pet.tela_w - canvas_w() * 3 / 4) {
+        pet.x = pet.tela_w - canvas_w() * 3 / 4; pet.vx = -fabs(pet.vx) * 0.6;
+    }
+    if (pet.y < -canvas_h() / 3) { pet.y = -canvas_h() / 3; pet.vy = fabs(pet.vy) * 0.5; }
+    pet.no_chao = 0;
+    /* Pouso nas barras de titulo (topos das janelas). */
+    if (pet.vy >= 0) {
+        for (i = 0; i < pet.n_plataformas; i++) {
+            Retangulo *r = &pet.plataformas[i];
+            int cx = centro_x();
+            if (cx > r->x + 6 && cx < r->x + r->w - 6 &&
+                pes_antes <= r->y + 4 && pes_y() >= r->y) {
+                pet.y = r->y - (canvas_h() - 6);
+                if (pet.vy > 520) pet.vy = -pet.vy * 0.38; /* quique */
+                else { pet.vy = 0; pet.no_chao = 1; }
+                break;
+            }
+        }
+    }
+    /* Chao da tela. */
+    if (pes_y() >= chao) {
+        pet.y = chao - (canvas_h() - 6);
+        if (pet.vy > 520) { pet.vy = -pet.vy * 0.42; pet.susto = limitar(pet.susto + 0.3, 0, 1.5); }
+        else { pet.vy = 0; pet.no_chao = 1; }
+    }
+    if (pet.no_chao) {
+        pet.vx *= exp(-dt * 3.5); /* atrito */
+        if (fabs(pet.vx) < 4) pet.vx = 0;
+        /* Endireita depois de girar. */
+        pet.vel_angular *= exp(-dt * 2.5);
+        pet.angulo += (0 - pet.angulo) * (1 - exp(-dt * 4.0));
+        if (fabs(pet.angulo) < 0.01) pet.angulo = 0;
+    } else {
+        pet.angulo += pet.vel_angular * dt;
+        pet.vel_angular *= exp(-dt * 0.4);
+    }
+    if (pet.vx > 12) pet.virado = 1;
+    else if (pet.vx < -12) pet.virado = -1;
+    plat_mover_pet((int)pet.x, (int)pet.y);
+}
+
+static void bolinha_passo(double dt) {
+    int chao = pet.tela_h - 36;
+    if (!pet.bolinha_ativa) return;
+    pet.bola_vy += 1500.0 * dt;
+    pet.bola_x += pet.bola_vx * dt;
+    pet.bola_y += pet.bola_vy * dt;
+    if (pet.bola_x < 0) { pet.bola_x = 0; pet.bola_vx = fabs(pet.bola_vx) * 0.75; }
+    if (pet.bola_x > pet.tela_w - 36) {
+        pet.bola_x = pet.tela_w - 36; pet.bola_vx = -fabs(pet.bola_vx) * 0.75;
+    }
+    if (pet.bola_y >= chao) {
+        pet.bola_y = chao;
+        pet.bola_vy = pet.bola_vy > 240 ? -pet.bola_vy * 0.62 : 0;
+        pet.bola_vx *= exp(-dt * 1.2);
+    }
+    plat_extra_mover(ALVO_BOLINHA, (int)pet.bola_x, (int)pet.bola_y);
+    /* Ele persegue e chuta. */
+    if (pet.modo == MODO_NORMAL && !pet.arrastando) {
+        double alvo = pet.bola_x + 18 - centro_x();
+        rede_estimular(CAN_BOLINHA, 0.25);
+        if (fabs(alvo) > 26) {
+            pet.vx = limitar(alvo * 2.2, -330, 330);
+            pet.virado = alvo > 0 ? 1 : -1;
+            if (pet.no_chao && fabs(alvo) > 190 && rng_uniforme() < dt * 1.6) {
+                pet.vy = -430; pet.no_chao = 0; /* pulinho de perseguicao */
+            }
+        } else if (fabs(pet.bola_y + 36 - pes_y()) < 70) {
+            pet.bola_vx = pet.virado * rng_faixa(320, 560); /* chute! */
+            pet.bola_vy = rng_faixa(-560, -380);
+            pet.energia = limitar(pet.energia - 0.4, 0, 100);
+            rede_estimular(CAN_BOLINHA, 1.4);
+            rede_aprender(CAN_BOLINHA, EMO_FELIZ, 0.02);
+        }
+    }
+}
+
+static void comportamento_passo(double dt) {
+    double esc = pet.escala_tempo;
+    pet.relogio += dt;
+    pet.ultimo_contato += dt;
+    if (pet.carinho_recente > 0) pet.carinho_recente -= dt;
+    if (pet.susto > 0) pet.susto -= dt;
+    if (pet.postit_restante > 0) pet.postit_restante -= dt;
+
+    /* Energia e sono. */
+    if (pet.modo == MODO_DORMINDO) {
+        pet.energia = limitar(pet.energia + dt * 2.2 * esc, 0, 100);
+        rede_estimular(CAN_TEDIO, 0.1);
+        if (pet.energia >= 99) pet.modo = MODO_NORMAL; /* acordou sozinho */
+    } else {
+        pet.energia = limitar(pet.energia - dt * 0.16 * esc *
+                              (pet.bolinha_ativa ? 1.7 : 1.0), 0, 100);
+        if (pet.energia <= 12 && pet.modo == MODO_NORMAL) {
+            pet.modo = MODO_DORMINDO;
+            mostrar_postit("Bateria de corvo\nacabou. Zzz.", 4.0);
+        }
+    }
+
+    /* Tedio: ocioso e ignorado alimentam travessura/tristeza. */
+    pet.tedio = limitar(pet.tedio + dt * esc *
+                         (pet.ocioso_ms > 60000 ? 0.55 : 0.22), 0, 100);
+    if (pet.tedio > 45) rede_estimular(CAN_TEDIO, dt * 1.4);
+    {
+        int dx = pet.cursor_x - centro_x();
+        int dy = pet.cursor_y - ((int)pet.y + canvas_h() / 2);
+        if (dx * dx + dy * dy < 220 * 220) rede_estimular(CAN_CURSOR, dt * 2.0);
+    }
+
+    /* Notebook: trabalho em primeiro plano ou pedido no menu. */
+    if (pet.modo == MODO_NORMAL && (pet.trabalhando || pet.notebook_manual) &&
+        pet.no_chao && !pet.bolinha_ativa) {
+        pet.modo = MODO_NOTEBOOK;
+        if (rng_uniforme() < 0.4)
+            mostrar_postit(FRASES_TRABALHO[rng_inteiro(N_FRASES_TRABALHO)], 4.5);
+    } else if (pet.modo == MODO_NOTEBOOK && !pet.trabalhando && !pet.notebook_manual) {
+        pet.modo = MODO_NORMAL;
+    }
+
+    /* Bravo prolongado vira protesto (cartaz, greve de costas). */
+    if (pet.frustracao > 72 && pet.modo == MODO_NORMAL) pet.tempo_bravo += dt * esc;
+    else pet.tempo_bravo = limitar(pet.tempo_bravo - dt, 0, 60);
+    if (pet.tempo_bravo > 9 && pet.modo == MODO_NORMAL) {
+        pet.modo = MODO_PROTESTO;
+        pet.timer_modo = pet.teste ? 8.0 : 26.0;
+        pet.vx = 0;
+    }
+    if (pet.modo == MODO_PROTESTO) {
+        pet.timer_modo -= dt * esc;
+        rede_estimular(CAN_CUTUCADA, dt * 0.8);
+        if (pet.timer_modo <= 0) {
+            pet.modo = MODO_NORMAL;
+            pet.frustracao = 35; pet.tempo_bravo = 0;
+            mostrar_postit("Greve encerrada.\nVenci pelo cansaço.", 4.0);
+        }
+    }
+
+    /* Ignorado por muito tempo: tristeza no cantinho com bilhete. */
+    if (pet.modo == MODO_NORMAL && pet.ultimo_contato > (pet.teste ? 25 : 900)) {
+        pet.modo = MODO_TRISTE;
+        pet.timer_modo = pet.teste ? 10.0 : 240.0;
+        mostrar_postit("Fui para o cantinho.\nAssinado: eu.", 8.0);
+    }
+    if (pet.modo == MODO_TRISTE) {
+        double alvo = 30.0 - pet.x; /* cantinho esquerdo do chao */
+        if (pet.no_chao && fabs(alvo) > 8) pet.vx = limitar(alvo, -90, 90);
+        pet.timer_modo -= dt * esc;
+        rede_estimular(CAN_CASTIGO, dt * 0.5);
+        if (pet.timer_modo <= 0) { pet.modo = MODO_NORMAL; pet.ultimo_contato = 0; }
+    }
+
+    /* Castigo: timer, fuga se a frustracao estourar. */
+    if (pet.modo == MODO_CASTIGO) {
+        pet.timer_modo -= dt * esc;
+        pet.frustracao = limitar(pet.frustracao + dt * esc * 1.1, 0, 100);
+        rede_estimular(CAN_CASTIGO, dt * 1.2);
+        if (pet.frustracao > 88 && rng_uniforme() < dt * esc * 0.25) {
+            pet.modo = MODO_NORMAL;      /* fugiu do cantinho */
+            pet.n_fugas++;
+            pet.vx = -520; pet.vy = -460; pet.no_chao = 0;
+            pet.frustracao = 55;
+            mostrar_postit("Liberdade!\nO cantinho que me perdoe.", 4.0);
+        } else if (pet.timer_modo <= 0) {
+            pet.modo = MODO_NORMAL;
+            mostrar_postit("Castigo cumprido.\nReincidência provável.", 4.0);
+        }
+    }
+
+    /* Travessuras pela rede: tedio + curiosidade + temperamento. */
+    pet.timer_travessura -= dt * esc;
+    if (pet.travessuras_ligadas && pet.modo == MODO_NORMAL &&
+        pet.timer_travessura <= 0) {
+        double vontade = pet.tedio * 0.6 +
+                         rede.motor[EMO_CURIOSO] * 130.0 +
+                         PET_TEMPERAMENTO * 0.35;
+        if (vontade > 52) fazer_travessura();
+        pet.timer_travessura = rng_faixa(14, 40) *
+                               (1.25 - PET_TEMPERAMENTO / 200.0);
+    }
+
+    /* Passeio e pulinhos quando livre e entediado/curioso. */
+    if (pet.modo == MODO_NORMAL && pet.no_chao && !pet.bolinha_ativa &&
+        !pet.arrastando) {
+        if (rng_uniforme() < dt * esc * 0.10) {
+            pet.vx = rng_faixa(-170, 170);
+            if (rng_uniforme() < 0.35) { pet.vy = -rng_faixa(260, 430); pet.no_chao = 0; }
+        }
+        /* Cursor perto: observa e as vezes se aproxima. */
+        if (rede.motor[EMO_CURIOSO] > 0.25 &&
+            abs(pet.cursor_x - centro_x()) > 90 &&
+            abs(pet.cursor_x - centro_x()) < 340 &&
+            rng_uniforme() < dt * 0.5) {
+            pet.vx = (pet.cursor_x > centro_x() ? 1 : -1) * 120;
+        }
+    }
+
+    /* Emocao exibida: modo manda, rede decide o resto. */
+    if (pet.modo == MODO_DORMINDO) pet.emocao = EMO_DORMINDO;
+    else if (pet.modo == MODO_PROTESTO) pet.emocao = EMO_BRAVO;
+    else if (pet.modo == MODO_TRISTE || pet.modo == MODO_CASTIGO) pet.emocao = EMO_TRISTE;
+    else if (pet.modo == MODO_NOTEBOOK) pet.emocao = EMO_OBSERVANDO;
+    else if (pet.carinho_recente > 0) pet.emocao = EMO_FELIZ;
+    else if (pet.susto > 0) pet.emocao = EMO_ASSUSTADO;
+    else if (pet.frustracao > 65) pet.emocao = EMO_BRAVO;
+    else pet.emocao = rede_emocao_dominante();
+
+    /* Leituras periodicas do ambiente (baratas, sem conteudo). */
+    if (pet.relogio >= pet.plataformas_em) {
+        pet.n_plataformas = plat_plataformas(pet.plataformas, MAX_PLATAFORMAS);
+        pet.plataformas_em = pet.relogio + 1.0;
+    }
+    if (pet.relogio >= pet.ambiente_em) {
+        ambiente_atualizar();
+        pet.ambiente_em = pet.relogio + 0.7;
+    }
+    if (pet.relogio >= pet.salvar_em) {
+        memoria_salvar();
+        pet.salvar_em = pet.relogio + 20.0;
+    }
+}
+
+/* ---------------- desenho da carinha (tudo por codigo) ----------------
+ * So a carinha, igual ao conceito original: uma telinha arredondada
+ * preto/dourado com dois olhos expressivos - sem corpo inteiro, sem
+ * bico, asa, cauda ou pernas. Expressao mora nos olhos: sobrancelha,
+ * palpebra, pupila que segue o cursor e piscada. Formas sao poligonos
+ * transformados (giro da rodinha/arremesso funciona). Preto puro nunca
+ * entra: no Windows ele e a cor transparente da janela. */
+static double desenho_cx, desenho_cy, desenho_cos, desenho_sen;
+static Ponto transformar(double lx, double ly) {
+    Ponto p;
+    p.x = (int)(desenho_cx + lx * desenho_cos - ly * desenho_sen);
+    p.y = (int)(desenho_cy + lx * desenho_sen + ly * desenho_cos);
+    return p;
+}
+static void elipse_girada(double cx, double cy, double rx, double ry) {
+    Ponto pts[28];
+    int i;
+    for (i = 0; i < 28; i++) {
+        double a = i * 2.0 * PI_D / 28.0;
+        pts[i] = transformar(cx + rx * cos(a), cy + ry * sin(a));
+    }
+    plat_poligono(pts, 28);
+}
+static void poligono_local(double *xy, int n) {
+    Ponto pts[16];
+    int i;
+    if (n > 16) n = 16;
+    for (i = 0; i < n; i++) pts[i] = transformar(xy[i * 2], xy[i * 2 + 1]);
+    plat_poligono(pts, n);
+}
+static void linha_local(double x1, double y1, double x2, double y2, int larg) {
+    Ponto a = transformar(x1, y1), b = transformar(x2, y2);
+    plat_linha(a.x, a.y, b.x, b.y, larg);
+}
+/* Retangulo arredondado centrado (a telinha), poligono convexo. */
+static void telinha_local(double cx, double cy, double w, double h, double r) {
+    Ponto pts[20];
+    int i, k = 0;
+    double cantos[4][3] = { /* centro do arco, angulo inicial */
+        { cx + w / 2 - r, cy - h / 2 + r, -PI_D / 2 },
+        { cx + w / 2 - r, cy + h / 2 - r, 0 },
+        { cx - w / 2 + r, cy + h / 2 - r, PI_D / 2 },
+        { cx - w / 2 + r, cy - h / 2 + r, PI_D }
+    };
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    for (i = 0; i < 4; i++) {
+        int j;
+        for (j = 0; j < 5; j++) {
+            double a = cantos[i][2] + j * (PI_D / 2) / 4.0;
+            pts[k++] = transformar(cantos[i][0] + r * cos(a),
+                                   cantos[i][1] + r * sin(a));
+        }
+    }
+    plat_poligono(pts, k);
+}
+/* Arco de olho fechado, em segmentos de linha. */
+static void arco_local(double cx, double cy, double rx, double ry,
+                       double a0, double a1, int larg) {
+    int i;
+    for (i = 0; i < 14; i++) {
+        double p0 = a0 + (a1 - a0) * i / 14.0;
+        double p1 = a0 + (a1 - a0) * (i + 1) / 14.0;
+        linha_local(cx + rx * cos(p0), cy + ry * sin(p0),
+                    cx + rx * cos(p1), cy + ry * sin(p1), larg);
+    }
+}
+
+/* Geometria da carinha: largura/altura da telinha e onde ela pousa
+ * (base no chao da janela; no notebook ela sobe e espia por cima). */
+static double carinha_largura(void) { return pet.tamanho * 1.30; }
+static double carinha_altura(void) { return pet.tamanho * 1.00; }
+static double carinha_topo(void) {
+    double topo = canvas_h() - 6 - carinha_altura();
+    if (pet.modo == MODO_NOTEBOOK) topo -= pet.tamanho * 0.44;
+    return topo;
+}
+
+/* Um olho expressivo; lado -1 esquerdo, +1 direito. */
+static void desenhar_olho(int lado, double t, double u) {
+    double ex = lado * t * 0.27;
+    double ey = -t * 0.03;
+    int fechado_feliz = pet.carinho_recente > 0 ||
+                        pet.emocao == EMO_FELIZ;
+    int fechado_sono = pet.emocao == EMO_DORMINDO ||
+                       pet.modo == MODO_DORMINDO;
+    double abertura = 1.0, rx, ry, fase;
+    if (pet.emocao == EMO_TRISTE) { ey += t * 0.03; abertura = 0.62; }
+    if (pet.emocao == EMO_BRAVO) abertura = 0.58;
+    if (pet.emocao == EMO_CONTENTE) abertura = 0.86;
+    if (pet.emocao == EMO_OBSERVANDO) abertura = 0.95;
+    if (pet.emocao == EMO_ASSUSTADO) { ey -= t * 0.02; abertura = 1.18; }
+    if (pet.emocao == EMO_CURIOSO)
+        abertura = (lado == pet.virado) ? 1.10 : 0.86;
+    /* Piscada periodica curta, fora dos olhos ja fechados. */
+    fase = fmod(pet.relogio, 3.9);
+    if (fase < 0.11 && !fechado_feliz && !fechado_sono) abertura *= 0.12;
+    rx = t * 0.135 * (pet.emocao == EMO_ASSUSTADO ? 1.12 : 1.0);
+    ry = t * 0.175 * abertura;
+
+    if (fechado_feliz) { /* ^^ de carinho/feliz */
+        plat_cor(240, 188, 72);
+        arco_local(ex, ey + t * 0.03, t * 0.13, t * 0.11,
+                   PI_D, 2.0 * PI_D, (int)(5 * u) + 1);
+        return;
+    }
+    if (fechado_sono) { /* curva mansa de sono */
+        plat_cor(178, 146, 86);
+        arco_local(ex, ey - t * 0.01, t * 0.12, t * 0.06,
+                   0.15 * PI_D, 0.85 * PI_D, (int)(4 * u) + 1);
+        return;
+    }
+    /* Brilho, iris dourada, pupila que segue o cursor, reflexo. */
+    plat_cor(76, 56, 20);
+    elipse_girada(ex, ey, rx * 1.20, ry * 1.14 + 2 * u);
+    plat_cor(238, 182, 58);
+    elipse_girada(ex, ey, rx, ry);
+    plat_cor(198, 140, 44);
+    elipse_girada(ex, ey + ry * 0.30, rx * 0.80, ry * 0.66);
+    {
+        double px = limitar((pet.cursor_x - centro_x()) / 300.0, -1, 1) *
+                    t * 0.040;
+        double py = limitar((pet.cursor_y - (int)pet.y -
+                             (int)desenho_cy) / 300.0, -1, 1) * t * 0.045;
+        double pupila = t * 0.052;
+        if (pet.emocao == EMO_ASSUSTADO) pupila = t * 0.033;
+        if (pet.emocao == EMO_CURIOSO) pupila = t * 0.058;
+        if (pet.emocao == EMO_BRAVO) pupila = t * 0.044;
+        if (pet.emocao == EMO_TRISTE) { px *= 0.3; py = t * 0.040; }
+        plat_cor(14, 11, 16);
+        elipse_girada(ex + px, ey + py, pupila, pupila * 1.28);
+        plat_cor(255, 248, 224);
+        elipse_girada(ex + px - pupila * 0.38, ey + py - pupila * 0.55,
+                      pupila * 0.34, pupila * 0.34);
+    }
+    /* Palpebra serena/pesada por cima do olho. */
+    if (pet.emocao == EMO_CONTENTE || pet.emocao == EMO_TRISTE ||
+        pet.emocao == EMO_BRAVO) {
+        plat_cor(16, 20, 34);
+        elipse_girada(ex, ey - ry * 1.08, rx * 1.10, ry * 0.48);
+    }
+    /* Sobrancelha: a emocao mora aqui tambem. */
+    {
+        double dentro_x = ex - lado * t * 0.13; /* lado do nariz */
+        double fora_x = ex + lado * t * 0.13;
+        double by = ey - t * 0.27;
+        int larg = (int)(4 * u) + 1;
+        plat_cor(226, 188, 104);
+        if (pet.emocao == EMO_BRAVO) /* dentro baixo, fora alto */
+            linha_local(dentro_x, by + t * 0.06, fora_x, by - t * 0.045, larg);
+        else if (pet.emocao == EMO_TRISTE) /* dentro alto, fora baixo */
+            linha_local(dentro_x, by - t * 0.05, fora_x, by + t * 0.05, larg);
+        else if (pet.emocao == EMO_ASSUSTADO)
+            arco_local(ex, by - t * 0.02, t * 0.13, t * 0.045,
+                       1.1 * PI_D, 1.9 * PI_D, larg);
+        else if (pet.emocao == EMO_CURIOSO) {
+            double sobe = (lado == pet.virado) ? t * 0.055 : 0;
+            linha_local(dentro_x, by - sobe, fora_x, by - sobe - t * 0.02, larg);
+        } else { /* contente/observando: traco discreto */
+            plat_cor(140, 116, 70);
+            linha_local(dentro_x, by, fora_x, by - t * 0.012,
+                        (int)(3 * u) + 1);
+        }
+    }
+}
+
+static void desenhar_carinha(void) {
+    double t = pet.tamanho;
+    double u = t / 120.0;                 /* unidade de escala */
+    double lw = carinha_largura(), lh = carinha_altura();
+    double r = t * 0.19;
+    double respiro = sin(pet.relogio * 2.2) * 1.6 * u;
+    double inclinacao = pet.angulo;
+    int i, lado;
+    if (pet.emocao == EMO_CURIOSO) inclinacao += pet.virado * 0.05;
+    if (pet.emocao == EMO_TRISTE) inclinacao -= pet.virado * 0.03;
+    if (pet.modo == MODO_DORMINDO)
+        inclinacao += sin(pet.relogio * 1.1) * 0.03;
+    if (pet.modo == MODO_NOTEBOOK)
+        respiro += sin(pet.relogio * 14.0) * 0.8 * u; /* digitando */
+
+    desenho_cx = canvas_w() / 2.0 +
+                 (pet.emocao == EMO_CURIOSO ? pet.virado * t * 0.02 : 0);
+    desenho_cy = carinha_topo() + lh / 2.0 + respiro;
+    desenho_cos = cos(inclinacao);
+    desenho_sen = sin(inclinacao);
+
+    /* Casca da telinha: aro dourado, corpo negro, tela funda. */
+    plat_cor(150, 108, 32);
+    telinha_local(0, 0, lw, lh, r);
+    plat_cor(25, 25, 39);
+    telinha_local(0, 0, lw - 6 * u, lh - 6 * u, r - 3 * u);
+    plat_cor(54, 56, 80);
+    telinha_local(0, -1 * u, lw - 14 * u, lh - 14 * u, r - 7 * u);
+    plat_cor(12, 15, 27);
+    telinha_local(0, 0, lw - 20 * u, lh - 20 * u, r - 10 * u);
+    /* Reflexo diagonal e linhas de tela, atras dos olhos. */
+    plat_cor(20, 25, 42);
+    {
+        double reflexo[] = { -lw / 2 + 20 * u, -lh / 2 + 16 * u,
+                             -lw * 0.04, -lh / 2 + 16 * u,
+                             -lw * 0.30, lh / 2 - 18 * u,
+                             -lw / 2 + 20 * u, lh / 2 - 18 * u };
+        poligono_local(reflexo, 4);
+    }
+    plat_cor(19, 23, 39);
+    for (i = -2; i <= 2; i++)
+        linha_local(-lw / 2 + 26 * u, i * t * 0.16,
+                    lw / 2 - 26 * u, i * t * 0.16, 1);
+    /* Parafusos da casca. */
+    plat_cor(198, 152, 66);
+    for (i = 0; i < 4; i++) {
+        double sx = (i % 2 ? 1 : -1) * (lw / 2 - 11 * u);
+        double sy = (i < 2 ? -1 : 1) * (lh / 2 - 11 * u);
+        elipse_girada(sx, sy, 2.6 * u, 2.6 * u);
+    }
+    /* Os dois olhos. */
+    for (lado = -1; lado <= 1; lado += 2) desenhar_olho(lado, t, u);
+    /* Luzinha de estado na moldura de baixo. */
+    if (pet.modo == MODO_DORMINDO) plat_cor(96, 116, 176);
+    else if (pet.emocao == EMO_BRAVO) plat_cor(214, 74, 62);
+    else if (pet.emocao == EMO_FELIZ) plat_cor(126, 224, 154);
+    else plat_cor(238, 182, 58);
+    {
+        double pulso = 3.1 * u + sin(pet.relogio * 3.0) * 0.5 * u;
+        elipse_girada(0, lh / 2 - 11 * u, pulso, pulso);
+    }
+    if (pet.modo == MODO_DORMINDO) {
+        plat_cor(150, 170, 220);
+        plat_texto(canvas_w() / 2 + (int)(lw / 2) - 48,
+                   (int)carinha_topo() + 8 +
+                   (int)(sin(pet.relogio * 1.4) * 3),
+                   "Z z z");
+    }
+}
+
+/* Extras desenhados na mesma janela: post-it, cartaz, notebook, bilhete. */
+static void desenhar_extras(void) {
+    int t = pet.tamanho;
+    if (pet.postit_restante > 0 && pet.postit_texto &&
+        pet.modo != MODO_TRISTE) {
+        int w = 168, h = 74, x = 6, y = 6;
+        plat_cor(250, 226, 130); plat_retangulo(x, y, w, h);
+        plat_cor(226, 196, 92);  plat_retangulo(x, y + h - 10, w, 10);
+        plat_cor(70, 58, 30);
+        plat_texto(x + 10, y + 12, pet.postit_texto);
+        plat_cor(190, 60, 50); plat_elipse(x + w / 2 - 5, y + 3, 10, 10); /* alfinete */
+    }
+    if (pet.modo == MODO_PROTESTO) { /* cartaz proprio da greve */
+        int w = 150, h = 66, x = canvas_w() - w - 4, y = 8;
+        plat_cor(120, 84, 48);
+        plat_retangulo(x + w - 21, y + h, 6, (int)carinha_topo() - y - h);
+        plat_cor(246, 240, 226); plat_retangulo(x, y, w, h);
+        plat_cor(160, 40, 40); plat_retangulo(x, y, w, 8);
+        plat_cor(40, 36, 34);
+        plat_texto(x + 12, y + 14, "GREVE DE PISCADAS\nExijo carinho\ne respeito.");
+    }
+    if (pet.modo == MODO_TRISTE) { /* bilhete no lugar do post-it */
+        int w = 168, h = 58, x = 6, y = 6;
+        plat_cor(238, 240, 246); plat_retangulo(x, y, w, h);
+        plat_cor(90, 100, 130); plat_retangulo(x, y, w, 6);
+        plat_cor(52, 58, 78);
+        plat_texto(x + 10, y + 12, "Volta logo.\nO cantinho é frio.");
+    }
+    if (pet.modo == MODO_NOTEBOOK) { /* senta atras do notebook e trabalha */
+        int w = t * 11 / 10, h = t * 7 / 10;
+        int x = canvas_w() / 2 - w / 2, y = canvas_h() - h - 8;
+        plat_cor(34, 38, 52); plat_retangulo(x, y, w, h);          /* tampa */
+        plat_cor(16, 22, 34); plat_retangulo(x + 7, y + 7, w - 14, h - 14);
+        plat_cor(96, 200, 150);                                     /* codigo */
+        {
+            int i;
+            for (i = 0; i < 5; i++) {
+                int largura = (w - 40) * (40 + (int)(30 * sin(pet.relogio * 3 + i * 1.7))) / 100;
+                if (largura < 12) largura = 12;
+                plat_retangulo(x + 14 + (i % 2) * 12, y + 14 + i * (h - 28) / 5,
+                               largura, 4);
+            }
+        }
+        plat_cor(25, 25, 39); /* adesivo da carinha na tampa */
+        plat_retangulo(x + w - 34, y + h - 28, 26, 20);
+        plat_cor(238, 182, 58);
+        plat_elipse(x + w - 30, y + h - 22, 6, 8);
+        plat_elipse(x + w - 19, y + h - 22, 6, 8);
+        plat_cor(52, 58, 76); plat_retangulo(x - 8, y + h, w + 16, 9); /* base */
+    }
+    if (pet.modo == MODO_CASTIGO) {
+        plat_cor(25, 25, 39);
+        plat_retangulo(canvas_w() / 2 - 86, 8, 172, 24);
+        plat_cor(150, 108, 32);
+        plat_retangulo(canvas_w() / 2 - 86, 8, 172, 3);
+        plat_cor(226, 188, 104);
+        plat_texto(canvas_w() / 2 - 74, 13, "pensando nas piscadas...");
+    }
+}
+
+static void desenhar_bolinha(void) {
+    plat_alvo(ALVO_BOLINHA);
+    plat_comecar_desenho();
+    plat_cor(198, 52, 58); plat_elipse(1, 1, 34, 34);
+    plat_cor(246, 240, 226); plat_elipse(6, 12, 24, 10);
+    plat_cor(255, 220, 210); plat_elipse(8, 6, 9, 7);
+    plat_terminar_desenho();
+}
+
+static void desenhar_placa(void) {
+    plat_alvo(ALVO_PLACA);
+    plat_comecar_desenho();
+    plat_cor(110, 78, 44); plat_retangulo(56, 52, 10, 32);       /* poste */
+    plat_cor(246, 238, 220); plat_retangulo(2, 2, 120, 56);      /* placa */
+    plat_cor(160, 40, 40); plat_retangulo(2, 2, 120, 7);
+    plat_cor(44, 38, 32);
+    plat_texto(14, 14, "CANTINHO\npensar nas piscadas");
+    plat_terminar_desenho();
+}
+
+/* Mascara/regiao: o formato da telinha (+ extras visiveis). */
+static void atualizar_forma(void) {
+    int t = pet.tamanho;
+    int cx = canvas_w() / 2;
+    int lw = (int)carinha_largura(), lh = (int)carinha_altura();
+    int topo = (int)carinha_topo();
+    plat_forma_comecar();
+    if (pet.escondido) { /* X11 sem bandeja: mini telinha clicavel */
+        plat_forma_retangulo(cx - 26, canvas_h() - 44, 52, 38);
+        plat_forma_terminar();
+        return;
+    }
+    /* Retangulos cruzados + elipses nos cantos = telinha arredondada. */
+    plat_forma_retangulo(cx - lw / 2, topo + t * 19 / 100,
+                         lw, lh - t * 38 / 100);
+    plat_forma_retangulo(cx - lw / 2 + t * 19 / 100, topo,
+                         lw - t * 38 / 100, lh);
+    plat_forma_elipse(cx - lw / 2, topo, t * 38 / 100, t * 38 / 100);
+    plat_forma_elipse(cx + lw / 2 - t * 38 / 100, topo,
+                      t * 38 / 100, t * 38 / 100);
+    plat_forma_elipse(cx - lw / 2, topo + lh - t * 38 / 100,
+                      t * 38 / 100, t * 38 / 100);
+    plat_forma_elipse(cx + lw / 2 - t * 38 / 100, topo + lh - t * 38 / 100,
+                      t * 38 / 100, t * 38 / 100);
+    if (pet.postit_restante > 0 && pet.modo != MODO_TRISTE)
+        plat_forma_retangulo(6, 6, 168, 74);
+    if (pet.modo == MODO_PROTESTO)
+        plat_forma_retangulo(canvas_w() - 154, 8, 150, topo - 8);
+    if (pet.modo == MODO_TRISTE)
+        plat_forma_retangulo(6, 6, 168, 58);
+    if (pet.modo == MODO_NOTEBOOK)
+        plat_forma_retangulo(canvas_w() / 2 - t * 62 / 100,
+                             canvas_h() - t * 78 / 100, t * 124 / 100, t * 78 / 100);
+    if (pet.modo == MODO_CASTIGO)
+        plat_forma_retangulo(canvas_w() / 2 - 86, 8, 172, 24);
+    plat_forma_terminar();
+}
+
+static void desenhar_quadro(void) {
+    plat_alvo(ALVO_PET);
+    plat_comecar_desenho();
+    if (pet.escondido) { /* mini telinha de dois olhos (X11) */
+        int cx = canvas_w() / 2, topo = canvas_h() - 44;
+        plat_cor(150, 108, 32); plat_retangulo(cx - 26, topo, 52, 38);
+        plat_cor(25, 25, 39);   plat_retangulo(cx - 24, topo + 2, 48, 34);
+        plat_cor(12, 15, 27);   plat_retangulo(cx - 20, topo + 6, 40, 26);
+        plat_cor(238, 182, 58);
+        plat_elipse(cx - 15, topo + 12, 9, 13);
+        plat_elipse(cx + 6, topo + 12, 9, 13);
+        plat_cor(14, 11, 16);
+        plat_elipse(cx - 12, topo + 16, 4, 5);
+        plat_elipse(cx + 9, topo + 16, 4, 5);
+    } else {
+        desenhar_carinha();
+        desenhar_extras();
+    }
+    plat_terminar_desenho();
+    atualizar_forma();
+    if (pet.bolinha_ativa) desenhar_bolinha();
+    if (pet.placa_ativa) desenhar_placa();
+}
+
+/* ---------------- laco principal comum ---------------- */
+static int pet_executar(int argc, char **argv, const char *exe_dir) {
+    int i, religar = 0;
+    long anterior;
+    memset(&pet, 0, sizeof(pet));
+    pet.tamanho = PET_TAMANHO;
+    pet.energia = 85;
+    pet.virado = 1;
+    pet.travessuras_ligadas = 1;
+    pet.escala_tempo = 1.0;
+    pet.timer_travessura = 18.0;
+    pet.x = -999; pet.y = -999; /* sem memoria: nasce caindo do centro */
+    for (i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--teste")) { pet.teste = 1; pet.escala_tempo = 18.0; }
+        else if (!strcmp(argv[i], "--religar")) religar = 1;
+    }
+    rng_estado = PET_SEMENTE ^ (unsigned)(plat_agora_ms() & 0xffff);
+    rede_iniciar();
+    memoria_definir_caminho(exe_dir);
+    memoria_carregar();
+    if (pet.desligado && !religar) {
+        fprintf(stderr, "%s desligado pelo panico. Use --religar ou apague %s\n",
+                PET_NOME, caminho_memoria);
+        return 3;
+    }
+    if (religar) { pet.desligado = 0; memoria_salvar(); }
+    if (!plat_iniciar()) {
+        fprintf(stderr, "%s: outra copia ja esta rodando (ou sem tela).\n", PET_NOME);
+        return 2;
+    }
+    /* Posicao inicial: memoria, senao centro caindo ate pousar. */
+    if (pet.x <= 0 || pet.x > pet.tela_w - 40) pet.x = pet.tela_w / 2 - canvas_w() / 2;
+    if (pet.y < 0 || pet.y > pet.tela_h - 40) pet.y = 60;
+    plat_mover_pet((int)pet.x, (int)pet.y);
+    pet.n_plataformas = plat_plataformas(pet.plataformas, MAX_PLATAFORMAS);
+    ambiente_atualizar();
+    mostrar_postit("Cheguei. Sou o Corvo.\nBotão direito: menu.", 6.0);
+    anterior = plat_agora_ms();
+    while (!pet.sair) {
+        long agora = plat_agora_ms();
+        double dt = (agora - anterior) / 1000.0;
+        anterior = agora;
+        if (dt > 0.05) dt = 0.05;       /* passo limitado */
+        if (dt <= 0) dt = 0.001;
+        plat_processar_eventos();
+        if (pet.sair) break;
+        rede_passo(dt);
+        comportamento_passo(dt);
+        fisica_passo(dt);
+        bolinha_passo(dt);
+        desenhar_quadro();
+        /* ~30-60fps acordado; CPU baixa dormindo/ocioso/escondido. */
+        if (pet.modo == MODO_DORMINDO || pet.escondido) plat_dormir_ms(160);
+        else if (pet.ocioso_ms > 120000 && pet.no_chao) plat_dormir_ms(90);
+        else plat_dormir_ms(22);
+    }
+    memoria_salvar();
+    plat_encerrar();
+    return 0;
+}
+
+/* ============================================================================
+ * BACKEND LINUX / X11
+ * Sem bandeja real neste backend (bandeja X11 exigiria protocolo de tray do
+ * gerenciador, fora do escopo): nomeado aqui de proposito. O menu do pet
+ * (botao direito) cobre tudo; "esconder" vira uma mini telinha clicavel
+ * que restaura, em vez de sumir sem volta.
+ * ========================================================================== */
+#ifndef _WIN32
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
+#include <X11/extensions/shape.h>
+
+static Display *x_disp = NULL;
+static Window x_janela[4];
+static Pixmap x_buffer[4];
+static int x_largura[4], x_altura[4];
+static GC x_gc = NULL;
+static int x_alvo = ALVO_PET;
+static XFontSet x_fonte = NULL;
+static Pixmap x_mascara = 0;
+static GC x_gc_mascara = NULL;
+static int x_menu_visivel = 0, x_menu_x = 0, x_menu_y = 0, x_menu_realce = -1;
+static int x_trava_fd = -1;
+static unsigned long x_cor_atual = 0;
+
+static long plat_agora_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+}
+static void plat_dormir_ms(int ms) {
+    struct timespec ts;
+    ts.tv_sec = ms / 1000; ts.tv_nsec = (long)(ms % 1000) * 1000000L;
+    nanosleep(&ts, NULL);
+    if (x_disp) XFlush(x_disp);
+}
+
+static unsigned long x_pixel(int r, int g, int b) {
+    /* Visual TrueColor 24 bits e o caso comum; senao aloca na paleta. */
+    Visual *vis = DefaultVisual(x_disp, DefaultScreen(x_disp));
+    if (vis->class == TrueColor && DefaultDepth(x_disp, DefaultScreen(x_disp)) >= 24) {
+        return ((unsigned long)(r & 0xff) << 16) |
+               ((unsigned long)(g & 0xff) << 8) | (unsigned long)(b & 0xff);
+    }
+    {
+        XColor cor;
+        cor.red = (unsigned short)(r * 257);
+        cor.green = (unsigned short)(g * 257);
+        cor.blue = (unsigned short)(b * 257);
+        cor.flags = DoRed | DoGreen | DoBlue;
+        if (XAllocColor(x_disp, DefaultColormap(x_disp, DefaultScreen(x_disp)), &cor))
+            return cor.pixel;
+        return BlackPixel(x_disp, DefaultScreen(x_disp));
+    }
+}
+
+static void x_criar_buffer(int alvo, int w, int h) {
+    int tela = DefaultScreen(x_disp);
+    if (x_buffer[alvo]) XFreePixmap(x_disp, x_buffer[alvo]);
+    x_buffer[alvo] = XCreatePixmap(x_disp, x_janela[alvo], (unsigned)w,
+                                   (unsigned)h, (unsigned)DefaultDepth(x_disp, tela));
+    x_largura[alvo] = w; x_altura[alvo] = h;
+}
+
+static Window x_criar_janela(int w, int h, int eventos) {
+    int tela = DefaultScreen(x_disp);
+    XSetWindowAttributes atr;
+    Window janela;
+    memset(&atr, 0, sizeof(atr));
+    atr.override_redirect = True;         /* sem moldura, fora do gerenciador */
+    atr.background_pixel = BlackPixel(x_disp, tela);
+    atr.event_mask = eventos;
+    janela = XCreateWindow(x_disp, RootWindow(x_disp, tela), 0, 0,
+                           (unsigned)w, (unsigned)h, 0,
+                           CopyFromParent, InputOutput, CopyFromParent,
+                           CWOverrideRedirect | CWBackPixel | CWEventMask, &atr);
+    /* Sempre no topo onde o gerenciador respeita; raise periodico reforca. */
+    {
+        Atom estado = XInternAtom(x_disp, "_NET_WM_STATE", False);
+        Atom acima = XInternAtom(x_disp, "_NET_WM_STATE_ABOVE", False);
+        XChangeProperty(x_disp, janela, estado, XA_ATOM, 32,
+                        PropModeReplace, (unsigned char *)&acima, 1);
+    }
+    return janela;
+}
+
+static int plat_iniciar(void) {
+    int tela;
+    char trava[1100];
+    /* Uma copia por vez: trava de arquivo ao lado da memoria. */
+    snprintf(trava, sizeof(trava), "%s.lock", caminho_memoria);
+    x_trava_fd = open(trava, O_CREAT | O_RDWR, 0644);
+    if (x_trava_fd >= 0 && flock(x_trava_fd, LOCK_EX | LOCK_NB) != 0) {
+        close(x_trava_fd); x_trava_fd = -1;
+        return 0;
+    }
+    x_disp = XOpenDisplay(NULL);
+    if (!x_disp) return 0;
+    tela = DefaultScreen(x_disp);
+    pet.tela_w = DisplayWidth(x_disp, tela);
+    pet.tela_h = DisplayHeight(x_disp, tela);
+    x_gc = XCreateGC(x_disp, RootWindow(x_disp, tela), 0, NULL);
+    {
+        char **faltando = NULL; int n_faltando = 0; char *padrao = NULL;
+        x_fonte = XCreateFontSet(x_disp,
+            "-*-*-medium-r-normal--14-*-*-*-*-*-*-*", &faltando, &n_faltando, &padrao);
+        if (faltando) XFreeStringList(faltando);
+    }
+    x_janela[ALVO_PET] = x_criar_janela(canvas_w(), canvas_h(),
+        ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
+        KeyPressMask | ExposureMask);
+    x_janela[ALVO_BOLINHA] = x_criar_janela(36, 36,
+        ButtonPressMask | ButtonReleaseMask | ExposureMask);
+    x_janela[ALVO_PLACA] = x_criar_janela(124, 84,
+        ButtonPressMask | ButtonReleaseMask | PointerMotionMask | ExposureMask);
+    x_janela[ALVO_MENU] = x_criar_janela(252, MENU_TOTAL * 27 + 8,
+        ButtonPressMask | PointerMotionMask | ExposureMask);
+    x_criar_buffer(ALVO_PET, canvas_w(), canvas_h());
+    x_criar_buffer(ALVO_BOLINHA, 36, 36);
+    x_criar_buffer(ALVO_PLACA, 124, 84);
+    x_criar_buffer(ALVO_MENU, 252, MENU_TOTAL * 27 + 8);
+    /* Bolinha redonda via Shape. */
+    {
+        Pixmap masc = XCreatePixmap(x_disp, x_janela[ALVO_BOLINHA], 36, 36, 1);
+        GC gc = XCreateGC(x_disp, masc, 0, NULL);
+        XSetForeground(x_disp, gc, 0);
+        XFillRectangle(x_disp, masc, gc, 0, 0, 36, 36);
+        XSetForeground(x_disp, gc, 1);
+        XFillArc(x_disp, masc, gc, 0, 0, 36, 36, 0, 360 * 64);
+        XShapeCombineMask(x_disp, x_janela[ALVO_BOLINHA], ShapeBounding, 0, 0, masc, ShapeSet);
+        XShapeCombineMask(x_disp, x_janela[ALVO_BOLINHA], ShapeInput, 0, 0, masc, ShapeSet);
+        XFreeGC(x_disp, gc); XFreePixmap(x_disp, masc);
+    }
+    XMapWindow(x_disp, x_janela[ALVO_PET]);
+    XRaiseWindow(x_disp, x_janela[ALVO_PET]);
+    /* Panico global: Ctrl+Alt+Shift+B (com variantes de Caps/Num Lock). */
+    {
+        KeyCode codigo = XKeysymToKeycode(x_disp, XK_b);
+        unsigned int mods[4] = { ControlMask | Mod1Mask | ShiftMask,
+                                 ControlMask | Mod1Mask | ShiftMask | LockMask,
+                                 ControlMask | Mod1Mask | ShiftMask | Mod2Mask,
+                                 ControlMask | Mod1Mask | ShiftMask | LockMask | Mod2Mask };
+        int i;
+        for (i = 0; i < 4; i++)
+            XGrabKey(x_disp, codigo, mods[i], RootWindow(x_disp, tela),
+                     True, GrabModeAsync, GrabModeAsync);
+    }
+    XFlush(x_disp);
+    return 1;
+}
+
+static void plat_encerrar(void) {
+    if (x_disp) { XCloseDisplay(x_disp); x_disp = NULL; }
+    if (x_trava_fd >= 0) { close(x_trava_fd); x_trava_fd = -1; }
+}
+
+static void plat_mover_pet(int x, int y) {
+    if (x_disp) XMoveWindow(x_disp, x_janela[ALVO_PET], x, y);
+}
+static void plat_redimensionar_pet(int w, int h) {
+    if (!x_disp) return;
+    XResizeWindow(x_disp, x_janela[ALVO_PET], (unsigned)w, (unsigned)h);
+    x_criar_buffer(ALVO_PET, w, h);
+    if (x_mascara) { XFreePixmap(x_disp, x_mascara); x_mascara = 0; }
+}
+static void plat_cursor(int *x, int *y) {
+    Window raiz, filho; int rx, ry, wx, wy; unsigned int mascara;
+    if (x_disp && XQueryPointer(x_disp, RootWindow(x_disp, DefaultScreen(x_disp)),
+                                &raiz, &filho, &rx, &ry, &wx, &wy, &mascara)) {
+        *x = rx; *y = ry;
+    }
+}
+
+/* Tempo ocioso via XScreenSaver se a biblioteca existir (dlopen, sem
+ * dependencia de link); senao 0, como combinado. */
+static long plat_ocioso_ms(void) {
+    typedef struct { Window janela; int estado, tipo;
+                     unsigned long ate_ou_desde, ocioso, mascara; } InfoSS;
+    typedef InfoSS *(*AlocarFn)(void);
+    typedef int (*ConsultarFn)(Display *, Drawable, InfoSS *);
+    static int tentou = 0;
+    static AlocarFn alocar = NULL;
+    static ConsultarFn consultar = NULL;
+    static InfoSS *info = NULL;
+    if (!x_disp) return 0;
+    if (!tentou) {
+        void *lib;
+        tentou = 1;
+        lib = dlopen("libXss.so.1", RTLD_LAZY);
+        if (lib) {
+            alocar = (AlocarFn)dlsym(lib, "XScreenSaverAllocInfo");
+            consultar = (ConsultarFn)dlsym(lib, "XScreenSaverQueryInfo");
+            if (alocar) info = alocar();
+        }
+    }
+    if (consultar && info &&
+        consultar(x_disp, RootWindow(x_disp, DefaultScreen(x_disp)), info))
+        return (long)info->ocioso;
+    return 0;
+}
+
+/* So o nome do processo em primeiro plano (_NET_WM_PID + /proc/PID/comm).
+ * Titulo e conteudo da janela nunca sao lidos. */
+static void plat_processo_frente(char *buf, int n) {
+    Atom tipo; int formato; unsigned long itens, resto;
+    unsigned char *dados = NULL;
+    Window ativa = 0;
+    buf[0] = 0;
+    if (!x_disp) return;
+    if (XGetWindowProperty(x_disp, RootWindow(x_disp, DefaultScreen(x_disp)),
+            XInternAtom(x_disp, "_NET_ACTIVE_WINDOW", False), 0, 1, False,
+            XA_WINDOW, &tipo, &formato, &itens, &resto, &dados) == Success &&
+        dados && itens >= 1) {
+        ativa = *(Window *)dados;
+    }
+    if (dados) XFree(dados);
+    dados = NULL;
+    if (!ativa) return;
+    if (XGetWindowProperty(x_disp, ativa,
+            XInternAtom(x_disp, "_NET_WM_PID", False), 0, 1, False,
+            XA_CARDINAL, &tipo, &formato, &itens, &resto, &dados) == Success &&
+        dados && itens >= 1) {
+        long pid = (long)*(unsigned long *)dados;
+        char caminho[64];
+        FILE *f;
+        snprintf(caminho, sizeof(caminho), "/proc/%ld/comm", pid);
+        f = fopen(caminho, "r");
+        if (f) {
+            if (fgets(buf, n, f)) buf[strcspn(buf, "\n")] = 0;
+            fclose(f);
+        }
+    }
+    if (dados) XFree(dados);
+}
+
+/* Geometria das janelas para pouso: _NET_CLIENT_LIST (reserva XQueryTree),
+ * _NET_FRAME_EXTENTS para achar o topo da barra. Nunca titulo/conteudo. */
+static int plat_plataformas(Retangulo *out, int max) {
+    Atom tipo; int formato; unsigned long itens, resto;
+    unsigned char *dados = NULL;
+    Window *lista = NULL;
+    unsigned long total = 0, i;
+    int achadas = 0;
+    Window raiz = RootWindow(x_disp, DefaultScreen(x_disp));
+    if (!x_disp) return 0;
+    if (XGetWindowProperty(x_disp, raiz,
+            XInternAtom(x_disp, "_NET_CLIENT_LIST", False), 0, 256, False,
+            XA_WINDOW, &tipo, &formato, &itens, &resto, &dados) == Success &&
+        dados && itens > 0) {
+        lista = (Window *)dados; total = itens;
+    } else {
+        Window r, pai, *filhos = NULL; unsigned int n_filhos = 0;
+        if (dados) { XFree(dados); dados = NULL; }
+        if (XQueryTree(x_disp, raiz, &r, &pai, &filhos, &n_filhos)) {
+            lista = filhos; total = n_filhos; dados = (unsigned char *)filhos;
+        }
+    }
+    for (i = 0; i < total && achadas < max; i++) {
+        Window w = lista[i];
+        XWindowAttributes atr;
+        int rx, ry; Window filho;
+        long topo_extra = 0;
+        if (w == x_janela[ALVO_PET] || w == x_janela[ALVO_BOLINHA] ||
+            w == x_janela[ALVO_PLACA] || w == x_janela[ALVO_MENU]) continue;
+        if (!XGetWindowAttributes(x_disp, w, &atr)) continue;
+        if (atr.map_state != IsViewable || atr.override_redirect) continue;
+        if (atr.width < 90 || atr.height < 50) continue;
+        if (atr.width >= pet.tela_w && atr.height >= pet.tela_h) continue;
+        if (!XTranslateCoordinates(x_disp, w, raiz, 0, 0, &rx, &ry, &filho))
+            continue;
+        {
+            Atom t2; int f2; unsigned long it2, re2; unsigned char *d2 = NULL;
+            if (XGetWindowProperty(x_disp, w,
+                    XInternAtom(x_disp, "_NET_FRAME_EXTENTS", False), 0, 4,
+                    False, XA_CARDINAL, &t2, &f2, &it2, &re2, &d2) == Success &&
+                d2 && it2 >= 4) {
+                topo_extra = (long)((unsigned long *)d2)[2]; /* topo da moldura */
+            }
+            if (d2) XFree(d2);
+        }
+        out[achadas].x = rx;
+        out[achadas].y = ry - (int)topo_extra; /* topo da barra de titulo */
+        out[achadas].w = atr.width;
+        out[achadas].h = atr.height + (int)topo_extra;
+        if (out[achadas].y > 8) achadas++;
+    }
+    if (dados) XFree(dados);
+    return achadas;
+}
+
+static void plat_alvo(int alvo) { x_alvo = alvo; }
+static void plat_comecar_desenho(void) {
+    XSetForeground(x_disp, x_gc, BlackPixel(x_disp, DefaultScreen(x_disp)));
+    XFillRectangle(x_disp, x_buffer[x_alvo], x_gc, 0, 0,
+                   (unsigned)x_largura[x_alvo], (unsigned)x_altura[x_alvo]);
+}
+static void plat_terminar_desenho(void) {
+    XCopyArea(x_disp, x_buffer[x_alvo], x_janela[x_alvo], x_gc, 0, 0,
+              (unsigned)x_largura[x_alvo], (unsigned)x_altura[x_alvo], 0, 0);
+    if (x_alvo == ALVO_PET && !x_menu_visivel)
+        XRaiseWindow(x_disp, x_janela[ALVO_PET]); /* sempre no topo */
+    XFlush(x_disp);
+}
+static void plat_cor(int r, int g, int b) {
+    x_cor_atual = x_pixel(r, g, b);
+    XSetForeground(x_disp, x_gc, x_cor_atual);
+}
+static void plat_retangulo(int x, int y, int w, int h) {
+    if (w > 0 && h > 0)
+        XFillRectangle(x_disp, x_buffer[x_alvo], x_gc, x, y,
+                       (unsigned)w, (unsigned)h);
+}
+static void plat_elipse(int x, int y, int w, int h) {
+    if (w > 0 && h > 0)
+        XFillArc(x_disp, x_buffer[x_alvo], x_gc, x, y,
+                 (unsigned)w, (unsigned)h, 0, 360 * 64);
+}
+static void plat_linha(int x1, int y1, int x2, int y2, int largura) {
+    XSetLineAttributes(x_disp, x_gc, (unsigned)(largura > 0 ? largura : 1),
+                       LineSolid, CapRound, JoinRound);
+    XDrawLine(x_disp, x_buffer[x_alvo], x_gc, x1, y1, x2, y2);
+}
+static void plat_poligono(Ponto *pts, int n) {
+    XPoint xp[32];
+    int i;
+    if (n > 32) n = 32;
+    for (i = 0; i < n; i++) { xp[i].x = (short)pts[i].x; xp[i].y = (short)pts[i].y; }
+    XFillPolygon(x_disp, x_buffer[x_alvo], x_gc, xp, n, Convex, CoordModeOrigin);
+}
+static void plat_texto(int x, int y, const char *texto) {
+    char copia[512];
+    char *linha, *salvar = NULL;
+    int yy = y + 14;
+    strncpy(copia, texto, sizeof(copia) - 1);
+    copia[sizeof(copia) - 1] = 0;
+    for (linha = strtok_r(copia, "\n", &salvar); linha;
+         linha = strtok_r(NULL, "\n", &salvar)) {
+        if (x_fonte)
+            Xutf8DrawString(x_disp, x_buffer[x_alvo], x_fonte, x_gc, x, yy,
+                            linha, (int)strlen(linha));
+        else
+            XDrawString(x_disp, x_buffer[x_alvo], x_gc, x, yy,
+                        linha, (int)strlen(linha));
+        yy += 17;
+    }
+}
+
+static void plat_forma_comecar(void) {
+    if (!x_mascara) {
+        x_mascara = XCreatePixmap(x_disp, x_janela[ALVO_PET],
+                                  (unsigned)canvas_w(), (unsigned)canvas_h(), 1);
+        x_gc_mascara = XCreateGC(x_disp, x_mascara, 0, NULL);
+    }
+    XSetForeground(x_disp, x_gc_mascara, 0);
+    XFillRectangle(x_disp, x_mascara, x_gc_mascara, 0, 0,
+                   (unsigned)canvas_w(), (unsigned)canvas_h());
+    XSetForeground(x_disp, x_gc_mascara, 1);
+}
+static void plat_forma_elipse(int x, int y, int w, int h) {
+    if (w > 0 && h > 0)
+        XFillArc(x_disp, x_mascara, x_gc_mascara, x, y,
+                 (unsigned)w, (unsigned)h, 0, 360 * 64);
+}
+static void plat_forma_retangulo(int x, int y, int w, int h) {
+    if (w > 0 && h > 0)
+        XFillRectangle(x_disp, x_mascara, x_gc_mascara, x, y,
+                       (unsigned)w, (unsigned)h);
+}
+static void plat_forma_terminar(void) {
+    XShapeCombineMask(x_disp, x_janela[ALVO_PET], ShapeBounding, 0, 0,
+                      x_mascara, ShapeSet);
+    XShapeCombineMask(x_disp, x_janela[ALVO_PET], ShapeInput, 0, 0,
+                      x_mascara, ShapeSet);
+    XFlush(x_disp);
+}
+
+static void plat_extra_mostrar(int alvo, int mostrar, int w, int h) {
+    (void)w; (void)h;
+    if (mostrar) { XMapWindow(x_disp, x_janela[alvo]); XRaiseWindow(x_disp, x_janela[alvo]); }
+    else XUnmapWindow(x_disp, x_janela[alvo]);
+    XFlush(x_disp);
+}
+static void plat_extra_mover(int alvo, int x, int y) {
+    XMoveWindow(x_disp, x_janela[alvo], x, y);
+    XRaiseWindow(x_disp, x_janela[alvo]);
+}
+
+static void desenhar_menu_x11(void) {
+    int i;
+    plat_alvo(ALVO_MENU);
+    plat_comecar_desenho();
+    plat_cor(28, 28, 40); plat_retangulo(0, 0, 252, MENU_TOTAL * 27 + 8);
+    plat_cor(212, 160, 52); plat_retangulo(0, 0, 252, 3);
+    for (i = 0; i < MENU_TOTAL; i++) {
+        int y = 4 + i * 27;
+        if (i == x_menu_realce) { plat_cor(52, 52, 76); plat_retangulo(3, y, 246, 26); }
+        plat_cor(238, 232, 216);
+        plat_texto(14, y + 4, MENU_ROTULOS[i + 1]);
+    }
+    plat_terminar_desenho();
+    XRaiseWindow(x_disp, x_janela[ALVO_MENU]);
+}
+
+static void plat_menu_mostrar(int x, int y) {
+    x_menu_x = x; x_menu_y = y;
+    if (x_menu_x > pet.tela_w - 260) x_menu_x = pet.tela_w - 260;
+    if (x_menu_y > pet.tela_h - (MENU_TOTAL * 27 + 16))
+        x_menu_y = pet.tela_h - (MENU_TOTAL * 27 + 16);
+    if (x_menu_x < 0) x_menu_x = 0;
+    if (x_menu_y < 0) x_menu_y = 0;
+    XMoveWindow(x_disp, x_janela[ALVO_MENU], x_menu_x, x_menu_y);
+    XMapWindow(x_disp, x_janela[ALVO_MENU]);
+    XRaiseWindow(x_disp, x_janela[ALVO_MENU]);
+    x_menu_visivel = 1;
+    x_menu_realce = -1;
+    /* Captura o ponteiro: clique fora fecha o menu. */
+    XGrabPointer(x_disp, x_janela[ALVO_MENU], True,
+                 ButtonPressMask | PointerMotionMask, GrabModeAsync,
+                 GrabModeAsync, None, None, CurrentTime);
+    desenhar_menu_x11();
+}
+
+static void plat_esconder(int esconder) {
+    /* X11 sem bandeja: esconder vira mini telinha (forma/desenho cuidam). */
+    (void)esconder;
+    if (x_disp) XRaiseWindow(x_disp, x_janela[ALVO_PET]);
+}
+
+static int alvo_da_janela(Window w) {
+    int i;
+    for (i = 0; i < 4; i++) if (x_janela[i] == w) return i;
+    return -1;
+}
+
+static void plat_processar_eventos(void) {
+    while (x_disp && XPending(x_disp) > 0) {
+        XEvent ev;
+        XNextEvent(x_disp, &ev);
+        if (ev.type == KeyPress) {
+            KeySym ks = XLookupKeysym(&ev.xkey, 0);
+            unsigned int mods = ev.xkey.state & (ControlMask | Mod1Mask | ShiftMask);
+            if ((ks == XK_b || ks == XK_B) &&
+                mods == (ControlMask | Mod1Mask | ShiftMask))
+                pet_panico();
+            continue;
+        }
+        if (ev.type == ButtonPress || ev.type == ButtonRelease) {
+            int alvo = alvo_da_janela(ev.xbutton.window);
+            int rx = ev.xbutton.x_root, ry = ev.xbutton.y_root;
+            int botao = (int)ev.xbutton.button;
+            int desceu = ev.type == ButtonPress;
+            if (alvo == ALVO_MENU) {
+                if (desceu) {
+                    int item = (ev.xbutton.y - 4) / 27;
+                    XUngrabPointer(x_disp, CurrentTime);
+                    XUnmapWindow(x_disp, x_janela[ALVO_MENU]);
+                    x_menu_visivel = 0;
+                    if (item >= 0 && item < MENU_TOTAL)
+                        pet_menu_acao(item + 1);
+                }
+            } else if (alvo == ALVO_PET) {
+                if (botao == 4 && desceu) pet_rodinha(1);
+                else if (botao == 5 && desceu) pet_rodinha(-1);
+                else if (desceu) pet_mouse_descer(rx, ry, botao);
+                else pet_mouse_subir(rx, ry, botao);
+            } else if (alvo == ALVO_BOLINHA || alvo == ALVO_PLACA) {
+                pet_extra_mouse(alvo, rx, ry, botao, desceu);
+            } else if (x_menu_visivel && desceu) {
+                XUnmapWindow(x_disp, x_janela[ALVO_MENU]);
+                x_menu_visivel = 0;
+            }
+            continue;
+        }
+        if (ev.type == MotionNotify) {
+            int alvo = alvo_da_janela(ev.xmotion.window);
+            if (alvo == ALVO_MENU) {
+                int item = (ev.xmotion.y - 4) / 27;
+                if (item != x_menu_realce) {
+                    x_menu_realce = item;
+                    desenhar_menu_x11();
+                }
+            } else if (alvo == ALVO_PLACA) {
+                pet_extra_mouse(ALVO_PLACA, ev.xmotion.x_root,
+                                ev.xmotion.y_root, 1, 2);
+            } else {
+                pet_mouse_mover(ev.xmotion.x_root, ev.xmotion.y_root);
+            }
+            continue;
+        }
+    }
+    /* Cursor global alimenta carinho/observacao mesmo fora da janela. */
+    {
+        int cx, cy;
+        plat_cursor(&cx, &cy);
+        pet_mouse_mover(cx, cy);
+    }
+}
+
+int main(int argc, char **argv) {
+    char exe[1024], *barra;
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (n > 0) {
+        exe[n] = 0;
+        barra = strrchr(exe, '/');
+        if (barra) *barra = 0;
+    } else {
+        strncpy(exe, ".", sizeof(exe) - 1);
+    }
+    return pet_executar(argc, argv, exe);
+}
+
+/* ============================================================================
+ * BACKEND WINDOWS / Win32
+ * Janela sem moldura, sempre no topo, regiao no formato da telinha, bandeja
+ * com Shell_NotifyIcon, hotkey de panico e mutex de copia unica.
+ * (Provado com zig portatil cruzando para Windows, sem instalar nada.)
+ * ========================================================================== */
+#else
+#define WM_CORVO_BANDEJA (WM_APP + 41)
+#define ID_BANDEJA 7
+#define ID_HOTKEY_PANICO 9
+
+static HWND w_janela[4];
+static HDC w_dc_memoria = NULL;
+static HBITMAP w_bitmap = NULL, w_bitmap_antigo = NULL;
+static int w_largura[4], w_altura[4];
+static int w_alvo = ALVO_PET;
+static COLORREF w_cor = RGB(0, 0, 0);
+static HANDLE w_mutex = NULL;
+static NOTIFYICONDATAA w_bandeja;
+static int w_bandeja_ativa = 0;
+static HRGN w_regiao = NULL;
+
+static long plat_agora_ms(void) { return (long)GetTickCount64(); }
+static void plat_dormir_ms(int ms) { Sleep((DWORD)ms); }
+
+static void w_texto_largo(const char *utf8, WCHAR *saida, int n) {
+    MultiByteToWideChar(CP_UTF8, 0, utf8, -1, saida, n);
+}
+
+static LRESULT CALLBACK w_procedimento(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    int alvo = (int)(LONG_PTR)GetWindowLongPtrA(hwnd, GWLP_USERDATA);
+    POINT pt;
+    switch (msg) {
+    case WM_LBUTTONDOWN:
+        GetCursorPos(&pt);
+        if (alvo == ALVO_PET) { SetCapture(hwnd); pet_mouse_descer(pt.x, pt.y, 1); }
+        else pet_extra_mouse(alvo, pt.x, pt.y, 1, 1);
+        return 0;
+    case WM_LBUTTONUP:
+        GetCursorPos(&pt);
+        if (alvo == ALVO_PET) { ReleaseCapture(); pet_mouse_subir(pt.x, pt.y, 1); }
+        else pet_extra_mouse(alvo, pt.x, pt.y, 1, 0);
+        return 0;
+    case WM_RBUTTONDOWN:
+        GetCursorPos(&pt);
+        if (alvo == ALVO_PET) pet_mouse_descer(pt.x, pt.y, 3);
+        return 0;
+    case WM_MOUSEMOVE:
+        GetCursorPos(&pt);
+        if (alvo == ALVO_PLACA && (wp & MK_LBUTTON))
+            pet_extra_mouse(ALVO_PLACA, pt.x, pt.y, 1, 2);
+        else if (alvo == ALVO_PET)
+            pet_mouse_mover(pt.x, pt.y);
+        return 0;
+    case WM_MOUSEWHEEL:
+        pet_rodinha(GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1);
+        return 0;
+    case WM_HOTKEY:
+        if (wp == ID_HOTKEY_PANICO) pet_panico();
+        return 0;
+    case WM_COMMAND:
+        pet_menu_acao((int)LOWORD(wp));
+        return 0;
+    case WM_CORVO_BANDEJA:
+        if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_LBUTTONUP) {
+            GetCursorPos(&pt);
+            plat_menu_mostrar(pt.x, pt.y);
+        }
+        return 0;
+    case WM_CLOSE:
+        pet_fechar();
+        return 0;
+    case WM_DESTROY:
+        return 0;
+    default:
+        return DefWindowProcA(hwnd, msg, wp, lp);
+    }
+}
+
+static HWND w_criar_janela(HINSTANCE inst, int alvo, int w, int h, int visivel) {
+    HWND hwnd = CreateWindowExA(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
+        "CorvoPetJanela", PET_NOME, WS_POPUP,
+        0, 0, w, h, NULL, NULL, inst, NULL);
+    if (hwnd) {
+        SetWindowLongPtrA(hwnd, GWLP_USERDATA, (LONG_PTR)alvo);
+        /* Preto vira transparente; a regiao recorta o formato da telinha. */
+        SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
+        w_janela[alvo] = hwnd;
+        w_largura[alvo] = w; w_altura[alvo] = h;
+        if (visivel) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
+    return hwnd;
+}
+
+static int plat_iniciar(void) {
+    HINSTANCE inst = GetModuleHandleA(NULL);
+    WNDCLASSA classe;
+    /* Uma copia por vez: mutex nomeado. */
+    w_mutex = CreateMutexA(NULL, TRUE, "CorvoPetCopiaUnica");
+    if (!w_mutex || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    pet.tela_w = GetSystemMetrics(SM_CXSCREEN);
+    pet.tela_h = GetSystemMetrics(SM_CYSCREEN);
+    memset(&classe, 0, sizeof(classe));
+    classe.lpfnWndProc = w_procedimento;
+    classe.hInstance = inst;
+    classe.lpszClassName = "CorvoPetJanela";
+    classe.hCursor = LoadCursorA(NULL, IDC_ARROW);
+    classe.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+    RegisterClassA(&classe);
+    if (!w_criar_janela(inst, ALVO_PET, canvas_w(), canvas_h(), 1)) return 0;
+    w_criar_janela(inst, ALVO_BOLINHA, 36, 36, 0);
+    w_criar_janela(inst, ALVO_PLACA, 124, 84, 0);
+    /* Bolinha redonda por regiao. */
+    SetWindowRgn(w_janela[ALVO_BOLINHA], CreateEllipticRgn(0, 0, 36, 36), TRUE);
+    /* Panico global Ctrl+Alt+Shift+B. */
+    RegisterHotKey(w_janela[ALVO_PET], ID_HOTKEY_PANICO,
+                   MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'B');
+    /* Bandeja com menu (esconder/mostrar/fechar e o resto). */
+    memset(&w_bandeja, 0, sizeof(w_bandeja));
+    w_bandeja.cbSize = sizeof(w_bandeja);
+    w_bandeja.hWnd = w_janela[ALVO_PET];
+    w_bandeja.uID = ID_BANDEJA;
+    w_bandeja.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    w_bandeja.uCallbackMessage = WM_CORVO_BANDEJA;
+    w_bandeja.hIcon = LoadIconA(NULL, IDI_APPLICATION);
+    strncpy(w_bandeja.szTip, PET_NOME, sizeof(w_bandeja.szTip) - 1);
+    w_bandeja_ativa = Shell_NotifyIconA(NIM_ADD, &w_bandeja);
+    return 1;
+}
+
+static void plat_encerrar(void) {
+    if (w_bandeja_ativa) Shell_NotifyIconA(NIM_DELETE, &w_bandeja);
+    if (w_janela[ALVO_PET]) UnregisterHotKey(w_janela[ALVO_PET], ID_HOTKEY_PANICO);
+    if (w_mutex) { ReleaseMutex(w_mutex); CloseHandle(w_mutex); }
+}
+
+static void plat_processar_eventos(void) {
+    MSG msg;
+    POINT pt;
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+    GetCursorPos(&pt);
+    pet_mouse_mover(pt.x, pt.y); /* carinho/observacao fora da janela */
+}
+
+static void plat_mover_pet(int x, int y) {
+    SetWindowPos(w_janela[ALVO_PET], HWND_TOPMOST, x, y, 0, 0,
+                 SWP_NOSIZE | SWP_NOACTIVATE);
+}
+static void plat_redimensionar_pet(int w, int h) {
+    w_largura[ALVO_PET] = w; w_altura[ALVO_PET] = h;
+    SetWindowPos(w_janela[ALVO_PET], HWND_TOPMOST, 0, 0, w, h,
+                 SWP_NOMOVE | SWP_NOACTIVATE);
+}
+static void plat_cursor(int *x, int *y) {
+    POINT pt; GetCursorPos(&pt); *x = pt.x; *y = pt.y;
+}
+static long plat_ocioso_ms(void) {
+    LASTINPUTINFO info;
+    info.cbSize = sizeof(info);
+    if (GetLastInputInfo(&info))
+        return (long)(GetTickCount64() - info.dwTime);
+    return 0;
+}
+
+/* So o nome do processo em primeiro plano; titulo/conteudo nunca. */
+static void plat_processo_frente(char *buf, int n) {
+    HWND frente = GetForegroundWindow();
+    DWORD pid = 0;
+    HANDLE processo;
+    buf[0] = 0;
+    if (!frente) return;
+    GetWindowThreadProcessId(frente, &pid);
+    if (!pid) return;
+    processo = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (processo) {
+        char caminho[MAX_PATH];
+        DWORD tamanho = sizeof(caminho);
+        if (QueryFullProcessImageNameA(processo, 0, caminho, &tamanho)) {
+            const char *base = strrchr(caminho, '\\');
+            strncpy(buf, base ? base + 1 : caminho, (size_t)n - 1);
+            buf[n - 1] = 0;
+        }
+        CloseHandle(processo);
+    }
+}
+
+/* Geometria das janelas visiveis (EnumWindows + GetWindowRect) para pouso
+ * nas barras de titulo. Titulo e conteudo nunca sao lidos. */
+static Retangulo *w_plat_saida;
+static int w_plat_max, w_plat_n;
+static BOOL CALLBACK w_enum_janela(HWND hwnd, LPARAM lp) {
+    RECT r;
+    int i;
+    (void)lp;
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+    for (i = 0; i < 4; i++) if (hwnd == w_janela[i]) return TRUE;
+    if (GetWindowLongA(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+    if (!GetWindowRect(hwnd, &r)) return TRUE;
+    if (r.right - r.left < 90 || r.bottom - r.top < 50) return TRUE;
+    if (r.right - r.left >= pet.tela_w && r.bottom - r.top >= pet.tela_h)
+        return TRUE;
+    if (r.top <= 8) return TRUE;
+    if (w_plat_n < w_plat_max) {
+        w_plat_saida[w_plat_n].x = r.left;
+        w_plat_saida[w_plat_n].y = r.top; /* topo = barra de titulo */
+        w_plat_saida[w_plat_n].w = r.right - r.left;
+        w_plat_saida[w_plat_n].h = r.bottom - r.top;
+        w_plat_n++;
+    }
+    return w_plat_n < w_plat_max;
+}
+static int plat_plataformas(Retangulo *out, int max) {
+    w_plat_saida = out; w_plat_max = max; w_plat_n = 0;
+    EnumWindows(w_enum_janela, 0);
+    return w_plat_n;
+}
+
+static void plat_alvo(int alvo) { w_alvo = alvo; }
+static void plat_comecar_desenho(void) {
+    HDC dc = GetDC(w_janela[w_alvo]);
+    w_dc_memoria = CreateCompatibleDC(dc);
+    w_bitmap = CreateCompatibleBitmap(dc, w_largura[w_alvo], w_altura[w_alvo]);
+    w_bitmap_antigo = (HBITMAP)SelectObject(w_dc_memoria, w_bitmap);
+    ReleaseDC(w_janela[w_alvo], dc);
+    /* Fundo preto = transparente (color key). */
+    {
+        HBRUSH pincel = CreateSolidBrush(RGB(0, 0, 0));
+        RECT tudo = { 0, 0, w_largura[w_alvo], w_altura[w_alvo] };
+        FillRect(w_dc_memoria, &tudo, pincel);
+        DeleteObject(pincel);
+    }
+    SetBkMode(w_dc_memoria, TRANSPARENT);
+}
+static void plat_terminar_desenho(void) {
+    HDC dc = GetDC(w_janela[w_alvo]);
+    BitBlt(dc, 0, 0, w_largura[w_alvo], w_altura[w_alvo],
+           w_dc_memoria, 0, 0, SRCCOPY);
+    ReleaseDC(w_janela[w_alvo], dc);
+    SelectObject(w_dc_memoria, w_bitmap_antigo);
+    DeleteObject(w_bitmap);
+    DeleteDC(w_dc_memoria);
+    w_dc_memoria = NULL;
+    if (w_alvo == ALVO_PET)
+        SetWindowPos(w_janela[ALVO_PET], HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+static void plat_cor(int r, int g, int b) { w_cor = RGB(r, g, b); }
+static HBRUSH w_pincel(void) { return CreateSolidBrush(w_cor); }
+static void plat_retangulo(int x, int y, int w, int h) {
+    HBRUSH pincel = w_pincel();
+    RECT r = { x, y, x + w, y + h };
+    FillRect(w_dc_memoria, &r, pincel);
+    DeleteObject(pincel);
+}
+static void plat_elipse(int x, int y, int w, int h) {
+    HBRUSH pincel = w_pincel();
+    HPEN caneta = CreatePen(PS_SOLID, 1, w_cor);
+    HGDIOBJ pincel_velho = SelectObject(w_dc_memoria, pincel);
+    HGDIOBJ caneta_velha = SelectObject(w_dc_memoria, caneta);
+    Ellipse(w_dc_memoria, x, y, x + w, y + h);
+    SelectObject(w_dc_memoria, pincel_velho);
+    SelectObject(w_dc_memoria, caneta_velha);
+    DeleteObject(pincel); DeleteObject(caneta);
+}
+static void plat_linha(int x1, int y1, int x2, int y2, int largura) {
+    HPEN caneta = CreatePen(PS_SOLID, largura > 0 ? largura : 1, w_cor);
+    HGDIOBJ velha = SelectObject(w_dc_memoria, caneta);
+    MoveToEx(w_dc_memoria, x1, y1, NULL);
+    LineTo(w_dc_memoria, x2, y2);
+    SelectObject(w_dc_memoria, velha);
+    DeleteObject(caneta);
+}
+static void plat_poligono(Ponto *pts, int n) {
+    POINT wp[32];
+    int i;
+    HBRUSH pincel = w_pincel();
+    HPEN caneta = CreatePen(PS_SOLID, 1, w_cor);
+    HGDIOBJ pincel_velho, caneta_velha;
+    if (n > 32) n = 32;
+    for (i = 0; i < n; i++) { wp[i].x = pts[i].x; wp[i].y = pts[i].y; }
+    pincel_velho = SelectObject(w_dc_memoria, pincel);
+    caneta_velha = SelectObject(w_dc_memoria, caneta);
+    Polygon(w_dc_memoria, wp, n);
+    SelectObject(w_dc_memoria, pincel_velho);
+    SelectObject(w_dc_memoria, caneta_velha);
+    DeleteObject(pincel); DeleteObject(caneta);
+}
+static void plat_texto(int x, int y, const char *texto) {
+    char copia[512];
+    char *linha, *ctx = NULL;
+    int yy = y;
+    HFONT fonte = CreateFontA(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                              CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+                              DEFAULT_PITCH, "Segoe UI");
+    HGDIOBJ velha = SelectObject(w_dc_memoria, fonte);
+    SetTextColor(w_dc_memoria, w_cor);
+    strncpy(copia, texto, sizeof(copia) - 1);
+    copia[sizeof(copia) - 1] = 0;
+    for (linha = strtok_s(copia, "\n", &ctx); linha;
+         linha = strtok_s(NULL, "\n", &ctx)) {
+        WCHAR largo[256];
+        w_texto_largo(linha, largo, 256);
+        TextOutW(w_dc_memoria, x, yy, largo, (int)wcslen(largo));
+        yy += 17;
+    }
+    SelectObject(w_dc_memoria, velha);
+    DeleteObject(fonte);
+}
+
+static void plat_forma_comecar(void) {
+    w_regiao = CreateRectRgn(0, 0, 0, 0);
+}
+static void w_forma_unir(HRGN parte) {
+    CombineRgn(w_regiao, w_regiao, parte, RGN_OR);
+    DeleteObject(parte);
+}
+static void plat_forma_elipse(int x, int y, int w, int h) {
+    if (w > 0 && h > 0) w_forma_unir(CreateEllipticRgn(x, y, x + w, y + h));
+}
+static void plat_forma_retangulo(int x, int y, int w, int h) {
+    if (w > 0 && h > 0) w_forma_unir(CreateRectRgn(x, y, x + w, y + h));
+}
+static void plat_forma_terminar(void) {
+    SetWindowRgn(w_janela[ALVO_PET], w_regiao, TRUE); /* sistema assume a regiao */
+    w_regiao = NULL;
+}
+
+static void plat_extra_mostrar(int alvo, int mostrar, int w, int h) {
+    w_largura[alvo] = w; w_altura[alvo] = h;
+    ShowWindow(w_janela[alvo], mostrar ? SW_SHOWNOACTIVATE : SW_HIDE);
+}
+static void plat_extra_mover(int alvo, int x, int y) {
+    SetWindowPos(w_janela[alvo], HWND_TOPMOST, x, y, 0, 0,
+                 SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+static void plat_menu_mostrar(int x, int y) {
+    HMENU menu = CreatePopupMenu();
+    int i;
+    for (i = 0; i < MENU_TOTAL; i++) {
+        WCHAR largo[128];
+        w_texto_largo(MENU_ROTULOS[i + 1], largo, 128);
+        AppendMenuW(menu, MF_STRING, (UINT_PTR)(i + 1), largo);
+    }
+    SetForegroundWindow(w_janela[ALVO_PET]);
+    TrackPopupMenu(menu, TPM_RIGHTBUTTON, x, y, 0, w_janela[ALVO_PET], NULL);
+    DestroyMenu(menu);
+}
+
+static void plat_esconder(int esconder) {
+    /* Some para a bandeja; menu da bandeja mostra de novo. */
+    ShowWindow(w_janela[ALVO_PET], esconder ? SW_HIDE : SW_SHOWNOACTIVATE);
+}
+
+int WINAPI WinMain(HINSTANCE inst, HINSTANCE anterior, LPSTR linha, int mostrar) {
+    char exe[MAX_PATH], *barra;
+    int argc = 0, i;
+    char **argv;
+    (void)inst; (void)anterior; (void)linha; (void)mostrar;
+    GetModuleFileNameA(NULL, exe, sizeof(exe));
+    barra = strrchr(exe, '\\');
+    if (barra) *barra = 0;
+    /* Argumentos simples: --teste e --religar (sem aspas no uso esperado). */
+    {
+        LPWSTR *largos = CommandLineToArgvW(GetCommandLineW(), &argc);
+        argv = (char **)calloc((size_t)(argc > 0 ? argc : 1), sizeof(char *));
+        for (i = 0; i < argc; i++) {
+            argv[i] = (char *)malloc(256);
+            WideCharToMultiByte(CP_UTF8, 0, largos[i], -1, argv[i], 256, NULL, NULL);
+        }
+        if (largos) LocalFree(largos);
+    }
+    return pet_executar(argc, argv, exe);
+}
+#endif /* _WIN32 */

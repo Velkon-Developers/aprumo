@@ -1,0 +1,83 @@
+// espera: passa
+// fatia corvo pet (7.21): pet de tela como dado fechado —
+// cérebro pulsado e corpo físico puros e testáveis, programa
+// de tela gerado por Pet.para_c(). Inspirado no mecanismo do
+// Pestinha; código, frases e personagem nossos.
+função pet_exemplo() -> Pet {
+  retorne Pet.corvo("Corvo", 120).com_temperamento(65).com_frases(["Ex Tenebris, petisco.", "Eu vi você compilar."])
+}
+
+teste "cérebro pulsado sente e aprende" {
+  seja cérebro = Cérebro.pulsado(470, 42)
+  seja acarinhado = cérebro.estimular("carinho", 1.0f).estimular("carinho", 1.0f).estimular("carinho", 1.0f)
+  verifique acarinhado.emoção() == "feliz"
+  verifique acarinhado.neurônios() == 470
+  verifique caso Cérebro.de_texto(acarinhado.aprender(1.0f).para_texto()) {
+    Certo(restaurado) => restaurado.neurônios() == 470
+    Erro(_) => falso
+  }
+  verifique caso Cérebro.de_texto("lixo") {
+    Certo(_) => falso
+    Erro(_) => verdadeiro
+  }
+}
+
+teste "corpo pousa em plataforma e gira" {
+  seja corpo = Corpo.de(
+    100.0f,
+    0.0f,
+    80.0f,
+    80.0f
+  ).com_velocidade(0.0f, 300.0f)
+  seja plataformas = [Plataforma.de(50.0f, 300.0f, 400.0f)]
+  seja caído = corpo.passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  ).passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  ).passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  ).passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  ).passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  ).passo(
+    0.05f,
+    900.0f,
+    900.0f,
+    plataformas
+  )
+  verifique caído.y() <= 220.0f
+  verifique caído.girar(30.0f).ângulo() == 30.0f
+  verifique caso plataformas.obter(0) {
+    Algum(plataforma) => plataforma.largura() == 400.0f
+    Nenhum => falso
+  }
+}
+
+teste "pet como dado gera programa de tela" {
+  seja pet = pet_exemplo()
+  verifique pet.nome() == "Corvo"
+  verifique pet.temperamento() == 65
+  verifique pet.frases().quantidade() == 2
+  verifique pet.cérebro().neurônios() == 470
+  seja programa = pet.para_c()
+  verifique programa.conter("PET_NOME")
+  verifique programa.conter("Corvo")
+  verifique programa.conter("Pestinha")
+  verifique programa.conter("dois olhos expressivos, sem corpo")
+}

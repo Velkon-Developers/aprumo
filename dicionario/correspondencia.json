@@ -2198,6 +2198,78 @@
       "categoria": "página web",
       "aprumo": "botões de toque gerados sobre a tela",
       "nota": "mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação"
+    },
+    {
+      "ingles": "desktop pet / virtual pet",
+      "categoria": "pet de tela",
+      "aprumo": "Pet.corvo(nome, tamanho) (7.21)",
+      "nota": "janela transparente sempre no topo; personagem e frases de quem escreve"
+    },
+    {
+      "ingles": "spiking neural network (SNN)",
+      "categoria": "rede neural pulsada",
+      "aprumo": "Cérebro.pulsado(neurônios, semente)",
+      "nota": "integração e disparo com vazamento; canais nomeados em português"
+    },
+    {
+      "ingles": "leaky integrate-and-fire neuron",
+      "categoria": "neurônio de integração e disparo com vazamento",
+      "aprumo": "Cérebro.estimular(canal, força)",
+      "nota": "dispara ao cruzar o limiar e volta ao repouso"
+    },
+    {
+      "ingles": "emotion engine / mood",
+      "categoria": "motor de emoção",
+      "aprumo": "Cérebro.emoção()",
+      "nota": "feliz, contente, curioso, observando, bravo, triste, assustado, dormindo"
+    },
+    {
+      "ingles": "reinforcement / reward learning",
+      "categoria": "aprendizado por recompensa",
+      "aprumo": "Cérebro.aprender(recompensa)",
+      "nota": "carinho reforça pesos; consequência enfraquece"
+    },
+    {
+      "ingles": "always on top / overlay window",
+      "categoria": "janela sempre no topo",
+      "aprumo": "programa gerado por Pet.para_c()",
+      "nota": "transparente, sem moldura, formato do pet"
+    },
+    {
+      "ingles": "window geometry / title bar landing",
+      "categoria": "geometria de janela / pouso em barra de título",
+      "aprumo": "Plataforma.de(x, y, largura)",
+      "nota": "só geometria; nunca título nem conteúdo"
+    },
+    {
+      "ingles": "idle time",
+      "categoria": "tempo ocioso",
+      "aprumo": "ambiente do programa gerado",
+      "nota": "privacidade: cursor, ociosidade e nome do processo; nada sai da máquina"
+    },
+    {
+      "ingles": "system tray",
+      "categoria": "bandeja do sistema",
+      "aprumo": "menu da bandeja no programa gerado (Windows)",
+      "nota": "no Linux/X11 o menu do pet cobre, nomeado"
+    },
+    {
+      "ingles": "panic hotkey / kill switch",
+      "categoria": "pânico",
+      "aprumo": "Ctrl+Alt+Shift+B no programa gerado",
+      "nota": "desliga na hora e fica desligado até religar"
+    },
+    {
+      "ingles": "persistent memory (pet)",
+      "categoria": "memória local persistente",
+      "aprumo": "Cérebro.para_texto() / Cérebro.de_texto(texto)",
+      "nota": "pesos e contadores em arquivo local; escrever é capacidade"
+    },
+    {
+      "ingles": "physics body / gravity / bounce",
+      "categoria": "corpo físico / gravidade / quique",
+      "aprumo": "Corpo.passo(segundos, gravidade, chão, plataformas)",
+      "nota": "puro e testável na língua"
     }
   ]
 }

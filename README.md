@@ -92,7 +92,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 173/173** no projeto (rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas); neste pacote, 168/168 executáveis mais 1 prova pulada nomeada (arquivo de recusa com codificação inválida intencional, que não viaja em snapshot UTF-8).
+v0.2 em construção aberta. **Suíte de conformidade: 173/173 no projeto e 173/173 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com o Corvo Pet e as Estrangeiras falsas), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`

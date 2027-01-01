@@ -1,0 +1,28 @@
+// espera: passa
+teste "estrangeiras falsas abre nome declarado e recusa símbolo" {
+  seja porta = Estrangeiras.falsas(["c"])
+  verifique caso porta.abrir("c") {
+    Certo(biblioteca) => caso biblioteca.declarar("strlen", "inteiro(texto)") {
+      Certo(_) => falso
+      Erro(falha) => caso falha {
+        SímboloNãoEncontrado(_) => verdadeiro
+        _ => falso
+      }
+    }
+    Erro(_) => falso
+  }
+  verifique caso porta.abrir("m") {
+    Certo(_) => falso
+    Erro(falha) => caso falha {
+      BibliotecaNãoEncontrada(_) => verdadeiro
+      _ => falso
+    }
+  }
+  verifique caso porta.restritas_a(["m"]).abrir("c") {
+    Certo(_) => falso
+    Erro(falha) => caso falha {
+      ForaDoAlcance(_) => verdadeiro
+      _ => falso
+    }
+  }
+}

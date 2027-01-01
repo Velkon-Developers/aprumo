@@ -438,3 +438,75 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | level map / tile map (game) | mapa: Lista<Texto> de Jogo.labirinto | # pedra, % metal, & pedra escura, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida |
 | health / ammo / key / door (game) | vida, munição, chave e porta no estado gerado | placar nomeado e dataset da tela; porta só abre com a chave |
 | touch controls (game) | botões de toque gerados sobre a tela | mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação |
+
+## pet de tela
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| desktop pet / virtual pet | Pet.corvo(nome, tamanho) (7.21) | janela transparente sempre no topo; personagem e frases de quem escreve |
+
+## rede neural pulsada
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| spiking neural network (SNN) | Cérebro.pulsado(neurônios, semente) | integração e disparo com vazamento; canais nomeados em português |
+
+## neurônio de integração e disparo com vazamento
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| leaky integrate-and-fire neuron | Cérebro.estimular(canal, força) | dispara ao cruzar o limiar e volta ao repouso |
+
+## motor de emoção
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| emotion engine / mood | Cérebro.emoção() | feliz, contente, curioso, observando, bravo, triste, assustado, dormindo |
+
+## aprendizado por recompensa
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| reinforcement / reward learning | Cérebro.aprender(recompensa) | carinho reforça pesos; consequência enfraquece |
+
+## janela sempre no topo
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| always on top / overlay window | programa gerado por Pet.para_c() | transparente, sem moldura, formato do pet |
+
+## geometria de janela / pouso em barra de título
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| window geometry / title bar landing | Plataforma.de(x, y, largura) | só geometria; nunca título nem conteúdo |
+
+## tempo ocioso
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| idle time | ambiente do programa gerado | privacidade: cursor, ociosidade e nome do processo; nada sai da máquina |
+
+## bandeja do sistema
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| system tray | menu da bandeja no programa gerado (Windows) | no Linux/X11 o menu do pet cobre, nomeado |
+
+## pânico
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| panic hotkey / kill switch | Ctrl+Alt+Shift+B no programa gerado | desliga na hora e fica desligado até religar |
+
+## memória local persistente
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| persistent memory (pet) | Cérebro.para_texto() / Cérebro.de_texto(texto) | pesos e contadores em arquivo local; escrever é capacidade |
+
+## corpo físico / gravidade / quique
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| physics body / gravity / bounce | Corpo.passo(segundos, gravidade, chão, plataformas) | puro e testável na língua |

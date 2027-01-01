@@ -135,7 +135,7 @@ small/fast programs — linear arena, seal as travel ticket.
 
 ## Status
 
-v0.2, built in the open. **Conformance suite: 173/173** in the project (2027-01-01 run, including Corvo Pet and fake foreign capabilities); in this package, 168/168 runnable plus 1 named skipped proof (an intentionally invalid-encoding refusal file that cannot travel in a UTF-8 snapshot).
+v0.2, built in the open. **Conformance suite: 173/173 in the project and 173/173 runnable in this package** (2027-01-01 runs, 15:25–15:46 America/Sao_Paulo, including Corvo Pet and fake foreign capabilities), plus **1 named skipped proof** in this package: `fatia22/fonte-ttf`, because the real Archivo fonts (400/700/900) are binary and cannot travel in a UTF-8 snapshot — it runs and passes in the project. The composition differs by one item: the package also formats `exemplos/orcamento.apr` (the in-house program does not travel; the equivalent public example stands in for slices 6/7) and skips the TTF font proof. The intentionally invalid-encoding refusal (`conformidade/recusa/ingles-codificacao.apr`) also cannot travel in UTF-8; the suite generates it byte for byte before running, so it executes on both sides instead of being skipped.
 Capabilities as parameters, errors as values
 (`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
 via `resultado(...)`, local and context-driven inference, a
