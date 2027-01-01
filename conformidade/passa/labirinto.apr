@@ -1,0 +1,65 @@
+// espera: passa
+// fatia labirinto (7.20): primeira pessoa como dado fechado
+// sobre Elemento.tela/Interação.jogo — mapa em português,
+// raio por coluna, vida/munição/chave/porta, toque gerado.
+função pagina_labirinto() -> Página {
+  seja jogo = Jogo.labirinto(
+    "Labirinto",
+    640,
+    400,
+    [
+      "########",
+      "#J..I.C#",
+      "#.####.#",
+      "#....P.S",
+      "########"
+    ]
+  )
+  seja elementos = [
+    Elemento.conteúdo_principal(
+      [
+        Elemento.título(1, "Labirinto"),
+        Elemento.parágrafo("Vida: 100").com_identificador("placar"),
+        Elemento.tela(
+          "tela",
+          "Tela do labirinto em primeira pessoa",
+          jogo.largura(),
+          jogo.altura()
+        ),
+        Elemento.parágrafo("").com_identificador("mensagem")
+      ]
+    )
+  ]
+  seja pagina = Página.de("Labirinto", "Primeira pessoa em Aprumo", elementos)
+  retorne pagina.com_interação(
+    Interação.jogo(
+      jogo,
+      "tela",
+      "placar",
+      "mensagem"
+    )
+  )
+}
+
+teste "labirinto gerado com estado e toque" {
+  seja html = pagina_labirinto().para_html()
+  verifique html.conter("<canvas id=\"tela\" width=\"640\" height=\"400\"")
+  verifique html.conter("requestAnimationFrame")
+  verifique html.conter("ATIRAR")
+  verifique html.conter("USAR")
+  verifique html.conter("dataset.vida")
+  verifique html.conter("dataset.municao")
+  verifique html.conter("dataset.chave")
+  verifique html.conter("Porta trancada")
+  verifique html.conter("Você escapou")
+}
+
+teste "labirinto é dado imutável com mapa preso" {
+  seja jogo = Jogo.labirinto("X", 10, 10, ["#J.I#"])
+  verifique jogo.largura() == 240
+  verifique jogo.altura() == 180
+  verifique jogo.gênero() == "labirinto"
+  verifique jogo.alvos() == 1
+  verifique jogo.mapa().quantidade() == 1
+  verifique jogo == Jogo.labirinto("X", 10, 10, ["#J.I#"])
+}

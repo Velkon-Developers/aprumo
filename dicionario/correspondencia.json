@@ -2118,7 +2118,7 @@
     {
       "ingles": "game (playable)",
       "categoria": "página web",
-      "aprumo": "Jogo.coleta (gênero fechado de coleta, 7.19)",
+      "aprumo": "Jogo.coleta e Jogo.labirinto (gêneros fechados, 7.19/7.20)",
       "nota": "jogo é dado sobre a página; JS gerado, nunca escrito à mão"
     },
     {
@@ -2148,8 +2148,8 @@
     {
       "ingles": "sprite / physics engine",
       "categoria": "página web",
-      "aprumo": "fora nomeado (7.19)",
-      "nota": "sem sprite, física, obstáculo ou som nesta fatia"
+      "aprumo": "figura gerada no labirinto (7.20); física fora nomeada",
+      "nota": "inimigo e objeto são desenho gerado ordenado por distância; sem motor de física"
     },
     {
       "ingles": "video builder / frame accumulator",
@@ -2168,6 +2168,36 @@
       "categoria": "conceito",
       "aprumo": "fundo congelado do MontadorDeVídeo",
       "nota": "princípio do MontadorDeImagem/congelar() aplicado ao vídeo"
+    },
+    {
+      "ingles": "first-person shooter / FPS",
+      "categoria": "página web",
+      "aprumo": "Jogo.labirinto (primeira pessoa como dado, 7.20)",
+      "nota": "mapa em português linha a linha; raio por coluna gerado, fase e arte de quem escreve"
+    },
+    {
+      "ingles": "raycasting",
+      "categoria": "página web",
+      "aprumo": "raio por coluna gerado por Interação.jogo",
+      "nota": "DDA sobre a grade do mapa, parede texturizada por procedimento"
+    },
+    {
+      "ingles": "level map / tile map (game)",
+      "categoria": "página web",
+      "aprumo": "mapa: Lista<Texto> de Jogo.labirinto",
+      "nota": "# parede, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida"
+    },
+    {
+      "ingles": "health / ammo / key / door (game)",
+      "categoria": "página web",
+      "aprumo": "vida, munição, chave e porta no estado gerado",
+      "nota": "placar nomeado e dataset da tela; porta só abre com a chave"
+    },
+    {
+      "ingles": "touch controls (game)",
+      "categoria": "página web",
+      "aprumo": "botões de toque gerados sobre a tela",
+      "nota": "mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação"
     }
   ]
 }

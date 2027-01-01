@@ -214,7 +214,7 @@ exceto as reservadas para o futuro no fim da tabela.
   Literal `Decimal` tem precisão exata de até 38 dígitos
   significativos; além disso é erro `APR004`, nunca arredondamento
   silencioso.
-- **Número com escala** (ideia do autor, 31/12/2026): magnitude se
+- **Número com escala** (ideia de o autor, 31/12/2026): magnitude se
   escreve como o português constrói — mantissa mais palavra de
   escala, sem fileira de zeros e sem notação científica: `64
   milhões`, `1_5 bilhões`, `213 milhões`, `2 mil`. Escalas: `mil`
@@ -233,7 +233,7 @@ exceto as reservadas para o futuro no fim da tabela.
   `64000000` formata para `64 milhões` e `1500000000` para `1_5
   bilhões` (maior escala com mantissa abaixo de mil e no máximo
   três casas; fora disso, milhar com ponto).
-- **Percentual** (ideia do autor, 31/12/2026): `10%` é `Decimal`
+- **Percentual** (ideia de o autor, 31/12/2026): `10%` é `Decimal`
   exato 10/100, pela regra dividido-por-100 da escola — razão, não
   pontos soltos: `100_00 * 10%` é `10_00` sem dividir de novo.
   `%` colado no número (ou na escala, `64 milhões%`) é percentual;
@@ -475,7 +475,7 @@ Notas normativas da gramática:
 | `RespostaDoServiço` | resposta como dado: estado, corpo, tipo de conteúdo | construtores json/texto/página/erro (fatia serviço) |
 | `RotaDoServiço` | método + modelo de caminho + tratador | segmento `:nome` captura parâmetro (fatia serviço) |
 | `ServiçoDeRede` | lista de rotas roteável sem soquete | `atender(pedido)` puro (fatia serviço) |
-| `Jogo` | jogo de coleta como dado: título, tamanho, alvos, segundos, cores, velocidade | `Interação.jogo` gera o comportamento na tela (fatia jogo, 7.19) |
+| `Jogo` | jogo como dado: coleta (título, tamanho, alvos, segundos) ou labirinto em primeira pessoa (título, tamanho, mapa) | `Interação.jogo` gera o comportamento na tela (fatias jogo 7.19 e labirinto 7.20) |
 
 Tipos de erro das capacidades (seções 7.1, 7.6 e 7.8, incluindo
 `ErroDeCompressão`) e os tipos de capacidade
@@ -709,7 +709,7 @@ Conta comum devolve número direto, sem `tente` em cada operação:
   sozinho em cada conta.
 
 Quem espera a falha pede a conta conferida com `resultado(...)`
-(ideia do autor, 30/12/2026): dentro dos parênteses, a expressão
+(ideia de o autor, 30/12/2026): dentro dos parênteses, a expressão
 numérica inteira avalia conferida; se der certo, o valor é
 `Certo(...)`; se estourar ou dividir por zero, é
 `Erro(ErroDeConta...)`. Um `resultado` cobre a conta toda, sem
@@ -1373,7 +1373,7 @@ tipo ErroDeRede = variantes {
   é UTF-8 válido é recusado pelo hospedeiro antes de entrar no
   programa, com `APR007`, nos dois motores — byte torto nem palavra
   é, fluência nenhuma conserta.
-- **Fluência na raiz** (ideia do autor, 31/12/2026):
+- **Fluência na raiz** (ideia de o autor, 31/12/2026):
   `restritos_ao_vocabulario` recebe o vocabulário declarado —
   termo canônico para formas declaradas (abreviação, acrônimo,
   sinônimo-âncora) — e canonicaliza o digitado: sem acento, caixa,
@@ -1559,7 +1559,7 @@ função Ruído.semente() -> Inteiro
 ### 7.9 Potência e realismo
 
 Fatia 16 (aprovada pelo mantenedor em 31/12/2026, auditoria em
-`docs/auditoria-realismo.md`): luz, material, mistura elaborada,
+`AUDITORIA-REALISMO.md`): luz, material, mistura elaborada,
 profundidade e acabamento viram núcleo nos dois motores e nos
 dois perfis, com o mesmo pixel. Canal continua `Inteiro` 0–255
 e arredondamento meio-para-cima; parâmetro não-finito de força
@@ -1687,7 +1687,7 @@ função MontadorDeImagem.congelar() -> Imagem
 ### 7.10 A intérprete — negociar produto estrangeiro
 
 Fatia 17 (aprovada pelo mantenedor em 31/12/2026, auditoria em
-`docs/auditoria-interprete.md`): não é tradutor de palavra, é
+`AUDITORIA-INTERPRETE.md`): não é tradutor de palavra, é
 intérprete que conhece a língua estrangeira e a Aprumo — e
 negocia um produto que a língua estrangeira já vende pronto,
 trazendo para o nosso país em vez de gastar tempo fazendo o
@@ -1803,8 +1803,8 @@ função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrang
   de quem negocia em língua estrangeira. Por isso `chamar` mora
   dentro do módulo embrulhador tipado, não espalhado pelo
   programa.
-- **Produto negociado da prova** (programa de prova da cena +
-  programa da intérprete de imagem pronta, fora deste pacote): GraphicsMagick 1.3.46
+- **Produto negociado da prova** (`casa/imagem-v4.apr` +
+  `casa/interprete-imagem-pronta.apr`): GraphicsMagick 1.3.46
   Q16 já instalado nesta máquina entrega realce adaptativo,
   nitidez, desfoque, relevo, pintura a óleo e carvão prontos;
   a Aprumo entrega o PNG dela, recebe os pontos crus, mistura
@@ -1823,7 +1823,7 @@ função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrang
 ### 7.11 O construtor nosso — cena como dado
 
 Fatia 18 (aprovada pelo mantenedor em 31/12/2026, auditoria em
-`docs/auditoria-construtor.md`): não é alugar produto estrangeiro,
+`AUDITORIA-CONSTRUTOR.md`): não é alugar produto estrangeiro,
 é traduzir o mecanismo de baixo da imagem realista para a
 Aprumo — a árvore não é foto, são os dados que transformam
 aquilo em árvore: geometria no espaço, superfície com
@@ -1946,16 +1946,16 @@ função Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, am
 ### 7.12 Malha e objeto reutilizável — dados das imagens
 
 Fatia 19 (aprovada pelo mantenedor em 31/12/2026, análise em
-`docs/analise-dados-imagens.md`): o autor mandou seis imagens de referência
-(celular em clínica/salão/barbearia, fichas de personagem,
-pirata) e mandou traduzir o dado de
+`ANALISE-DADOS-IMAGENS-CAIO.md`): o autor mandou seis imagens dele
+(celular em clínica/salão/barbearia, fichas de Maelia Varn e
+Kai Mortis Magnus, pirata) e mandou traduzir o dado de
 construção que faz o computador mostrar aquilo. Método honesto:
 o modelo gerador sabe o que vira cada detalhe, mas esse saber
 mora estatístico e latente nos pesos, não como código explícito
 legível por detalhe; a tradução torna explícito como dado e
 mecanismo o que nele é implícito. A análise apontou seis
 camadas — geometria/malha, material físico, luz, câmera,
-consistência e composição — e o foco do autor foi cobrir todas
+consistência e composição — e o foco de o autor foi cobrir todas
 como mecanismo explícito, mesmo simples na primeira versão,
 para começar a produzir pela Aprumo. A base é geometria de
 verdade com consistência: malha como dado e objeto agrupado
@@ -1994,7 +1994,7 @@ função Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3
   acompanha a transformação (dividida pela escala e girada),
   então luz e sombra da instância são as do objeto posto ali,
   não as do objeto na origem.
-- **Cobertura das camadas** (foco do autor na mesma fatia:
+- **Cobertura das camadas** (foco de o autor na mesma fatia:
   traduzir tudo daquela linguagem via código, primeira versão
   simples de cada camada em vez de aprofundar uma só). Além da
   malha/grupo/transformada acima, a fatia 19 entrega:
@@ -2057,7 +2057,7 @@ função Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,
 ### 7.13 Vídeo nosso — tempo, quadros e GIF
 
 Fatia 20 (aprovada pelo mantenedor em 31/12/2026, auditoria em
-`docs/auditoria-video.md`): cena como dado se movendo no tempo,
+`AUDITORIA-VIDEO.md`): cena como dado se movendo no tempo,
 quadros renderizados pelo nosso construtor e montados em
 vídeo pela nossa língua, sem gerador externo nem produto
 estrangeiro executando. Um quadro é função do tempo escrita
@@ -2108,7 +2108,7 @@ função Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar(
   para compor sobre ele — fundo parado não se repete quadro
   a quadro. Quadro idêntico ao anterior vira um ponto
   transparente de 1×1, só para guardar o atraso dele.
-  **Vídeo rápido (fatia vídeo-rápido, hipótese do autor):**
+  **Vídeo rápido (fatia vídeo-rápido, hipótese de o autor):**
   princípio do `MontadorDeImagem`/`congelar()` aplicado ao
   vídeo. `Vídeo.montador(fundo, ritmo)` congela o fundo;
   `acrescentar(camada)` compõe a camada móvel sobre ele e
@@ -2241,7 +2241,7 @@ função MontadorDeImagem.transicionar(outra: Imagem, parte: Flutuante) -> Unida
 
 ### 7.15 Fonte tipográfica verdadeira (TTF)
 
-Fatia 22: o mecanismo de fonte dos vídeos de apresentação traduzido
+Fatia 22: o mecanismo de fonte dos vídeos da Velkon traduzido
 para a casa — Archivo TTF nos pesos 400/700/900 como dado,
 contorno preenchido de verdade em vez da fonte de traço da
 seção 7.14 (que continua existindo para título sem arquivo).
@@ -2457,12 +2457,12 @@ função Interação.para_javascript() -> Texto
   e geração nativa/WASM da página (no gerador C é `APR603`
   nomeando o limite, como rede/relógio). Quem precisa disso
   declara a falta; a fatia seguinte nasce da pesquisa em
-  `docs/pesquisa-capacidades.md`.
+  `PESQUISA-CAPACIDADES.md`.
 
 
 ### 7.17 Dado tipado e consulta — JSON, XML, YAML e GraphQL traduzidos
 
-Fatia dados (pesquisa de capacidades, `docs/pesquisa-capacidades.md`):
+Fatia dados (pesquisa de capacidades, `PESQUISA-CAPACIDADES.md`):
 trocar dado com o mundo e pedir só o campo que precisa, sem
 importar a língua estrangeira e sem mapa solto. Quem manda é o
 **tipo declarado**: registro, variante, distinto, coleção e
@@ -2741,6 +2741,52 @@ função Interação.jogo(jogo: Jogo, tela: Texto, placar: Texto,
   jogadores, lógica Aprumo no navegador (gerador WASM) e
   animação declarada geral da seção 7.16.
 
+
+### 7.20 Labirinto em primeira pessoa — fase como dado
+
+Fatia labirinto: o mecanismo clássico do tiro em primeira
+pessoa traduzido para a língua — mapa é dado em português,
+linha a linha, e o comportamento é `Interação` gerada, como
+na coleta da 7.19. Fase, arte e nomes são de quem escreve o
+programa; a língua entrega o mecanismo, não ativo de terceiro.
+
+```apr
+função Jogo.labirinto(título: Texto, largura: Inteiro,
+    altura: Inteiro, mapa: Lista<Texto>) -> Jogo
+função Jogo.gênero() -> Texto
+função Jogo.mapa() -> Lista<Texto>
+```
+
+- **Mapa como dado:** cada linha é uma fileira de células —
+  `#` parede, `.` chão, `J` jogador, `I` inimigo, `C` chave,
+  `P` porta trancada, `S` saída, `M` munição, `V` vida.
+  Linhas presas a 64×64 na construção; `alvos()` devolve a
+  quantidade de inimigos do mapa. `com_cores` e
+  `com_velocidade` valem como na coleta.
+- **Primeira pessoa gerada:** raio por coluna sobre a grade
+  (DDA), parede texturizada por procedimento com luz por
+  distância e lado, figuras (inimigo, chave, munição, vida)
+  ordenadas da longe para a perto e escondidas atrás de
+  parede, arma em primeira pessoa com recuo e clarão, mira e
+  barra de estado desenhadas do mesmo dado.
+- **Estado do jogo:** vida, munição, chave, porta que só abre
+  com a chave, saída que vence, inimigo que persegue com
+  linha de vista e acerta de perto, objeto que se coleta
+  encostando. Placar e mensagem são elementos nomeados na
+  interação; estado também mora em `dataset` da tela
+  (`estado`, `vida`, `municao`, `chave`, `inimigos`,
+  `posicao`, `quadrosPorSegundo`).
+- **Controles gerados:** WASD e setas movem e viram, arrastar
+  olha, clique ou espaço atira, `E` usa a porta, `P` pausa,
+  `R` reinicia; no celular, botões de toque sobre a tela
+  (mover, virar, atirar, usar) gerados pela mesma interação.
+  Laço é `requestAnimationFrame` com passo limitado.
+- Gerar é puro; escrever a página é `EscritaDeArquivos`. No
+  gerador nativo é `APR603` nomeando o limite, como página e
+  coleta. Fora desta fatia, nomeado: altura de parede
+  variável e andar de cima, som, rede/multijogador, salvar
+  partida e lógica Aprumo no navegador (gerador WASM).
+
 ## 8. Exemplos completos
 
 ### 8.1 Saudação e leitura com capacidade
@@ -2842,7 +2888,7 @@ função ler_nome(arquivos: LeituraDeArquivos)
 }
 
 teste "lê nome sem tocar disco" {
-  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Bruno  "])
+  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  o autor  "])
   verifique ler_nome(arquivos) == Certo("Bruno")
 }
 
@@ -3491,7 +3537,7 @@ ele evita — inclusive proposta da própria casa.
 - **Licença proposta, a aprovar antes de publicar:** Apache-2.0 para
   especificação, compilador e biblioteca padrão, com DCO
   (assinatura simples de contribuição) e sem CLA.
-- Nada é publicado sem aprovação do mantenedor naquele item, incluindo
+- Nada é publicado sem aprovação de o autor naquele item, incluindo
   esta especificação. Afirmação pública de pioneirismo só depois de
   pesquisar o que já existe; o desenho se sustenta sem ela.
 - Material de terceiros usado no projeto mantém a licença própria:

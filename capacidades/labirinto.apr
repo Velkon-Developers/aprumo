@@ -1,0 +1,102 @@
+// Labirinto do Corvo — fase de tiro em primeira pessoa
+// nascida em Aprumo (fatia labirinto, seção 7.20): o mapa é
+// dado em português, linha a linha; parede, jogador, inimigo,
+// chave, porta, saída, munição e vida são caracteres do mapa.
+// Fase, arte e nomes próprios da casa, sem ativo de terceiro.
+// O JavaScript do navegador é gerado pelo construtor fechado
+// Interação.jogo, nunca escrito à mão.
+//
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar casa/labirinto.apr
+// gera casa/labirinto.html ao lado do programa. Abrir no
+// navegador: WASD/setas movem e viram, arrastar olha, clique
+// ou espaço atira, E usa a porta, P pausa, R reinicia. No
+// celular, botões de toque sobre a tela.
+
+módulo labirinto
+
+função mapa_da_fase() -> Lista<Texto> {
+  retorne [
+    "####################",
+    "#J....#......#.....#",
+    "#.....#..I...#..M..#",
+    "#..##....##......#.#",
+    "#.....I......##....#",
+    "###.####.####......#",
+    "#......#.....#..I..#",
+    "#.V....#..C..#.....#",
+    "#......###.###.#####",
+    "#..I.......#....P.S#",
+    "#....##....#..M..###",
+    "#....#.....#.......#",
+    "#....#..I......V...#",
+    "####################"
+  ]
+}
+
+função montar_jogo() -> Jogo {
+  retorne Jogo.labirinto("Labirinto do Corvo", 720, 480, mapa_da_fase())
+}
+
+função montar_pagina() -> Página {
+  seja jogo = montar_jogo()
+  seja elementos = [
+    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo"), Elemento.parágrafo("Tiro em primeira pessoa nascido em Aprumo: ache a chave dourada, abra a porta e alcance a saída.")]),
+    Elemento.conteúdo_principal(
+      [
+        Elemento.parágrafo("Vida: 100 · Munição: 24").com_identificador("placar"),
+        Elemento.tela(
+          "tela-labirinto",
+          "Tela do Labirinto do Corvo, jogo de tiro em primeira pessoa. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia. No celular, botões de toque sobre a tela.",
+          jogo.largura(),
+          jogo.altura()
+        ),
+        Elemento.parágrafo("Clique na tela para jogar.").com_identificador("mensagem")
+      ]
+    ),
+    Elemento.rodapé([Elemento.parágrafo("Velkon Developers · Aprumo — jogo gerado por casa/labirinto.apr.")])
+  ]
+  seja pagina = Página.de("Labirinto do Corvo — primeira pessoa em Aprumo", "Fase de tiro em primeira pessoa jogável no navegador, declarada em Aprumo como dado.", elementos)
+  seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(212, 175, 55))
+  seja com_estilo = com_tema.com_estilo(
+    "tela-labirinto",
+    Estilo.de(
+      [
+        "max-width" => "100%",
+        "height" => "auto",
+        "border-radius" => "1rem",
+        "display" => "block",
+        "margin" => "1rem auto",
+        "background" => "#0a0908"
+      ]
+    )
+  )
+  retorne com_estilo.com_interação(
+    Interação.jogo(
+      jogo,
+      "tela-labirinto",
+      "placar",
+      "mensagem"
+    )
+  )
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja pagina = montar_pagina()
+  tente escrita.escrever_texto("labirinto.html", pagina.para_html())
+  diário.registrar("labirinto gerado: labirinto.html ao lado do programa")
+  retorne Certo(unidade)
+}
+
+teste "fase completa na página gerada" {
+  seja html = montar_pagina().para_html()
+  verifique html.conter("<canvas id=\"tela-labirinto\"")
+  verifique html.conter("width=\"720\"")
+  verifique html.conter("height=\"480\"")
+  verifique html.conter("requestAnimationFrame")
+  verifique html.conter("ATIRAR")
+  verifique html.conter("Labirinto do Corvo")
+  verifique montar_jogo().gênero() == "labirinto"
+  verifique montar_jogo().alvos() == 5
+  verifique montar_jogo().mapa().quantidade() == 14
+}

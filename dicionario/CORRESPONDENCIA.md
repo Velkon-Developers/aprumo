@@ -427,9 +427,14 @@ Consulta: `python3 consultar.py --ingles match length` ou
 |---|---|---|
 | code block / pre | Elemento.código | bloco de código escapado como dado (7.16) |
 | video element | Elemento.vídeo | vídeo com controles, origem conferida (7.16) |
-| game (playable) | Jogo.coleta (gênero fechado de coleta, 7.19) | jogo é dado sobre a página; JS gerado, nunca escrito à mão |
+| game (playable) | Jogo.coleta e Jogo.labirinto (gêneros fechados, 7.19/7.20) | jogo é dado sobre a página; JS gerado, nunca escrito à mão |
 | game loop / requestAnimationFrame | laço gerado por Interação.jogo | passo de tempo limitado; lógica Aprumo no navegador espera WASM |
 | keyboard input | controles gerados do jogo (setas/WASD, P pausa, R reinicia) | sem ouvinte solto fora de Interação |
 | score / timer (game) | placar e mensagem nomeados em Interação.jogo | estado também em dataset da tela |
 | pause / restart (game) | P pausa, R reinicia, gerado por Interação.jogo | partida reproduzível: primeiro alvo fixo, demais de semente fixa |
-| sprite / physics engine | fora nomeado (7.19) | sem sprite, física, obstáculo ou som nesta fatia |
+| sprite / physics engine | figura gerada no labirinto (7.20); física fora nomeada | inimigo e objeto são desenho gerado ordenado por distância; sem motor de física |
+| first-person shooter / FPS | Jogo.labirinto (primeira pessoa como dado, 7.20) | mapa em português linha a linha; raio por coluna gerado, fase e arte de quem escreve |
+| raycasting | raio por coluna gerado por Interação.jogo | DDA sobre a grade do mapa, parede texturizada por procedimento |
+| level map / tile map (game) | mapa: Lista<Texto> de Jogo.labirinto | # parede, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida |
+| health / ammo / key / door (game) | vida, munição, chave e porta no estado gerado | placar nomeado e dataset da tela; porta só abre com a chave |
+| touch controls (game) | botões de toque gerados sobre a tela | mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação |
