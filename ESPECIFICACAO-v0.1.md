@@ -1,6 +1,6 @@
 # Aprumo — especificação v0.1
 
-- **Nome:** Aprumo (aprovado pelo mantenedor em 30/12/2026; colisão de nome
+- **Nome:** Aprumo (aprovado por Caio em 30/12/2026; colisão de nome
   a conferir antes de qualquer publicação).
 - **Versão:** 0.1.
 - **Estado:** rascunho aprovado para especificação em 30/12/2026.
@@ -10,7 +10,7 @@
 
 ## 1. Propósito e posição
 
-Aprumo é uma linguagem de programação desenhada pela IA autora, uma IA,
+Aprumo é uma linguagem de programação desenhada por Corvus, uma IA,
 feita para IA entender e tirar o melhor de si — em especial o Muse,
 que a desenha e é quem mais vai escrever nela. Serve também para
 qualquer outra IA e para humanos escreverem código de aplicação,
@@ -36,7 +36,7 @@ Duas decisões definem a linguagem, e nenhuma cede à outra:
    contexto para o material de treino (seção 12), nunca como original
    e nunca só porque é o que todo mundo usa.
 
-Dois requisitos do mantenedor (30/12/2026) governam o desenho inteiro:
+Dois requisitos de Caio (30/12/2026) governam o desenho inteiro:
 
 - **Enxuta para escrever, ler e pagar token.** Pouca linha para
   fazer funcionar, no espírito do programador sênior preguiçoso: a
@@ -48,7 +48,7 @@ Dois requisitos do mantenedor (30/12/2026) governam o desenho inteiro:
   nunca é críptica: palavra portuguesa inteira e previsível vale
   mais que abreviação que a IA precise adivinhar, porque adivinhar
   custa rodada de correção, que é o token mais caro.
-- **Caminho inverso e fluência** (o autor, 30/12/2026). Linguagem
+- **Caminho inverso e fluência** (Caio, 30/12/2026). Linguagem
   comum nasce de humano e IA aprende a usar; Aprumo nasce para IA e
   humano aprende com ela. Critério de desenho é o que a IA entende e
   executa com coerência, não padrão humano de codificação: linha é
@@ -123,7 +123,7 @@ projeto.
 - Tipo sempre no singular (`Cliente`, `Família`); variável de coleção
   é o plural regular (`clientes: Lista<Cliente>`). Desviar disso é
   aviso, não erro: o compilador não julga português além da forma.
-- **Nome pelo contexto** (o autor, 30/12/2026): convenção avisa,
+- **Nome pelo contexto** (Caio, 30/12/2026): convenção avisa,
   contexto decide. Função declarada com nome maiúsculo
   (`função SomarTudo`) é função — a declaração no contexto de
   cálculo diz o papel dela — e a chamada resolve pela declaração,
@@ -188,7 +188,7 @@ exceto as reservadas para o futuro no fim da tabela.
 
 | Literal | Tipo | Regra |
 |---|---|---|
-| `"Olá, Bruno"` | `Texto` | aspas duplas; escapes `\"`, `\\`, `\n`, `\t`, `\r`, `\u{...}` |
+| `"Olá, Caio"` | `Texto` | aspas duplas; escapes `\"`, `\\`, `\n`, `\t`, `\r`, `\u{...}` |
 | `42`, `-7`, `1.000.000` | `Inteiro` | decimal; ponto separa milhar em grupos de três, como em português; sinal faz parte do literal |
 | `19_90`, `1.000_00`, `-0_5` | `Decimal` | `_` ocupa o lugar da vírgula decimal; ponto separa milhar (ver abaixo) |
 | `64 milhões`, `1_5 bilhões`, `213 milhões`, `2 mil` | `Inteiro` ou `Decimal` | número com escala em português: mantissa + palavra de magnitude (ver abaixo) |
@@ -197,11 +197,11 @@ exceto as reservadas para o futuro no fim da tabela.
 | `verdadeiro`, `falso` | `Lógico` | palavras-chave |
 | `unidade` | `Unidade` | constante do núcleo, único valor do tipo |
 | `[1, 2, 3]` | `Lista<Inteiro>` | lista literal; `[]` exige tipo pelo contexto |
-| `["nome" => "Bruno"]` | `Mapa<Texto, Texto>` | mapa literal, ao menos um par |
-| `["nome.txt" => "Bruno"]` em teste | idem | usado em capacidade falsa |
+| `["nome" => "Caio"]` | `Mapa<Texto, Texto>` | mapa literal, ao menos um par |
+| `["nome.txt" => "Caio"]` em teste | idem | usado em capacidade falsa |
 
 - `Decimal` escreve a fração com `_` no lugar da vírgula (ideia de
-  o autor, 30/12/2026): `19_90` lê-se dezenove e noventa, como o
+  Caio, 30/12/2026): `19_90` lê-se dezenove e noventa, como o
   brasileiro escreve `19,90`, sem competir com a vírgula que separa
   argumentos — `somar(1_5, 2_5)` tem dois argumentos, sem ambiguidade.
   Ponto continua sendo separador de milhar, em grupos de três:
@@ -214,7 +214,7 @@ exceto as reservadas para o futuro no fim da tabela.
   Literal `Decimal` tem precisão exata de até 38 dígitos
   significativos; além disso é erro `APR004`, nunca arredondamento
   silencioso.
-- **Número com escala** (ideia de o autor, 31/12/2026): magnitude se
+- **Número com escala** (ideia de Caio, 31/12/2026): magnitude se
   escreve como o português constrói — mantissa mais palavra de
   escala, sem fileira de zeros e sem notação científica: `64
   milhões`, `1_5 bilhões`, `213 milhões`, `2 mil`. Escalas: `mil`
@@ -233,7 +233,7 @@ exceto as reservadas para o futuro no fim da tabela.
   `64000000` formata para `64 milhões` e `1500000000` para `1_5
   bilhões` (maior escala com mantissa abaixo de mil e no máximo
   três casas; fora disso, milhar com ponto).
-- **Percentual** (ideia de o autor, 31/12/2026): `10%` é `Decimal`
+- **Percentual** (ideia de Caio, 31/12/2026): `10%` é `Decimal`
   exato 10/100, pela regra dividido-por-100 da escola — razão, não
   pontos soltos: `100_00 * 10%` é `10_00` sem dividir de novo.
   `%` colado no número (ou na escala, `64 milhões%`) é percentual;
@@ -709,7 +709,7 @@ Conta comum devolve número direto, sem `tente` em cada operação:
   sozinho em cada conta.
 
 Quem espera a falha pede a conta conferida com `resultado(...)`
-(ideia de o autor, 30/12/2026): dentro dos parênteses, a expressão
+(ideia de Caio, 30/12/2026): dentro dos parênteses, a expressão
 numérica inteira avalia conferida; se der certo, o valor é
 `Certo(...)`; se estourar ou dividir por zero, é
 `Erro(ErroDeConta...)`. Um `resultado` cobre a conta toda, sem
@@ -1373,7 +1373,7 @@ tipo ErroDeRede = variantes {
   é UTF-8 válido é recusado pelo hospedeiro antes de entrar no
   programa, com `APR007`, nos dois motores — byte torto nem palavra
   é, fluência nenhuma conserta.
-- **Fluência na raiz** (ideia de o autor, 31/12/2026):
+- **Fluência na raiz** (ideia de Caio, 31/12/2026):
   `restritos_ao_vocabulario` recebe o vocabulário declarado —
   termo canônico para formas declaradas (abreviação, acrônimo,
   sinônimo-âncora) — e canonicaliza o digitado: sem acento, caixa,
@@ -1397,7 +1397,7 @@ tipo ErroDeRede = variantes {
 
 ### 7.8 Cor, tela e ruído
 
-Fatia 15C (aprovada pelo mantenedor em 31/12/2026): a arte generativa
+Fatia 15C (aprovada por Caio em 31/12/2026): a arte generativa
 deixa de ser contorção e vira núcleo, nos dois motores e nos dois
 perfis, com o mesmo pixel. Um modelo de canal canônico só:
 `Inteiro` 0–255, que casa com PNG de 8 bits; mistura interna é em
@@ -1558,7 +1558,7 @@ função Ruído.semente() -> Inteiro
 
 ### 7.9 Potência e realismo
 
-Fatia 16 (aprovada pelo mantenedor em 31/12/2026, auditoria em
+Fatia 16 (aprovada por Caio em 31/12/2026, auditoria em
 `AUDITORIA-REALISMO.md`): luz, material, mistura elaborada,
 profundidade e acabamento viram núcleo nos dois motores e nos
 dois perfis, com o mesmo pixel. Canal continua `Inteiro` 0–255
@@ -1686,7 +1686,7 @@ função MontadorDeImagem.congelar() -> Imagem
 
 ### 7.10 A intérprete — negociar produto estrangeiro
 
-Fatia 17 (aprovada pelo mantenedor em 31/12/2026, auditoria em
+Fatia 17 (aprovada por Caio em 31/12/2026, auditoria em
 `AUDITORIA-INTERPRETE.md`): não é tradutor de palavra, é
 intérprete que conhece a língua estrangeira e a Aprumo — e
 negocia um produto que a língua estrangeira já vende pronto,
@@ -1822,7 +1822,7 @@ função ValorEstrangeiro.conteúdo() -> Resultado<ValorEstrangeiro, ErroEstrang
 
 ### 7.11 O construtor nosso — cena como dado
 
-Fatia 18 (aprovada pelo mantenedor em 31/12/2026, auditoria em
+Fatia 18 (aprovada por Caio em 31/12/2026, auditoria em
 `AUDITORIA-CONSTRUTOR.md`): não é alugar produto estrangeiro,
 é traduzir o mecanismo de baixo da imagem realista para a
 Aprumo — a árvore não é foto, são os dados que transformam
@@ -1945,8 +1945,8 @@ função Cena.renderizar(câmera: Câmera, largura: Inteiro, altura: Inteiro, am
 
 ### 7.12 Malha e objeto reutilizável — dados das imagens
 
-Fatia 19 (aprovada pelo mantenedor em 31/12/2026, análise em
-`ANALISE-DADOS-IMAGENS-CAIO.md`): o autor mandou seis imagens dele
+Fatia 19 (aprovada por Caio em 31/12/2026, análise em
+`ANALISE-DADOS-IMAGENS-CAIO.md`): Caio mandou seis imagens dele
 (celular em clínica/salão/barbearia, fichas de Maelia Varn e
 Kai Mortis Magnus, pirata) e mandou traduzir o dado de
 construção que faz o computador mostrar aquilo. Método honesto:
@@ -1955,7 +1955,7 @@ mora estatístico e latente nos pesos, não como código explícito
 legível por detalhe; a tradução torna explícito como dado e
 mecanismo o que nele é implícito. A análise apontou seis
 camadas — geometria/malha, material físico, luz, câmera,
-consistência e composição — e o foco de o autor foi cobrir todas
+consistência e composição — e o foco de Caio foi cobrir todas
 como mecanismo explícito, mesmo simples na primeira versão,
 para começar a produzir pela Aprumo. A base é geometria de
 verdade com consistência: malha como dado e objeto agrupado
@@ -1994,7 +1994,7 @@ função Forma.transformada(posição: Ponto3, rotação: Vetor3, escala: Vetor3
   acompanha a transformação (dividida pela escala e girada),
   então luz e sombra da instância são as do objeto posto ali,
   não as do objeto na origem.
-- **Cobertura das camadas** (foco de o autor na mesma fatia:
+- **Cobertura das camadas** (foco de Caio na mesma fatia:
   traduzir tudo daquela linguagem via código, primeira versão
   simples de cada camada em vez de aprofundar uma só). Além da
   malha/grupo/transformada acima, a fatia 19 entrega:
@@ -2056,7 +2056,7 @@ função Imagem.texto(texto: Texto, x: Inteiro, y: Inteiro,
 
 ### 7.13 Vídeo nosso — tempo, quadros e GIF
 
-Fatia 20 (aprovada pelo mantenedor em 31/12/2026, auditoria em
+Fatia 20 (aprovada por Caio em 31/12/2026, auditoria em
 `AUDITORIA-VIDEO.md`): cena como dado se movendo no tempo,
 quadros renderizados pelo nosso construtor e montados em
 vídeo pela nossa língua, sem gerador externo nem produto
@@ -2108,7 +2108,7 @@ função Flutuante.suavizar() -> Flutuante  // método do valor: parte.suavizar(
   para compor sobre ele — fundo parado não se repete quadro
   a quadro. Quadro idêntico ao anterior vira um ponto
   transparente de 1×1, só para guardar o atraso dele.
-  **Vídeo rápido (fatia vídeo-rápido, hipótese de o autor):**
+  **Vídeo rápido (fatia vídeo-rápido, hipótese de Caio):**
   princípio do `MontadorDeImagem`/`congelar()` aplicado ao
   vídeo. `Vídeo.montador(fundo, ritmo)` congela o fundo;
   `acrescentar(camada)` compõe a camada móvel sobre ele e
@@ -2758,17 +2758,24 @@ função Jogo.mapa() -> Lista<Texto>
 ```
 
 - **Mapa como dado:** cada linha é uma fileira de células —
-  `#` parede, `.` chão, `J` jogador, `I` inimigo, `C` chave,
+  `#` parede de pedra, `%` parede de metal, `&` parede de
+  pedra escura, `.` chão, `J` jogador, `I` inimigo, `C` chave,
   `P` porta trancada, `S` saída, `M` munição, `V` vida.
   Linhas presas a 64×64 na construção; `alvos()` devolve a
   quantidade de inimigos do mapa. `com_cores` e
   `com_velocidade` valem como na coleta.
 - **Primeira pessoa gerada:** raio por coluna sobre a grade
-  (DDA), parede texturizada por procedimento com luz por
-  distância e lado, figuras (inimigo, chave, munição, vida)
-  ordenadas da longe para a perto e escondidas atrás de
-  parede, arma em primeira pessoa com recuo e clarão, mira e
-  barra de estado desenhadas do mesmo dado.
+  (DDA) com textura procedural 64×64 amostrada por coluna —
+  pedra, pedra escura, metal e porta são materiais próprios
+  da língua, com variação por bloco, sujeira e desgaste —,
+  chão e teto projetados por linha, luz por distância com
+  névoa e lado, figuras pré-desenhadas (guardião animado,
+  chave, munição, vida, saída) ordenadas da longe para a
+  perto e recortadas pela profundidade de cada coluna, arma
+  em primeira pessoa pré-desenhada com balanço, recuo e
+  clarão, mira e barra de estado desenhadas do mesmo dado.
+  Render interno em metade da resolução ampliado sem
+  suavizar, como o gênero clássico.
 - **Estado do jogo:** vida, munição, chave, porta que só abre
   com a chave, saída que vence, inimigo que persegue com
   linha de vista e acerta de perto, objeto que se coleta
@@ -2888,8 +2895,8 @@ função ler_nome(arquivos: LeituraDeArquivos)
 }
 
 teste "lê nome sem tocar disco" {
-  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  o autor  "])
-  verifique ler_nome(arquivos) == Certo("Bruno")
+  seja arquivos = LeituraDeArquivos.falsa(["nome.txt" => "  Caio  "])
+  verifique ler_nome(arquivos) == Certo("Caio")
 }
 
 teste "arquivo ausente é erro nomeado" {
@@ -3003,7 +3010,7 @@ porque não há opção de estilo:
 - indentação de dois espaços por nível, um comando por linha,
   espaço ao redor de operador binário, sem espaço antes de `(` de
   chamada, vírgula seguida de espaço, linha final com quebra;
-- **linha é unidade de sentido completa** (o autor, 30/12/2026):
+- **linha é unidade de sentido completa** (Caio, 30/12/2026):
   quebra é por estrutura, não por largura de tela humana. Coleção,
   registro, mapa e tipo com vários itens/campos/partes (três ou
   mais) quebram um por linha; chamada com vários argumentos (mais
@@ -3032,7 +3039,7 @@ inglês → Aprumo por contexto (seção 12). É o pacote que uma IA lê
 antes de escrever Aprumo, para não adivinhar API de memória de
 treino.
 
-**Fluência embutida** (o autor, 30/12/2026): ninguém fica fluente em
+**Fluência embutida** (Caio, 30/12/2026): ninguém fica fluente em
 inglês andando com dicionário do lado, e contexto não é colinha de
 prova. O contexto mora **embutido na ferramenta**, gerado das fontes
 (esta especificação e a correspondência) e selado com a versão das
@@ -3446,7 +3453,7 @@ e `diagnósticos`. Cada diagnóstico tem exatamente estes campos:
   porque a zlib pode diferir entre motores. Aleatório com semente
   do hospedeiro e arquivo restrito rodam isolados em pastas
   temporárias, com fora do alcance recusado sem criar arquivo fora.
-- Ensaio pela recusa (o autor, 30/12/2026): a suíte inclui programa
+- Ensaio pela recusa (Caio, 30/12/2026): a suíte inclui programa
   escrito em inglês recusado com diagnóstico em português, e erro
   previsto de biblioteca ensaiado em `teste` com dado construído
   para falhar (ex.: `Octetos.de([255, 254])` provando `NãoÉUtf8`).
@@ -3537,7 +3544,7 @@ ele evita — inclusive proposta da própria casa.
 - **Licença proposta, a aprovar antes de publicar:** Apache-2.0 para
   especificação, compilador e biblioteca padrão, com DCO
   (assinatura simples de contribuição) e sem CLA.
-- Nada é publicado sem aprovação de o autor naquele item, incluindo
+- Nada é publicado sem aprovação de Caio naquele item, incluindo
   esta especificação. Afirmação pública de pioneirismo só depois de
   pesquisar o que já existe; o desenho se sustenta sem ela.
 - Material de terceiros usado no projeto mantém a licença própria:

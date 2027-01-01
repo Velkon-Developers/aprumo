@@ -432,9 +432,9 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | keyboard input | controles gerados do jogo (setas/WASD, P pausa, R reinicia) | sem ouvinte solto fora de Interação |
 | score / timer (game) | placar e mensagem nomeados em Interação.jogo | estado também em dataset da tela |
 | pause / restart (game) | P pausa, R reinicia, gerado por Interação.jogo | partida reproduzível: primeiro alvo fixo, demais de semente fixa |
-| sprite / physics engine | figura gerada no labirinto (7.20); física fora nomeada | inimigo e objeto são desenho gerado ordenado por distância; sem motor de física |
+| sprite / physics engine | figura pré-desenhada gerada no labirinto (7.20), recortada pela profundidade; física fora nomeada | inimigo e objeto são desenho gerado ordenado por distância; sem motor de física |
 | first-person shooter / FPS | Jogo.labirinto (primeira pessoa como dado, 7.20) | mapa em português linha a linha; raio por coluna gerado, fase e arte de quem escreve |
-| raycasting | raio por coluna gerado por Interação.jogo | DDA sobre a grade do mapa, parede texturizada por procedimento |
-| level map / tile map (game) | mapa: Lista<Texto> de Jogo.labirinto | # parede, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida |
+| raycasting | raio por coluna gerado por Interação.jogo | DDA sobre a grade do mapa, textura procedural 64x64 amostrada por coluna, chão/teto projetados, névoa |
+| level map / tile map (game) | mapa: Lista<Texto> de Jogo.labirinto | # pedra, % metal, & pedra escura, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida |
 | health / ammo / key / door (game) | vida, munição, chave e porta no estado gerado | placar nomeado e dataset da tela; porta só abre com a chave |
 | touch controls (game) | botões de toque gerados sobre a tela | mover, virar, atirar e usar no celular, sem ouvinte solto fora de Interação |

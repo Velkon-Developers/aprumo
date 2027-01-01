@@ -4,11 +4,12 @@
 // responsivo e interatividade como dado em português.
 // HTML/CSS/JS são saída gerada; escrever é capacidade.
 //
-// Rodar da raiz do pacote:
-//   ./aprumo/aprumo executar capacidades/pagina.apr
-// gera pagina.html ao lado do programa. O elemento de vídeo
-// aponta para video-apresentacao.mp4 ao lado da página
-// gerada: troque pelo seu arquivo.
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar casa/pagina.apr
+// gera casa/pagina.html (arquivo local ao lado do programa).
+// Para julgar antes de publicar: nada publicado sem o sim
+// de Caio neste item. O vídeo aponta para o arquivo local
+// video-velkon-aprumo-v3.mp4, na mesma pasta.
 
 módulo página
 
@@ -20,6 +21,7 @@ função montar_pagina() -> Página {
       Elemento.ligação("Prova", "#prova"),
       Elemento.ligação("Motor", "#motor"),
       Elemento.ligação("Vídeo", "#video"),
+      Elemento.ligação("Jogo", "#jogo"),
       Elemento.ligação("Código aberto", "#codigo-aberto")
     ]),
     Elemento.botão("Tema claro/escuro", "botao-tema")
@@ -66,7 +68,31 @@ função montar_pagina() -> Página {
   seja video = Elemento.seção("video", [
     Elemento.título(2, "O reel também nasceu nela"),
     Elemento.parágrafo("Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta."),
-    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-apresentacao.mp4")
+    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-velkon-aprumo-v3.mp4")
+  ])
+
+  seja labirinto = Jogo.labirinto("Labirinto do Corvo", 720, 480, [
+    "####################",
+    "#J....%......&.....#",
+    "#.....%..I...&..M..#",
+    "#..%%....&&......#.#",
+    "#.....I......%%....#",
+    "###.%%%%.&&&&......#",
+    "#......%.....#..I..#",
+    "#.V....%..C..#.....#",
+    "#......%%%.###.#####",
+    "#..I.......#....P.S#",
+    "#....&&....#..M..###",
+    "#....&.....#.......#",
+    "#....&..I......V...#",
+    "####################"
+  ])
+  seja jogo = Elemento.seção("jogo", [
+    Elemento.título(2, "Jogue nesta página: Labirinto do Corvo"),
+    Elemento.parágrafo("Tiro em primeira pessoa nascido em Aprumo, fase própria declarada como dado: o mapa é uma lista de linhas em português — parede, guardião, chave, porta, saída, munição e vida são caracteres do mapa. Ache a chave dourada, abra a porta e alcance a saída. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia; no celular, botões de toque sobre a tela."),
+    Elemento.parágrafo("Vida: 100 · Munição: 24").com_identificador("placar-labirinto"),
+    Elemento.tela("tela-labirinto", "Tela do Labirinto do Corvo, jogo de tiro em primeira pessoa nascido em Aprumo. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia. No celular, botões de toque sobre a tela.", labirinto.largura(), labirinto.altura()),
+    Elemento.parágrafo("Clique na tela para jogar.").com_identificador("mensagem-labirinto")
   ])
   seja experimentar = Elemento.seção("experimentar", [
     Elemento.título(2, "Experimente nesta página"),
@@ -88,9 +114,9 @@ função montar_pagina() -> Página {
     Elemento.parágrafo("Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido."),
     Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao")
   ])
-  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, experimentar, codigo_aberto])
+  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, jogo, experimentar, codigo_aberto])
   seja rodape = Elemento.rodapé([
-    Elemento.parágrafo("Velkon Developers · Aprumo — página gerada por capacidades/pagina.apr.")
+    Elemento.parágrafo("Velkon Developers · Aprumo — página gerada por casa/pagina.apr, aguardando julgamento. Nada publicado.")
   ])
   seja pagina = Página.de("Aprumo — linguagem em português feita por IA, para IA | Velkon Developers", "Aprumo: linguagem de programação multimodal em português inteiro, feita por IA para IA. Empate no teste curto, vitória no cenário de projeto grande, motor próprio sem Python e código aberto.", [cabecalho, principal, rodape])
   seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(196, 122, 66))
@@ -100,21 +126,23 @@ função montar_pagina() -> Página {
   seja e4 = e3.com_estilo("chamada", Estilo.de(["font-size" => "1.25rem", "max-width" => "44rem"]))
   seja e5 = e4.com_estilo("destaque", Estilo.de(["border-left" => "0.25rem solid var(--destaque)", "padding-left" => "1rem"]))
   seja e6 = e5.com_estilo("botao-ligacao", Estilo.de(["display" => "inline-block", "background" => "var(--destaque)", "color" => "#141310", "font-weight" => "800", "padding" => "0.8rem 1.6rem", "border-radius" => "999px", "text-decoration" => "none", "margin" => "0.5rem 0.5rem 0.5rem 0"]))
-  seja passo1 = e6.com_interação(Interação.alternar_tema("botao-tema"))
+  seja e7 = e6.com_estilo("tela-labirinto", Estilo.de(["max-width" => "100%", "height" => "auto", "border-radius" => "1rem", "display" => "block", "margin" => "1rem auto", "background" => "#0a0908"]))
+  seja passo1 = e7.com_interação(Interação.alternar_tema("botao-tema"))
   seja passo2 = passo1.com_interação(Interação.alternar_classe("botao-codigo", "trecho", "oculto"))
   seja passo3 = passo2.com_interação(Interação.filtrar_lista("busca", "lista-capacidades"))
   seja passo4 = passo3.com_interação(Interação.contador("botao-contar", "numero", 0))
-  retorne passo4.com_interação(Interação.mostrar_mensagem("form-contato", "resposta", "Recebido. Obrigado!"))
+  seja passo5 = passo4.com_interação(Interação.mostrar_mensagem("form-contato", "resposta", "Recebido. Obrigado!"))
+  retorne passo5.com_interação(Interação.jogo(labirinto, "tela-labirinto", "placar-labirinto", "mensagem-labirinto"))
 }
 
 função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
   seja pagina = montar_pagina()
   tente escrita.escrever_texto("pagina.html", pagina.para_html())
-  diário.registrar("página de apresentação gerada: pagina.html ao lado do programa (" + pagina.quantidade_elementos().para_texto() + " elementos)")
+  diário.registrar("página de apresentação gerada: pagina.html ao lado do programa (" + pagina.quantidade_elementos().para_texto() + " elementos) — nada publicado")
   retorne Certo(unidade)
 }
 
-teste "apresentação completa da Velkon" {
+teste "apresentação completa, Velkon, sem publicação" {
   seja html = montar_pagina().para_html()
   verifique html.conter("VELKON DEVELOPERS")
   verifique html.conter("feita para IA, e não o contrário")
@@ -122,8 +150,11 @@ teste "apresentação completa da Velkon" {
   verifique html.conter("Motor próprio, sem Python")
   verifique html.conter("github.com/Velkon-Developers/aprumo")
   verifique html.conter("<video controls")
-  verifique html.conter("video-apresentacao.mp4")
+  verifique html.conter("video-velkon-aprumo-v3.mp4")
   verifique html.conter("@media (max-width:40rem)")
   verifique html.conter("addEventListener")
-  verifique html.conter("video-apresentacao.mp4")
+  verifique html.conter("Labirinto do Corvo")
+  verifique html.conter("tela-labirinto")
+  verifique html.conter("ATIRAR")
+  verifique html.conter("Nada publicado")
 }

@@ -2148,7 +2148,7 @@
     {
       "ingles": "sprite / physics engine",
       "categoria": "página web",
-      "aprumo": "figura gerada no labirinto (7.20); física fora nomeada",
+      "aprumo": "figura pré-desenhada gerada no labirinto (7.20), recortada pela profundidade; física fora nomeada",
       "nota": "inimigo e objeto são desenho gerado ordenado por distância; sem motor de física"
     },
     {
@@ -2179,13 +2179,13 @@
       "ingles": "raycasting",
       "categoria": "página web",
       "aprumo": "raio por coluna gerado por Interação.jogo",
-      "nota": "DDA sobre a grade do mapa, parede texturizada por procedimento"
+      "nota": "DDA sobre a grade do mapa, textura procedural 64x64 amostrada por coluna, chão/teto projetados, névoa"
     },
     {
       "ingles": "level map / tile map (game)",
       "categoria": "página web",
       "aprumo": "mapa: Lista<Texto> de Jogo.labirinto",
-      "nota": "# parede, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida"
+      "nota": "# pedra, % metal, & pedra escura, J jogador, I inimigo, C chave, P porta, S saída, M munição, V vida"
     },
     {
       "ingles": "health / ammo / key / door (game)",

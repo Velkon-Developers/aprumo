@@ -4,13 +4,12 @@
 // responsivo e interatividade como dado em português.
 // HTML/CSS/JS são saída gerada; escrever é capacidade.
 //
-// Rodar da pasta site/:
-//   ../aprumo/aprumo executar pagina.apr
-// gera pagina.html ao lado do programa (publicado como
-// index.html). O vídeo em português viaja embutido em
-// base64 (video-v3-*.js + carregador no index.html),
-// porque o conector só sobe texto; a versão em inglês
-// aponta para o anexo direto da release v0.1 (MP4).
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar casa/pagina.apr
+// gera casa/pagina.html (arquivo local ao lado do programa).
+// Para julgar antes de publicar: nada publicado sem o sim
+// de Caio neste item. O vídeo aponta para o arquivo local
+// video-velkon-aprumo-v3.mp4, na mesma pasta.
 
 módulo página
 
@@ -29,7 +28,6 @@ função montar_pagina() -> Página {
   ])
   seja hero = Elemento.seção("inicio", [
     Elemento.parágrafo("APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO").com_classe("selo"),
-    Elemento.parágrafo("Página gerada pela própria Aprumo — estrutura, estilo e interação são valores da língua; o HTML é saída.").com_classe("destaque"),
     Elemento.título(1, "E se a linguagem fosse feita para IA, e não o contrário?").com_classe("hero"),
     Elemento.parágrafo("A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.").com_classe("chamada"),
     Elemento.ligação("Ver o repositório público", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
@@ -70,25 +68,23 @@ função montar_pagina() -> Página {
   seja video = Elemento.seção("video", [
     Elemento.título(2, "O reel também nasceu nela"),
     Elemento.parágrafo("Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta."),
-    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-v3.mp4").com_identificador("video-pt"),
-    Elemento.parágrafo("English cut, rendered by the same Aprumo video engine:"),
-    Elemento.vídeo("Aprumo presentation reel, English cut — Velkon Developers", "https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
+    Elemento.vídeo("Reel de apresentação da Aprumo — Velkon Developers", "video-velkon-aprumo-v3.mp4")
   ])
 
   seja labirinto = Jogo.labirinto("Labirinto do Corvo", 720, 480, [
     "####################",
-    "#J....#......#.....#",
-    "#.....#..I...#..M..#",
-    "#..##....##......#.#",
-    "#.....I......##....#",
-    "###.####.####......#",
-    "#......#.....#..I..#",
-    "#.V....#..C..#.....#",
-    "#......###.###.#####",
+    "#J....%......&.....#",
+    "#.....%..I...&..M..#",
+    "#..%%....&&......#.#",
+    "#.....I......%%....#",
+    "###.%%%%.&&&&......#",
+    "#......%.....#..I..#",
+    "#.V....%..C..#.....#",
+    "#......%%%.###.#####",
     "#..I.......#....P.S#",
-    "#....##....#..M..###",
-    "#....#.....#.......#",
-    "#....#..I......V...#",
+    "#....&&....#..M..###",
+    "#....&.....#.......#",
+    "#....&..I......V...#",
     "####################"
   ])
   seja jogo = Elemento.seção("jogo", [
@@ -116,12 +112,11 @@ função montar_pagina() -> Página {
   seja codigo_aberto = Elemento.seção("codigo-aberto", [
     Elemento.título(2, "Código aberto"),
     Elemento.parágrafo("Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido."),
-    Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
-    Elemento.ligação("Playground: verifique código .apr no navegador (Wasm)", "playground.html").com_classe("botao-ligacao")
+    Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao")
   ])
   seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, jogo, experimentar, codigo_aberto])
   seja rodape = Elemento.rodapé([
-    Elemento.parágrafo("Velkon Developers · Aprumo — página gerada pela própria Aprumo, a partir de pagina.apr.")
+    Elemento.parágrafo("Velkon Developers · Aprumo — página gerada por casa/pagina.apr, aguardando julgamento. Nada publicado.")
   ])
   seja pagina = Página.de("Aprumo — linguagem em português feita por IA, para IA | Velkon Developers", "Aprumo: linguagem de programação multimodal em português inteiro, feita por IA para IA. Empate no teste curto, vitória no cenário de projeto grande, motor próprio sem Python e código aberto.", [cabecalho, principal, rodape])
   seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(196, 122, 66))
@@ -143,11 +138,11 @@ função montar_pagina() -> Página {
 função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
   seja pagina = montar_pagina()
   tente escrita.escrever_texto("pagina.html", pagina.para_html())
-  diário.registrar("página de apresentação gerada: pagina.html ao lado do programa (" + pagina.quantidade_elementos().para_texto() + " elementos)")
+  diário.registrar("página de apresentação gerada: pagina.html ao lado do programa (" + pagina.quantidade_elementos().para_texto() + " elementos) — nada publicado")
   retorne Certo(unidade)
 }
 
-teste "apresentação completa, Velkon, página gerada pela própria Aprumo" {
+teste "apresentação completa, Velkon, sem publicação" {
   seja html = montar_pagina().para_html()
   verifique html.conter("VELKON DEVELOPERS")
   verifique html.conter("feita para IA, e não o contrário")
@@ -155,14 +150,11 @@ teste "apresentação completa, Velkon, página gerada pela própria Aprumo" {
   verifique html.conter("Motor próprio, sem Python")
   verifique html.conter("github.com/Velkon-Developers/aprumo")
   verifique html.conter("<video controls")
-  verifique html.conter("video-v3.mp4")
-  verifique html.conter("aspect-ratio:9/16")
-  verifique html.conter("https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
-  verifique html.conter("playground.html")
+  verifique html.conter("video-velkon-aprumo-v3.mp4")
   verifique html.conter("@media (max-width:40rem)")
   verifique html.conter("addEventListener")
   verifique html.conter("Labirinto do Corvo")
   verifique html.conter("tela-labirinto")
   verifique html.conter("ATIRAR")
-  verifique html.conter("Página gerada pela própria Aprumo")
+  verifique html.conter("Nada publicado")
 }
