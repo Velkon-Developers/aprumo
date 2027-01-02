@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprumo — linguagem em português feita por IA, para IA | Velkon Developers</title>
+<meta name="description" content="Aprumo v0.2: linguagem de programação multimodal em português inteiro, feita por IA para IA. Ponto fixo fechado — o motor compila a si mesmo —, contexto em camadas com selos, medição com ressalva e código aberto.">
+<style>
+:root{color-scheme:light dark;--fundo:#0E0D0C;--texto:#F3EDE3;--destaque:#C47A42;--cartao:color-mix(in srgb,var(--fundo) 88%,var(--texto))}html[data-tema='claro']{--fundo:#faf7ef;--texto:#1c1a17;--destaque:#8a6d1f}html[data-tema='escuro']{--fundo:#101014;--texto:#f5f0e6;--destaque:#d4af37}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--fundo);color:var(--texto);line-height:1.6}header,footer{padding:1rem clamp(1rem,5vw,3rem)}header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}nav{display:flex;flex-wrap:wrap;gap:1rem}main{max-width:72rem;margin:0 auto;padding:1rem clamp(1rem,5vw,3rem) 3rem}section{margin-block:2.5rem}a{color:var(--destaque)}img{max-width:100%;height:auto;border-radius:.75rem}.grade{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr))}.cartão{background:var(--cartao);border:1px solid color-mix(in srgb,var(--texto) 18%,transparent);border-radius:1rem;padding:1.25rem}button{background:var(--destaque);color:#141310;border:0;border-radius:999px;padding:.65rem 1.2rem;font:inherit;font-weight:700;cursor:pointer}label{display:block;font-weight:600;margin-top:1rem}input,textarea{width:100%;padding:.65rem .8rem;border-radius:.6rem;border:1px solid color-mix(in srgb,var(--texto) 35%,transparent);background:transparent;color:inherit;font:inherit}pre{background:var(--superficie,#1a1714);border:1px solid var(--destaque);border-radius:1rem;padding:1.25rem;overflow-x:auto;line-height:1.6}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}video{width:min(100%,22.5rem,45vh);aspect-ratio:9/16;height:auto;object-fit:contain;border-radius:1rem;border:1px solid var(--destaque);display:block;margin:1rem auto;background:#000}:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}.oculto{display:none}[hidden]{display:none!important}@media (max-width:40rem){header{flex-direction:column;align-items:flex-start}nav{flex-direction:column;gap:.5rem}main{padding-inline:1rem}}@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}.marca{color: var(--destaque); font-weight: 800; letter-spacing: 0.35em; margin: 0;}.selo{color: var(--destaque); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3em;}.hero{font-size: clamp(2.4rem, 7vw, 4.6rem); letter-spacing: -0.02em; line-height: 1.05; margin-block: 1rem;}.chamada{font-size: 1.25rem; max-width: 44rem;}.destaque{border-left: 0.25rem solid var(--destaque); padding-left: 1rem;}.botao-ligacao{background: var(--destaque); border-radius: 999px; color: #141310; display: inline-block; font-weight: 800; margin: 0.5rem 0.5rem 0.5rem 0; padding: 0.8rem 1.6rem; text-decoration: none;}.tela-labirinto{background: #0a0908; border-radius: 1rem; display: block; height: auto; margin: 1rem auto; max-width: 100%;}
+</style>
+</head>
+<body>
+<header><p class="marca">VELKON DEVELOPERS</p><nav aria-label="Navegação"><a href="#lingua">A língua</a><a href="#prova">Prova</a><a href="#motor">Motor</a><a href="#video">Vídeo</a><a href="#jogo">Jogo</a><a href="#codigo-aberto">Código aberto</a></nav><button type="button" id="botao-tema">Tema claro/escuro</button></header><main><section id="inicio"><p class="selo">APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO</p><p class="destaque">Página gerada pela própria Aprumo — estrutura, estilo e interação são valores da língua; o HTML é saída.</p><h1 class="hero">E se a linguagem fosse feita para IA, e não o contrário?</h1><p class="selos"><a href="https://github.com/Velkon-Developers/aprumo/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a> <img alt="Status: Development" src="https://img.shields.io/badge/Status-Development-orange.svg"> <img alt="Suíte: 175/175" src="https://img.shields.io/badge/Su%C3%ADte-175%2F175-brightgreen.svg"> <a href="https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2"><img alt="Release: v0.2" src="https://img.shields.io/badge/Release-v0.2-informational.svg"></a> <a href="playground.html"><img alt="Playground: Wasm" src="https://img.shields.io/badge/Playground-Wasm-c9a227.svg"></a></p><p class="chamada">A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">Ver o repositório público</a><button type="button" id="botao-codigo" aria-expanded="false" aria-controls="trecho">Mostrar um trecho da língua</button><pre id="trecho" hidden><code>módulo preços
+
+função total(preço: Decimal, quantidade: Inteiro) -&gt; Decimal {
+  retorne preço * quantidade.para_decimal()
+}
+
+seja café = 19_90          // dezenove e noventa, como se fala
+seja orçamento = 64 milhões // número com escala em português
+seja desconto = 10%         // percentual exato, sem flutuante</code></pre></section><section id="lingua"><h2>Português inteiro, sem tradução com a palavra trocada</h2><p>Palavra-chave, tipo, biblioteca, erro, exemplo e comando em português. Um conceito, um nome só. Onde o português constrói diferente, a linguagem segue o português: dezenove e noventa se escreve 19_90, sessenta e quatro milhões é número com escala, e a fluência vem embutida na ferramenta — aprumo contexto entrega a língua em camadas com selo: núcleo de 24.754 bytes sem arte/3D/vídeo, bloco por tarefa e cabeçalho só de selos que vence quando a fonte muda.</p><section id="grade-lingua" class="grade"><article class="cartão"><h3>Feita por IA, para IA</h3><p>Desenhada para ser escrita por inteligência artificial sem chute: forma canônica única, nada implícito, erro nomeado com correção. Gente lê o mesmo código sem dicionário do lado.</p></article><article class="cartão"><h3>Erro é valor</h3><p>Resultado e Opcional no lugar de exceção e nulo. Conta que pode estourar devolve valor conferido; caso é exaustivo ou não compila.</p></article><article class="cartão"><h3>Capacidade é parâmetro</h3><p>Disco, rede, relógio e aleatório só existem se entrarem na assinatura. Função sem capacidade é pura — nada entra escondido.</p></article><article class="cartão"><h3>Multimodal de verdade</h3><p>Conta, imagem, cena 3D, vídeo, fonte tipográfica e agora página web: tudo dado na mesma língua, com o mesmo rigor de tipo.</p></article></section></section><section id="prova"><h2>Medição com ressalva: empate no curto, vitória no grande</h2><p>Comparativo medido em 31/12/2026 e não refeito na v0.2 — sem novo x1: mesmo programa, mesmo algoritmo, mesma entrada, saída idêntica conferida nos três lados. No programa curto, empate técnico: lista e texto na casa de 1,1 a 1,6 ms nos três, e a conta curta é dominada pela partida do processo. No cenário de projeto grande — 6.000 versões de lista e texto ramificadas, consultadas e soltadas — o perfil árvore da Aprumo venceu:</p><section id="grade-prova" class="grade"><article class="cartão"><h3>86,5 ms — Aprumo (perfil árvore)</h3><p>Versão nova compartilha setores com a cabeça; soltar a última devolve ao lenhador, que poda olhando o veio.</p></article><article class="cartão"><h3>108,6 ms — Blood</h3><p>Cópia inteira da coleção a cada versão, na forma natural da biblioteca dele.</p></article><article class="cartão"><h3>780,1 ms — Rust</h3><p>Cópia explícita com capacidade reservada, na forma natural da biblioteca padrão.</p></article><article class="cartão"><h3>9,2 MiB nos três</h3><p>Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão.</p></article><article class="cartão"><h3>0,14–0,22 s — verificar/testar (v0.2)</h3><p>Mediana de 3 repetições nos exemplos, 01/01/2027, sem adversário. Compilar a saudação ponta a ponta: 1,958 s, binário de 40.072 bytes.</p></article><article class="cartão"><h3>pass@1 6/6 com 2.269 tokens (v0.2)</h3><p>Eval cego com modelo pequeno, tarefas novas e testes ocultos: contexto enxuto por tarefa contra 7.220 tokens do núcleo inteiro. Amostra pequena, um modelo, uma rodada.</p></article><article class="cartão"><h3>Suíte de conformidade da v0.2</h3><p>173/173 no projeto na rodada de 01/01/2027, já com o Corvo Pet e as Estrangeiras falsas (no pacote público, 173/173 executáveis mais 1 prova pulada nomeada, fatia22/fonte-ttf, porque as fontes Archivo binárias não viajam no snapshot UTF-8; ela roda e passa no projeto). O que passa, o que recusa nomeando o código e a equivalência interpretador × nativo nos dois perfis.</p></article></section><p class="destaque">Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco; e a tabela comparativa é de 31/12/2026 — as medições novas da v0.2 são da própria ferramenta, sem adversário, e não confirmam nem atualizam o comparativo. Velocidade aqui é medição, nunca promessa. Fontes, método e bruto em benchmarks/ do repositório.</p></section><section id="motor"><h2>Motor próprio, sem Python — ponto fixo fechado</h2><p>A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo, roda como executável nativo sem python3 no caminho e, em 01/01/2027, fechou o ponto fixo: o motor compila a si mesmo e o C da geração 1 e da geração 2 é idêntico byte a byte (SHA-256 em motor/BOOTSTRAP.md do repositório; C de 1.963.884 bytes, executável de 3.179.504 bytes, ~1 min 23 s a 1 min 36 s por geração nesta máquina; refeito em 01/01/2027 depois de fechar os três limites que faltavam). O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C. A ferramenta em Python segue como legado de bootstrap e referência que julga a equivalência — andaime declarado, não a língua.</p><ul><li>verificar, compilar, executar, testar, formatar, contexto e api no motor nativo — teste conferido sempre, capacidades falsas só dentro de teste</li><li>importe multi-módulo com espaço de nomes de verdade (mesmo nome em módulos diferentes não colide), Octetos e Estrangeiras — inclusive flutuante estrangeiro sem libffi, por despacho tipado — no subconjunto do motor</li><li>fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio</li><li>limites nomeados: fora do subconjunto do motor (Decimal, Mapa geral, arte/vídeo/fonte, rede, relógio) recusa APR603 nomeando; sombreamento local de nome de módulo e tipo declarado depois do uso ainda divergem da referência</li></ul></section><section id="video"><h2>O reel também nasceu nela</h2><p>Cinquenta e dois segundos, quadros renderizados pela própria Aprumo com fonte tipográfica verdadeira da língua. O vídeo entra nesta página como dado nomeado, com controles — nenhuma marcação solta.</p><video controls playsinline preload="metadata" width="1080" height="1920" src="video-v3.mp4" aria-label="Reel de apresentação da Aprumo — Velkon Developers" id="video-pt"></video><p>English cut, rendered by the same Aprumo video engine:</p><video controls playsinline preload="metadata" width="1080" height="1920" src="https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4" aria-label="Aprumo presentation reel, English cut — Velkon Developers"></video></section><section id="jogo"><h2>Jogue nesta página: Labirinto do Corvo</h2><p>Tiro em primeira pessoa nascido em Aprumo, fase própria declarada como dado: o mapa é uma lista de linhas em português — parede, guardião, chave, porta, saída, munição e vida são caracteres do mapa. Honestidade de vitrine: mapa e página são Aprumo, mas a lógica FPS no navegador é runtime JavaScript gerado fechado pelo construtor da língua, não Aprumo executando — joguinho curto de prova, sem inflar. Ache a chave dourada, abra a porta e alcance a saída. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia; no celular, botões de toque sobre a tela.</p><p id="placar-labirinto">Vida: 100 · Munição: 24</p><canvas id="tela-labirinto" width="720" height="480" tabindex="0" role="img" aria-label="Tela do Labirinto do Corvo, jogo de tiro em primeira pessoa nascido em Aprumo. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, P pausa, R reinicia. No celular, botões de toque sobre a tela."></canvas><p id="mensagem-labirinto">Clique na tela para jogar.</p></section><section id="experimentar"><h2>Experimente nesta página</h2><p>Tudo abaixo é interação fechada da língua gerando o ouvinte no navegador — sem JavaScript livre escrito à mão.</p><label for="busca">Filtrar capacidades</label><input id="busca" name="busca" type="search"><ul id="lista-capacidades"><li>estrutura semântica</li><li>layout responsivo</li><li>interação fechada</li><li>tema claro e escuro</li><li>formulário rotulado</li><li>código escapado</li><li>vídeo como dado</li></ul><button type="button" id="botao-contar">Contar cliques</button><p id="numero">0</p><form id="form-contato" method="post"><label for="nome">Nome</label><input id="nome" name="nome" type="text"><label for="correio">Correio</label><input id="correio" name="correio" type="email"><label for="mensagem">Mensagem</label><textarea id="mensagem" name="mensagem" rows="4"></textarea><button type="button" id="botao-enviar">Enviar</button></form><p id="resposta"></p></section><section id="playground"><h2>Playground: verifique e execute .apr no navegador</h2><p>O verificador e o interpretador escritos em Aprumo, compilados para WebAssembly, rodando nesta página sem servidor e sem baixar nada. Edite o código — 19_90 + 10%, 64 milhões, SVG procedural — e veja a saída na hora. Limites nomeados: teto de passos e de profundidade, capacidade além de Diário e Argumentos verifica mas não executa, arte pesada recusa nomeando com dica de registrar SVG.</p><img alt="Corvo renderizado pela própria Aprumo" src="corvo-v3.svg" style="max-width:100%;height:auto;border-radius:8px"><iframe title="Playground Aprumo em WebAssembly" src="playground.html" loading="lazy" style="width:100%;height:820px;border:1px solid #3a3527;border-radius:8px;background:#0b0b0d"></iframe><p><a href="playground.html">Abrir o playground em tela cheia</a></p></section><section id="codigo-aberto"><h2>Código aberto</h2><p>Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido.</p><a href="https://github.com/Velkon-Developers/aprumo" class="botao-ligacao">github.com/Velkon-Developers/aprumo</a><a href="playground.html" class="botao-ligacao">Playground: verifique e execute código .apr no navegador (Wasm)</a></section></main><footer><p>Velkon Developers · Aprumo v0.2 — página gerada pela própria Aprumo, a partir de pagina.apr.</p></footer>
+<script>
+(()=>{const botao=document.getElementById("botao-tema");if(!botao)return;botao.addEventListener('click',()=>{const raiz=document.documentElement;const escuro=raiz.dataset.tema!=='escuro';raiz.dataset.tema=escuro?'escuro':'claro';botao.setAttribute('aria-pressed',String(escuro));});})();
+(()=>{const botao=document.getElementById("botao-codigo");const alvo=document.getElementById("trecho");if(!botao||!alvo)return;botao.setAttribute('aria-controls',"trecho");botao.setAttribute('aria-expanded',String(!alvo.hidden));botao.addEventListener('click',()=>{alvo.hidden=!alvo.hidden;botao.setAttribute('aria-expanded',String(!alvo.hidden));});})();
+(()=>{const campo=document.getElementById("busca");const lista=document.getElementById("lista-capacidades");if(!campo||!lista)return;campo.addEventListener('input',()=>{const busca=campo.value.toLocaleLowerCase('pt-BR');for(const item of lista.querySelectorAll('li')){item.hidden=!item.textContent.toLocaleLowerCase('pt-BR').includes(busca);}});})();
+(()=>{const botao=document.getElementById("botao-contar");const alvo=document.getElementById("numero");if(!botao||!alvo)return;let valor=0;alvo.textContent=String(valor);botao.addEventListener('click',()=>{valor+=1;alvo.textContent=String(valor);});})();
+(()=>{const form=document.getElementById("form-contato");const alvo=document.getElementById("resposta");if(!form||!alvo)return;form.addEventListener('submit',(evento)=>{evento.preventDefault();alvo.textContent="Recebido. Obrigado!";alvo.setAttribute('role','status');});})();
+(()=>{const config={"titulo": "Labirinto do Corvo", "largura": 720, "altura": 480, "mapa": ["####################", "#J....%......&.....#", "#.....%..I...&..M..#", "#..%%....&&......#.#", "#.....I......%%....#", "###.%%%%.&&&&......#", "#......%.....#..I..#", "#.V....%..C..#.....#", "#......%%%.###.#####", "#..I.......#....P.S#", "#....&&....#..M..###", "#....&.....#.......#", "#....&..I......V...#", "####################"]};
+const tela=document.getElementById("tela-labirinto");
+const placar=document.getElementById("placar-labirinto");
+const mensagem=document.getElementById("mensagem-labirinto");
+if(!tela||!tela.getContext)return;
+const ctx=tela.getContext('2d');
+const L=config.largura,A=config.altura;
+tela.width=L;tela.height=A;
+tela.style.touchAction='none';
+const mapa=config.mapa,ML=mapa.length,MC=Math.max(...mapa.map(l=>l.length));
+const celula=(x,y)=>{const cx=Math.floor(x),cy=Math.floor(y);
+ if(cx<0||cy<0||cy>=ML||cx>=mapa[cy].length)return'#';
+ return mapa[cy][cx];};
+let jogador,inimigos,objetos,portas,estado,pausado,ultimo=0,tempo=0;
+let clarão=0,recuo=0,danoTela=0,quadros=0,quadrosTempo=0,fps=0;
+let marcaAcerto=0,corvoSecreto=0,sequencia='';
+// som gerado (fila Labirinto): oscilador curto, só depois de
+// gesto de quem joga; sem arquivo, sem ativo de terceiro
+let audio=null;
+function som(frequencia,duracao,tipo){
+ try{
+  const Contexto=window.AudioContext||window.webkitAudioContext;
+  if(!Contexto)return;
+  if(!audio)audio=new Contexto();
+  if(audio.state==='suspended')audio.resume();
+  const oscilador=audio.createOscillator();
+  const ganho=audio.createGain();
+  oscilador.type=tipo||'square';
+  oscilador.frequency.value=frequencia;
+  ganho.gain.setValueAtTime(0.08,audio.currentTime);
+  ganho.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+duracao);
+  oscilador.connect(ganho);ganho.connect(audio.destination);
+  oscilador.start();oscilador.stop(audio.currentTime+duracao);
+ }catch(erro){}
+}
+function objetivoAtual(){
+ // objetivo do momento: chave, depois porta, depois saída
+ let alvo=null,nome='saída';
+ if(!jogador.chave){
+  alvo=objetos.find(o=>o.tipo==='chave');nome='chave dourada';
+ }else if(portas.size>0){
+  const [px,py]=[...portas][0].split(',').map(Number);
+  alvo={x:px+0.5,y:py+0.5};nome='porta';
+ }else{
+  alvo=objetos.find(o=>o.tipo==='saida');nome='saída';
+ }
+ if(!alvo)return{nome,distancia:0,direcao:'frente',seta:'↑'};
+ const dx=alvo.x-jogador.x,dy=alvo.y-jogador.y;
+ const distancia=Math.hypot(dx,dy);
+ let dif=Math.atan2(dy,dx)-jogador.ang;
+ while(dif>Math.PI)dif-=2*Math.PI;
+ while(dif<-Math.PI)dif+=2*Math.PI;
+ const absoluto=Math.abs(dif);
+ const direcao=absoluto<Math.PI/4?'frente':
+  absoluto>3*Math.PI/4?'atrás':(dif>0?'direita':'esquerda');
+ const seta=direcao==='frente'?'↑':direcao==='atrás'?'↓':
+  direcao==='direita'?'→':'←';
+ return{nome,distancia,direcao,seta};
+}
+const teclas=new Set();
+function reinicia(){
+ jogador={x:1.5,y:1.5,ang:0,vida:100,municao:24,chave:false};
+ inimigos=[];objetos=[];portas=new Set();
+ for(let y=0;y<ML;y++)for(let x=0;x<mapa[y].length;x++){
+  const c=mapa[y][x];
+  if(c==='J'){jogador.x=x+0.5;jogador.y=y+0.5;}
+  else if(c==='I')inimigos.push({x:x+0.5,y:y+0.5,vida:100,ataque:0,morto:0});
+  else if(c==='C')objetos.push({tipo:'chave',x:x+0.5,y:y+0.5});
+  else if(c==='M')objetos.push({tipo:'municao',x:x+0.5,y:y+0.5});
+  else if(c==='V')objetos.push({tipo:'vida',x:x+0.5,y:y+0.5});
+  else if(c==='P')portas.add(x+','+y);
+  else if(c==='S')objetos.push({tipo:'saida',x:x+0.5,y:y+0.5});
+ }
+ estado='jogando';pausado=false;tempo=0;clarão=0;recuo=0;danoTela=0;
+ marcaAcerto=0;corvoSecreto=0;sequencia='';
+ if(mensagem)mensagem.textContent='Ache a chave dourada, abra a porta e alcance a saída. Cuidado com os guardiões.';
+ atualiza();
+}
+function solida(x,y){
+ const c=celula(x,y);
+ if(c==='#'||c==='%'||c==='&')return true;
+ if(c==='P')return portas.has(Math.floor(x)+','+Math.floor(y));
+ return false;
+}
+function livre(x,y){
+ const r=0.22;
+ return !solida(x-r,y-r)&&!solida(x+r,y-r)&&!solida(x-r,y+r)&&!solida(x+r,y+r);
+}
+function visivel(x1,y1,x2,y2){
+ const d=Math.hypot(x2-x1,y2-y1),passos=Math.max(1,Math.ceil(d*8));
+ for(let i=1;i<passos;i++){
+  const t=i/passos;
+  if(solida(x1+(x2-x1)*t,y1+(y2-y1)*t))return false;
+ }
+ return true;
+}
+function atualiza(){
+ tela.dataset.estado=pausado?'pausado':estado;
+ tela.dataset.vida=String(Math.max(0,Math.ceil(jogador.vida)));
+ tela.dataset.municao=String(jogador.municao);
+ tela.dataset.chave=jogador.chave?'sim':'não';
+ tela.dataset.inimigos=String(inimigos.filter(i=>i.vida>0).length);
+ tela.dataset.quadrosPorSegundo=String(fps);
+ tela.dataset.posicao=jogador.x.toFixed(2)+','+jogador.y.toFixed(2);
+ const objetivo=objetivoAtual();
+ tela.dataset.objetivo=objetivo.nome;
+ tela.dataset.distanciaObjetivo=objetivo.distancia.toFixed(1);
+ tela.dataset.direcaoObjetivo=objetivo.direcao;
+ if(placar)placar.textContent='Vida: '+Math.max(0,Math.ceil(jogador.vida))+
+  ' · Munição: '+jogador.municao+
+  ' · Chave: '+(jogador.chave?'na mão':'não achou')+
+  ' · Guardiões: '+inimigos.filter(i=>i.vida>0).length+
+  ' · Objetivo: '+objetivo.seta+' '+objetivo.nome+' a '+
+  objetivo.distancia.toFixed(0)+' ('+objetivo.direcao+')'+
+  ' · Tempo: '+Math.floor(tempo)+' s';
+}
+function termina(venceu){
+ estado=venceu?'venceu':'perdeu';
+ som(venceu?880:160,venceu?0.35:0.5,venceu?'triangle':'sawtooth');
+ if(mensagem)mensagem.textContent=venceu?
+  'Você escapou do labirinto em '+Math.floor(tempo)+' s. Aperte R para jogar de novo.':
+  'Você caiu no labirinto. Aperte R para tentar de novo.';
+ atualiza();
+}
+function atira(){
+ if(estado!=='jogando'||pausado)return;
+ if(jogador.municao<=0){
+  if(mensagem)mensagem.textContent='Sem munição! Ache uma caixa de munição.';
+  return;
+ }
+ jogador.municao--;clarão=0.09;recuo=1;som(180,0.08,'square');
+ let melhor=null,melhorDist=1e9;
+ for(const i of inimigos){
+  if(i.vida<=0)continue;
+  const dx=i.x-jogador.x,dy=i.y-jogador.y,d=Math.hypot(dx,dy);
+  let dif=Math.atan2(dy,dx)-jogador.ang;
+  while(dif>Math.PI)dif-=2*Math.PI;
+  while(dif<-Math.PI)dif+=2*Math.PI;
+  if(Math.abs(dif)<Math.atan2(0.42,d)&&d<melhorDist&&
+     visivel(jogador.x,jogador.y,i.x,i.y)){melhor=i;melhorDist=d;}
+ }
+ if(melhor){
+  marcaAcerto=0.28;som(660,0.09,'triangle');
+  tela.dataset.ultimoAcerto='sim';
+  melhor.vida-=50;
+  if(melhor.vida<=0){melhor.morto=0.6;
+   if(mensagem)mensagem.textContent='Guardião derrubado!';}
+  else if(mensagem)mensagem.textContent='Acertou o guardião!';
+ }else tela.dataset.ultimoAcerto='não';
+ atualiza();
+}
+function usa(){
+ if(estado!=='jogando'||pausado)return;
+ const fx=jogador.x+Math.cos(jogador.ang)*0.9;
+ const fy=jogador.y+Math.sin(jogador.ang)*0.9;
+ if(celula(fx,fy)==='P'){
+  const chavePorta=Math.floor(fx)+','+Math.floor(fy);
+  if(!portas.has(chavePorta))return;
+  if(jogador.chave){portas.delete(chavePorta);som(520,0.18,'triangle');
+   if(mensagem)mensagem.textContent='A chave girou. A porta abriu!';}
+  else{som(140,0.15,'square');
+   if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';}
+ }
+}
+function passo(dt){
+ if(estado!=='jogando'||pausado)return;
+ tempo+=dt;
+ const vel=3.1*dt,giro=2.5*dt;
+ if(teclas.has('arrowleft')||teclas.has('q'))jogador.ang-=giro;
+ if(teclas.has('arrowright')||teclas.has('e'))jogador.ang+=giro;
+ let frente=0,lado=0;
+ if(teclas.has('arrowup')||teclas.has('w'))frente+=1;
+ if(teclas.has('arrowdown')||teclas.has('s'))frente-=1;
+ if(teclas.has('a'))lado-=1;
+ if(teclas.has('d'))lado+=1;
+ const dx=(Math.cos(jogador.ang)*frente-Math.sin(jogador.ang)*lado)*vel;
+ const dy=(Math.sin(jogador.ang)*frente+Math.cos(jogador.ang)*lado)*vel;
+ if(livre(jogador.x+dx,jogador.y))jogador.x+=dx;
+ if(livre(jogador.x,jogador.y+dy))jogador.y+=dy;
+ // porta encostada: abre com chave, avisa sem
+ for(const chavePorta of portas){
+  const [px,py]=chavePorta.split(',').map(Number);
+  if(Math.hypot(px+0.5-jogador.x,py+0.5-jogador.y)<1.05){
+   if(jogador.chave){portas.delete(chavePorta);
+    if(mensagem)mensagem.textContent='A chave girou. A porta abriu!';}
+   else if(mensagem)mensagem.textContent='Porta trancada. Falta a chave dourada.';
+  }
+ }
+ objetos=objetos.filter(o=>{
+  if(o.tipo==='saida')return true;
+  if(Math.hypot(o.x-jogador.x,o.y-jogador.y)>0.55)return true;
+  if(o.tipo==='chave'){jogador.chave=true;som(990,0.2,'triangle');
+   if(mensagem)mensagem.textContent='Chave dourada na mão! Vá até a porta.';}
+  else if(o.tipo==='municao'){jogador.municao+=12;som(440,0.1,'square');
+   if(mensagem)mensagem.textContent='Munição +12.';}
+  else if(o.tipo==='vida'){jogador.vida=Math.min(100,jogador.vida+40);som(740,0.14,'sine');
+   if(mensagem)mensagem.textContent='Vida +40.';}
+  return false;
+ });
+ for(const i of inimigos){
+  if(i.vida<=0){if(i.morto>0)i.morto-=dt;continue;}
+  const dx=jogador.x-i.x,dy=jogador.y-i.y,d=Math.hypot(dx,dy);
+  i.ataque-=dt;
+  if(d<7&&visivel(i.x,i.y,jogador.x,jogador.y)){
+   if(d>0.85){
+    const vx=dx/d*1.35*dt,vy=dy/d*1.35*dt;
+    if(livre(i.x+vx,i.y))i.x+=vx;
+    if(livre(i.x,i.y+vy))i.y+=vy;
+   }else if(i.ataque<=0){
+    i.ataque=1.1;jogador.vida-=8;danoTela=0.35;som(110,0.2,'sawtooth');
+    if(mensagem)mensagem.textContent='O guardião te acertou!';
+   }
+  }
+ }
+ if(celula(jogador.x,jogador.y)==='S'){termina(true);return;}
+ if(jogador.vida<=0){termina(false);return;}
+ marcaAcerto=Math.max(0,marcaAcerto-dt);
+ corvoSecreto=Math.max(0,corvoSecreto-dt);
+ clarão=Math.max(0,clarão-dt);
+ recuo=Math.max(0,recuo-dt*7);
+ danoTela=Math.max(0,danoTela-dt);
+ atualiza();
+}
+function raio(ang){
+ const dx=Math.cos(ang),dy=Math.sin(ang);
+ let mx=Math.floor(jogador.x),my=Math.floor(jogador.y);
+ const ddx=Math.abs(1/(dx||1e-9)),ddy=Math.abs(1/(dy||1e-9));
+ let passoX,passoY,distX,distY;
+ if(dx<0){passoX=-1;distX=(jogador.x-mx)*ddx;}
+ else{passoX=1;distX=(mx+1-jogador.x)*ddx;}
+ if(dy<0){passoY=-1;distY=(jogador.y-my)*ddy;}
+ else{passoY=1;distY=(my+1-jogador.y)*ddy;}
+ let lado=0,tipo='#';
+ for(let n=0;n<64;n++){
+  if(distX<distY){distX+=ddx;mx+=passoX;lado=0;}
+  else{distY+=ddy;my+=passoY;lado=1;}
+  const c=(my>=0&&my<ML&&mx>=0&&mx<mapa[my].length)?mapa[my][mx]:'#';
+  if(c==='#'||c==='%'||c==='&'||(c==='P'&&portas.has(mx+','+my))){tipo=c;break;}
+ }
+ const dist=lado===0?distX-ddx:distY-ddy;
+ let paredeX=lado===0?jogador.y+dist*dy:jogador.x+dist*dx;
+ paredeX-=Math.floor(paredeX);
+ return{dist:Math.max(dist,0.0001),lado,tipo,paredeX,mx,my};
+}
+// ---- texturas procedurais da língua (fatia texturas) ----
+// O que faltava no motor, nomeado: parede era cor chapada por
+// fileira, sem amostragem; chão e teto eram gradiente, sem
+// projeção; não havia material por tipo de parede, variação
+// por bloco, sujeira, névoa nem figura pré-desenhada. Aqui o
+// mecanismo clássico entra traduzido: textura 64x64 gerada
+// por procedimento determinístico (pedra, pedra escura,
+// metal, porta, chão, teto), amostrada por coluna com
+// variação por bloco, chão e teto projetados por linha,
+// luz por distância com névoa, figuras e arma pré-desenhadas
+// em telas próprias e recortadas pela profundidade da coluna.
+// Arte própria da casa, nenhum ativo de terceiro.
+const RW=360,RH=240;
+const telaBaixa=document.createElement('canvas');
+telaBaixa.width=RW;telaBaixa.height=RH;
+const ctxBaixo=telaBaixa.getContext('2d');
+const quadroBaixo=ctxBaixo.createImageData(RW,RH);
+const profundidade=new Float32Array(RW);
+function ruido(x,y,s){
+ let n=(x*374761393+y*668265263+s*974634211)>>>0;
+ n=(n^(n>>13))*1274126177>>>0;
+ return ((n^(n>>16))>>>0)/4294967295;
+}
+function textura64(pinta){
+ const dados=new Uint8ClampedArray(64*64*3);
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+  const cor=pinta(x,y),i=(y*64+x)*3;
+  dados[i]=cor[0];dados[i+1]=cor[1];dados[i+2]=cor[2];
+ }
+ return dados;
+}
+function tijolo(base,morte,semente,alturaFileira,larguraTijolo){
+ return (x,y)=>{
+  const fileira=Math.floor(y/alturaFileira);
+  const desloc=(fileira%2)*(larguraTijolo/2);
+  const bx=Math.floor((x+desloc)/larguraTijolo);
+  const dentroX=(x+desloc)%larguraTijolo,dentroY=y%alturaFileira;
+  const grao=ruido(x,y,semente)*22-11;
+  const mancha=ruido(Math.floor(x/6),Math.floor(y/6),semente+9);
+  let k=0.86+ruido(bx,fileira,semente+3)*0.30;
+  if(mancha>0.78)k*=0.72;
+  if(y>52)k*=1-(y-52)*0.018;
+  if(dentroY===0||dentroX===0)return morte;
+  if(dentroY===1)k*=1.22;
+  if(dentroY===alturaFileira-1)k*=0.62;
+  if(ruido(x,y,semente+21)>0.985)k*=0.45;
+  return[base[0]*k+grao,base[1]*k+grao,base[2]*k+grao*0.8];
+ };
+}
+const texturaPedra=textura64(tijolo([122,96,72],[44,34,26],11,8,16));
+const texturaPedraEscura=textura64(tijolo([74,66,78],[26,22,32],37,8,16));
+const texturaMetal=textura64((x,y)=>{
+ const painelX=Math.floor(x/32),painelY=Math.floor(y/32);
+ const grao=ruido(x,y,53)*16-8;
+ let k=0.84+ruido(painelX,painelY,59)*0.28;
+ const ferrugem=ruido(Math.floor(x/4),Math.floor(y/9),61);
+ if(x%32===0||y%32===0)k*=0.45;
+ if(x%32===1||y%32===1)k*=1.25;
+ const rebite=(x%32===4||x%32===27)&&(y%32===4||y%32===27);
+ if(rebite)return[168,150,128];
+ if(ferrugem>0.80)return[104*k+grao,58*k,34*k];
+ if(ruido(x,y,67)>0.992)k*=1.5;
+ return[92*k+grao,96*k+grao,104*k+grao];
+});
+const texturaPorta=textura64((x,y)=>{
+ const grao=ruido(x,y,71)*18-9;
+ if(x<4||x>59||y<3||y>60){
+  const k=(x===4||x===59||y===3)?1.25:0.8;
+  return[70*k+grao,72*k+grao,80*k+grao];
+ }
+ const tabua=Math.floor(x/9);
+ let k=0.82+ruido(tabua,0,73)*0.34;
+ if(x%9===0)k*=0.5;
+ if(y===14||y===46)k*=0.55;
+ const veio=Math.sin((x+ruido(x,y,79)*4)*1.7)*7;
+ const dx=x-32,dy=y-32,dist=Math.hypot(dx,dy);
+ if(dist<9&&dist>6.5)return[212,175,55];
+ if(dist<=3)return[24,18,12];
+ if(Math.abs(x-32)<2&&y>32&&y<40)return[212,175,55];
+ return[104*k+veio+grao,70*k+veio*0.6,40*k];
+});
+const texturaChao=textura64((x,y)=>{
+ const lajota=(Math.floor(x/32)+Math.floor(y/32))%2;
+ const grao=ruido(x,y,83)*20-10;
+ let k=(lajota?0.92:1.08)*(0.85+ruido(Math.floor(x/8),Math.floor(y/8),89)*0.3);
+ if(x%32===0||y%32===0)k*=0.42;
+ if(ruido(Math.floor(x/5),Math.floor(y/5),97)>0.82)k*=0.66;
+ return[96*k+grao,78*k+grao,60*k+grao*0.8];
+});
+const texturaTeto=textura64((x,y)=>{
+ const grao=ruido(x,y,101)*14-7;
+ let k=0.8+ruido(Math.floor(x/16),Math.floor(y/16),103)*0.3;
+ if(y%16<3)k*=0.45;
+ if(x%32===0)k*=0.6;
+ if(ruido(x,y,107)>0.99)k*=0.4;
+ return[64*k+grao,54*k+grao,46*k+grao];
+});
+function telaPropria(largura,altura,pinta){
+ const c=document.createElement('canvas');
+ c.width=largura;c.height=altura;
+ pinta(c.getContext('2d'),largura,altura);
+ return c;
+}
+function figuraGuardiao(quadroAnim){
+ return telaPropria(96,128,(g)=>{
+  const passo=quadroAnim===1?5:(quadroAnim===2?-5:0);
+  const ataque=quadroAnim===3;
+  g.fillStyle='rgba(0,0,0,0.45)';
+  g.beginPath();g.ellipse(48,122,30,6,0,0,Math.PI*2);g.fill();
+  const manto=g.createLinearGradient(0,20,0,124);
+  manto.addColorStop(0,'#3a2438');manto.addColorStop(0.55,'#241628');
+  manto.addColorStop(1,'#120c16');
+  g.fillStyle=manto;
+  g.beginPath();
+  g.moveTo(20+passo,124);g.lineTo(30,52);g.lineTo(38,26);
+  g.lineTo(58,26);g.lineTo(66,52);g.lineTo(76-passo,124);
+  g.lineTo(62,116);g.lineTo(52,124);g.lineTo(42,115);
+  g.lineTo(32,124);g.closePath();g.fill();
+  g.strokeStyle='rgba(120,84,140,0.55)';g.lineWidth=2;
+  for(const dx of[-14,-5,5,14]){
+   g.beginPath();g.moveTo(48+dx*0.6,44);
+   g.quadraticCurveTo(48+dx,84,48+dx*1.25,118);g.stroke();
+  }
+  const armadura=g.createLinearGradient(30,40,66,86);
+  armadura.addColorStop(0,'#6d6a72');armadura.addColorStop(0.5,'#3c3a44');
+  armadura.addColorStop(1,'#22202a');
+  g.fillStyle=armadura;
+  g.beginPath();
+  g.moveTo(32,46);g.lineTo(64,46);g.lineTo(60,82);g.lineTo(48,90);
+  g.lineTo(36,82);g.closePath();g.fill();
+  g.strokeStyle='#191720';g.lineWidth=2;g.stroke();
+  g.fillStyle='#c47a42';
+  g.beginPath();g.arc(48,62,7,0,Math.PI*2);g.fill();
+  g.fillStyle='#e8c84a';
+  g.beginPath();g.arc(48,62,3.4,0,Math.PI*2);g.fill();
+  g.fillStyle='#2c1e33';
+  g.beginPath();g.arc(48,30,17,Math.PI,0);g.lineTo(65,48);
+  g.quadraticCurveTo(48,38,31,48);g.closePath();g.fill();
+  g.fillStyle='#17101d';
+  g.beginPath();g.ellipse(48,36,11,13,0,0,Math.PI*2);g.fill();
+  g.fillStyle='#ffd94a';
+  g.shadowColor='#ffb020';g.shadowBlur=7;
+  g.beginPath();g.arc(43,35,2.6,0,Math.PI*2);g.fill();
+  g.beginPath();g.arc(53,35,2.6,0,Math.PI*2);g.fill();
+  g.shadowBlur=0;
+  g.strokeStyle='#d8d2c4';g.lineWidth=2;
+  for(const dx of[-5,0,5]){
+   g.beginPath();g.moveTo(48+dx,44);g.lineTo(48+dx*0.7,49);g.stroke();
+  }
+  const bracoY=ataque?18:66,maoX=ataque?16:22;
+  g.strokeStyle='#2c1e33';g.lineWidth=11;g.lineCap='round';
+  g.beginPath();g.moveTo(34,50);g.lineTo(maoX,bracoY);g.stroke();
+  g.beginPath();g.moveTo(62,50);g.lineTo(96-maoX,bracoY);g.stroke();
+  g.strokeStyle='#d8d2c4';g.lineWidth=2.4;
+  for(const lado of[-1,1])for(let n=0;n<3;n++){
+   const hx=48+lado*(48-maoX),hy=bracoY;
+   g.beginPath();g.moveTo(hx,hy);
+   g.lineTo(hx+lado*(7+n*3),hy+9-n*3);g.stroke();
+  }
+  g.fillStyle='#191720';g.fillRect(34,86,28,7);
+  g.fillStyle='#e8c84a';g.fillRect(44,87,8,5);
+ });
+}
+const figurasGuardiao=[0,1,2,3].map(figuraGuardiao);
+const figuraChave=telaPropria(72,72,(g)=>{
+ g.strokeStyle='rgba(255,190,60,0.35)';g.lineWidth=10;
+ g.beginPath();g.arc(24,36,13,0,Math.PI*2);g.stroke();
+ const ouro=g.createLinearGradient(8,18,64,54);
+ ouro.addColorStop(0,'#ffe98a');ouro.addColorStop(0.55,'#e8c84a');
+ ouro.addColorStop(1,'#9a7418');
+ g.strokeStyle=ouro;g.lineWidth=7;g.lineCap='round';
+ g.beginPath();g.arc(24,36,13,0,Math.PI*2);g.stroke();
+ g.beginPath();g.moveTo(35,36);g.lineTo(64,36);
+ g.moveTo(52,36);g.lineTo(52,50);g.moveTo(64,36);g.lineTo(64,54);g.stroke();
+ g.fillStyle='#fff3b0';g.beginPath();g.arc(19,29,3,0,Math.PI*2);g.fill();
+});
+const figuraMunicao=telaPropria(80,64,(g)=>{
+ g.fillStyle='rgba(0,0,0,0.4)';
+ g.beginPath();g.ellipse(40,58,30,5,0,0,Math.PI*2);g.fill();
+ const caixa=g.createLinearGradient(0,22,0,58);
+ caixa.addColorStop(0,'#5d4a26');caixa.addColorStop(1,'#33270f');
+ g.fillStyle=caixa;g.fillRect(10,26,60,30);
+ g.strokeStyle='#191207';g.lineWidth=3;g.strokeRect(10,26,60,30);
+ g.fillStyle='#241a08';g.fillRect(10,26,60,8);
+ for(let n=0;n<5;n++){
+  const x=18+n*11;
+  g.fillStyle='#8a6a2a';g.fillRect(x,10,7,18);
+  g.fillStyle='#e8c84a';g.beginPath();
+  g.moveTo(x,10);g.lineTo(x+3.5,2);g.lineTo(x+7,10);g.closePath();g.fill();
+ }
+ g.fillStyle='#e8c84a';g.font='bold 11px sans-serif';
+ g.textAlign='center';g.fillText('MUNIÇÃO',40,49);
+});
+const figuraVida=telaPropria(72,64,(g)=>{
+ g.fillStyle='rgba(0,0,0,0.4)';
+ g.beginPath();g.ellipse(36,58,27,5,0,0,Math.PI*2);g.fill();
+ const caixa=g.createLinearGradient(0,14,0,56);
+ caixa.addColorStop(0,'#f3ede3');caixa.addColorStop(1,'#b9b0a0');
+ g.fillStyle=caixa;g.fillRect(8,16,56,40);
+ g.strokeStyle='#6d675c';g.lineWidth=3;g.strokeRect(8,16,56,40);
+ g.fillStyle='#c0392b';
+ g.fillRect(31,22,10,28);g.fillRect(22,31,28,10);
+});
+const figuraSaida=telaPropria(96,128,(g)=>{
+ const brilho=g.createRadialGradient(48,64,6,48,64,58);
+ brilho.addColorStop(0,'rgba(255,224,130,0.95)');
+ brilho.addColorStop(0.55,'rgba(232,200,74,0.45)');
+ brilho.addColorStop(1,'rgba(232,200,74,0)');
+ g.fillStyle=brilho;g.fillRect(0,0,96,128);
+ g.strokeStyle='#e8c84a';g.lineWidth=6;
+ g.beginPath();g.moveTo(24,124);g.lineTo(24,48);
+ g.quadraticCurveTo(48,12,72,48);g.lineTo(72,124);g.stroke();
+ g.fillStyle='#fff3b0';g.font='bold 15px sans-serif';
+ g.textAlign='center';g.fillText('SAÍDA',48,70);
+});
+const figuraArma=telaPropria(240,300,(g)=>{
+ const madeira=g.createLinearGradient(70,150,170,300);
+ madeira.addColorStop(0,'#6d4a2a');madeira.addColorStop(0.5,'#4a2f18');
+ madeira.addColorStop(1,'#2c1a0c');
+ g.fillStyle=madeira;
+ g.beginPath();
+ g.moveTo(72,300);g.lineTo(92,176);g.lineTo(148,176);
+ g.lineTo(168,300);g.closePath();g.fill();
+ g.strokeStyle='rgba(20,10,4,0.65)';g.lineWidth=2;
+ for(let n=0;n<6;n++){
+  g.beginPath();g.moveTo(88+n*12,296);
+  g.quadraticCurveTo(96+n*10,232,104+n*8,182);g.stroke();
+ }
+ const metal=g.createLinearGradient(96,0,144,0);
+ metal.addColorStop(0,'#17181c');metal.addColorStop(0.38,'#5d6068');
+ metal.addColorStop(0.55,'#2c2e34');metal.addColorStop(1,'#101114');
+ g.fillStyle=metal;g.fillRect(104,26,32,158);
+ g.fillStyle='#0a0b0d';g.fillRect(112,8,16,30);
+ g.fillStyle='#7d8089';g.fillRect(117,2,6,12);
+ g.fillStyle='#3a3c42';g.fillRect(96,150,48,34);
+ g.strokeStyle='#141518';g.lineWidth=3;g.strokeRect(96,150,48,34);
+ g.fillStyle='#c47a42';g.beginPath();g.arc(120,167,6,0,Math.PI*2);g.fill();
+ const bomba=g.createLinearGradient(92,108,148,108);
+ bomba.addColorStop(0,'#7d5630');bomba.addColorStop(0.5,'#54371c');
+ bomba.addColorStop(1,'#33200f');
+ g.fillStyle=bomba;g.fillRect(94,104,52,42);
+ g.strokeStyle='rgba(16,8,2,0.8)';g.lineWidth=3;
+ for(let y=110;y<146;y+=8){
+  g.beginPath();g.moveTo(94,y);g.lineTo(146,y);g.stroke();
+ }
+ g.fillStyle='#241a12';
+ g.beginPath();g.ellipse(88,252,30,42,-0.35,0,Math.PI*2);g.fill();
+ g.beginPath();g.ellipse(154,262,30,44,0.35,0,Math.PI*2);g.fill();
+ g.strokeStyle='rgba(212,175,55,0.5)';g.lineWidth=3;
+ g.beginPath();g.ellipse(88,252,30,42,-0.35,0.4,2.4);g.stroke();
+ g.beginPath();g.ellipse(154,262,30,44,0.35,0.7,2.7);g.stroke();
+});
+function desenha(){
+ const fov=1.15;
+ const andando=teclas.size&&estado==='jogando'&&!pausado;
+ const balancoCabeca=andando?Math.sin(tempo*9)*2.2:0;
+ const horizonte=RH*0.52+balancoCabeca;
+ const dados=quadroBaixo.data;
+ const dirX=Math.cos(jogador.ang),dirY=Math.sin(jogador.ang);
+ const plano=Math.tan(fov/2);
+ const planoX=-dirY*plano,planoY=dirX*plano;
+ // chão e teto projetados por linha, com névoa
+ for(let y=Math.floor(horizonte)+1;y<RH;y++){
+  const p=y-horizonte;
+  const distLinha=(0.5*RH)/p;
+  const passoX=distLinha*2*planoX/RW,passoY=distLinha*2*planoY/RW;
+  let chaoX=jogador.x+distLinha*(dirX-planoX);
+  let chaoY=jogador.y+distLinha*(dirY-planoY);
+  const neblina=Math.exp(-distLinha*0.20);
+  const luzChao=(0.22+0.78*neblina);
+  const yTeto=Math.max(0,Math.floor(2*horizonte-y));
+  for(let x=0;x<RW;x++){
+   const tx=Math.floor(((chaoX%1)+1)%1*64)&63;
+   const ty=Math.floor(((chaoY%1)+1)%1*64)&63;
+   const ti=(ty*64+tx)*3;
+   let i=(y*RW+x)*4;
+   dados[i]=texturaChao[ti]*luzChao+18*(1-neblina);
+   dados[i+1]=texturaChao[ti+1]*luzChao+13*(1-neblina);
+   dados[i+2]=texturaChao[ti+2]*luzChao+9*(1-neblina);
+   dados[i+3]=255;
+   i=(yTeto*RW+x)*4;
+   const luzTeto=luzChao*0.62;
+   dados[i]=texturaTeto[ti]*luzTeto+10*(1-neblina);
+   dados[i+1]=texturaTeto[ti+1]*luzTeto+8*(1-neblina);
+   dados[i+2]=texturaTeto[ti+2]*luzTeto+7*(1-neblina);
+   dados[i+3]=255;
+   chaoX+=passoX;chaoY+=passoY;
+  }
+ }
+ // paredes amostradas por coluna, material e variação por bloco
+ for(let x=0;x<RW;x++){
+  const cam=2*x/RW-1,ang=jogador.ang+cam*fov/2;
+  const r=raio(ang);
+  const corrigida=r.dist*Math.cos(ang-jogador.ang);
+  profundidade[x]=corrigida;
+  const alturaParede=RH/Math.max(corrigida,0.0001);
+  const topo=horizonte-alturaParede/2;
+  const inicio=Math.max(0,Math.ceil(topo));
+  const fim=Math.min(RH-1,Math.floor(topo+alturaParede));
+  const textura=r.tipo==='P'?texturaPorta:
+   r.tipo==='%'?texturaMetal:
+   r.tipo==='&'?texturaPedraEscura:texturaPedra;
+  let texX=Math.floor(r.paredeX*64);
+  if((r.lado===0&&Math.cos(ang)>0)||(r.lado===1&&Math.sin(ang)<0))
+   texX=63-texX;
+  texX=Math.max(0,Math.min(63,texX));
+  const variacao=0.86+ruido(r.mx,r.my,131)*0.28;
+  const tom=ruido(r.mx,r.my,137);
+  const neblina=Math.exp(-corrigida*0.20);
+  const luz=(0.20+0.80*neblina)*(r.lado?0.70:1)*variacao;
+  const passoTex=64/alturaParede;
+  let texPos=(inicio-topo)*passoTex;
+  for(let y=inicio;y<=fim;y++){
+   const texY=Math.floor(texPos)&63;
+   const ti=(texY*64+texX)*3;
+   const i=(y*RW+x)*4;
+   const pertoBase=texY>54?0.82:1;
+   dados[i]=textura[ti]*luz*pertoBase*(0.94+tom*0.12)+20*(1-neblina);
+   dados[i+1]=textura[ti+1]*luz*pertoBase+14*(1-neblina);
+   dados[i+2]=textura[ti+2]*luz*pertoBase*(1.06-tom*0.12)+10*(1-neblina);
+   dados[i+3]=255;
+   texPos+=passoTex;
+  }
+ }
+ ctxBaixo.putImageData(quadroBaixo,0,0);
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(telaBaixa,0,0,L,A);
+ ctx.imageSmoothingEnabled=true;
+ const horizonteTela=horizonte/RH*A;
+ // figuras pré-desenhadas, recortadas pela profundidade
+ const figuras=[];
+ for(const o of objetos)figuras.push({tipo:o.tipo,x:o.x,y:o.y});
+ for(const i of inimigos)if(i.vida>0||i.morto>0)
+  figuras.push({tipo:'inimigo',x:i.x,y:i.y,vida:i.vida,
+   morto:i.morto,ataque:i.ataque});
+ figuras.sort((a,b)=>
+  Math.hypot(b.x-jogador.x,b.y-jogador.y)-
+  Math.hypot(a.x-jogador.x,a.y-jogador.y));
+ for(const fig of figuras){
+  const dx=fig.x-jogador.x,dy=fig.y-jogador.y;
+  const dist=Math.hypot(dx,dy);
+  let dif=Math.atan2(dy,dx)-jogador.ang;
+  while(dif>Math.PI)dif-=2*Math.PI;
+  while(dif<-Math.PI)dif+=2*Math.PI;
+  if(Math.abs(dif)>1.05||dist<0.22)continue;
+  const telaX=L/2+Math.tan(dif)/plano*L/2;
+  const tam=A/dist;
+  const neblina=Math.exp(-dist*0.20);
+  let imagem,largura,altura,base;
+  if(fig.tipo==='inimigo'){
+   const animando=fig.vida>0&&dist<7;
+   const quadroAnim=fig.vida<=0?0:
+    (dist<1.25&&fig.ataque>0.55)?3:
+    animando?(Math.floor(tempo*5+fig.x*3+fig.y)%2?1:2):0;
+   imagem=figurasGuardiao[quadroAnim];
+   altura=tam*0.96;largura=altura*0.75;
+   base=horizonteTela+tam/2;
+   if(fig.vida<=0){
+    const queda=1-Math.max(0,fig.morto)/0.6;
+    altura*=1-queda*0.55;base+=queda*tam*0.05;
+   }
+  }else if(fig.tipo==='saida'){
+   imagem=figuraSaida;altura=tam*1.02;largura=altura*0.75;
+   base=horizonteTela+tam/2;
+  }else{
+   imagem=fig.tipo==='chave'?figuraChave:
+    fig.tipo==='municao'?figuraMunicao:figuraVida;
+   largura=tam*0.42;altura=largura*imagem.height/imagem.width;
+   const flutua=Math.sin(tempo*3+fig.x+fig.y)*tam*0.025;
+   base=horizonteTela+tam/2-flutua;
+  }
+  const esquerda=telaX-largura/2,topoFig=base-altura;
+  ctx.save();
+  ctx.globalAlpha=0.35+0.65*neblina;
+  const fatia=4;
+  for(let sx=0;sx<largura;sx+=fatia){
+   const coluna=Math.floor((esquerda+sx)/L*RW);
+   if(coluna<0||coluna>=RW)continue;
+   if(dist>profundidade[coluna]+0.12)continue;
+   ctx.drawImage(imagem,
+    sx/largura*imagem.width,0,
+    Math.max(1,fatia/largura*imagem.width),imagem.height,
+    esquerda+sx,topoFig,fatia+1,altura);
+  }
+  ctx.restore();
+  const colunaCentro=Math.max(0,Math.min(RW-1,Math.floor(telaX/L*RW)));
+  if(fig.tipo==='inimigo'&&fig.vida>0&&dist<8&&dist<=profundidade[colunaCentro]+0.12){
+   ctx.fillStyle='rgba(0,0,0,0.65)';
+   ctx.fillRect(esquerda,topoFig-13,largura,6);
+   ctx.fillStyle='#c0392b';
+   ctx.fillRect(esquerda,topoFig-13,
+    largura*Math.max(0,fig.vida)/100,6);
+  }
+ }
+ // névoa e vinheta de atmosfera
+ const vinheta=ctx.createRadialGradient(
+  L/2,A/2,A*0.34,L/2,A/2,A*0.86);
+ vinheta.addColorStop(0,'rgba(0,0,0,0)');
+ vinheta.addColorStop(1,'rgba(5,3,2,0.52)');
+ ctx.fillStyle=vinheta;ctx.fillRect(0,0,L,A);
+ // arma pré-desenhada com balanço, recuo e clarão
+ const balancoX=andando?Math.sin(tempo*7)*7:Math.sin(tempo*1.6)*2;
+ const balancoY=andando?Math.abs(Math.cos(tempo*7))*6:0;
+ const armaLargura=L*0.44,armaAltura=armaLargura*1.25;
+ ctx.drawImage(figuraArma,
+  L/2-armaLargura/2+balancoX,
+  A-armaAltura+58+balancoY+recuo*22,
+  armaLargura,armaAltura);
+ if(clarão>0){
+  const cx=L/2+balancoX,cy=A-armaAltura+54+balancoY+recuo*22;
+  const fogo=ctx.createRadialGradient(cx,cy,2,cx,cy,86);
+  fogo.addColorStop(0,'rgba(255,244,190,0.98)');
+  fogo.addColorStop(0.35,'rgba(255,176,48,0.88)');
+  fogo.addColorStop(1,'rgba(255,110,20,0)');
+  ctx.fillStyle=fogo;
+  ctx.beginPath();
+  for(let n=0;n<12;n++){
+   const a=n*Math.PI/6,r=n%2?34:82;
+   const px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r*0.72;
+   if(n===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.fill();
+ }
+ // mira
+ ctx.strokeStyle='rgba(243,237,227,0.92)';ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.moveTo(L/2-14,horizonteTela);ctx.lineTo(L/2-5,horizonteTela);
+ ctx.moveTo(L/2+5,horizonteTela);ctx.lineTo(L/2+14,horizonteTela);
+ ctx.moveTo(L/2,horizonteTela-14);ctx.lineTo(L/2,horizonteTela-5);
+ ctx.moveTo(L/2,horizonteTela+5);ctx.lineTo(L/2,horizonteTela+14);
+ ctx.stroke();
+ // marca de acerto: X curto sobre a mira (fila Labirinto)
+ if(marcaAcerto>0){
+  ctx.strokeStyle='rgba(232,200,74,0.98)';ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(L/2-18,horizonteTela-18);ctx.lineTo(L/2-7,horizonteTela-7);
+  ctx.moveTo(L/2+18,horizonteTela-18);ctx.lineTo(L/2+7,horizonteTela-7);
+  ctx.moveTo(L/2-18,horizonteTela+18);ctx.lineTo(L/2-7,horizonteTela+7);
+  ctx.moveTo(L/2+18,horizonteTela+18);ctx.lineTo(L/2+7,horizonteTela+7);
+  ctx.stroke();
+ }
+ // objetivo no topo: seta, nome e distância em células
+ const objetivoHud=objetivoAtual();
+ ctx.fillStyle='rgba(8,7,6,0.62)';
+ ctx.fillRect(L/2-190,10,380,38);
+ ctx.strokeStyle='rgba(212,175,55,0.75)';ctx.lineWidth=1;
+ ctx.strokeRect(L/2-190,10,380,38);
+ ctx.fillStyle='#f3ede3';ctx.font='bold 19px sans-serif';
+ ctx.textAlign='center';
+ ctx.fillText('Objetivo: '+objetivoHud.seta+' '+objetivoHud.nome+
+  ' · '+objetivoHud.distancia.toFixed(0)+' · '+objetivoHud.direcao,
+  L/2,35);
+ // easter egg curto: digitar corvo chama o corvo dourado
+ if(corvoSecreto>0){
+  ctx.fillStyle='rgba(212,175,55,0.95)';
+  ctx.font='bold 54px sans-serif';ctx.textAlign='center';
+  ctx.fillText('🐦‍⬛',L/2,110);
+  ctx.font='bold 20px sans-serif';
+  ctx.fillText('O corvo viu você.',L/2,140);
+ }
+ // barra de estado com material
+ const barra=ctx.createLinearGradient(0,A-50,0,A);
+ barra.addColorStop(0,'#2c241b');barra.addColorStop(0.12,'#17120d');
+ barra.addColorStop(1,'#0b0907');
+ ctx.fillStyle=barra;ctx.fillRect(0,A-50,L,50);
+ ctx.fillStyle='#c47a42';ctx.fillRect(0,A-50,L,3);
+ ctx.font='bold 20px sans-serif';ctx.textAlign='left';
+ ctx.fillStyle=jogador.vida<=30?'#e05252':'#e8c84a';
+ ctx.fillText('VIDA '+Math.max(0,Math.ceil(jogador.vida)),16,A-17);
+ ctx.fillStyle='#e8c84a';
+ ctx.fillText('MUNIÇÃO '+jogador.municao,168,A-17);
+ ctx.fillText('CHAVE '+(jogador.chave?'SIM':'NÃO'),362,A-17);
+ ctx.textAlign='right';
+ ctx.fillText('GUARDIÕES '+inimigos.filter(i=>i.vida>0).length,L-16,A-17);
+ if(danoTela>0){
+  ctx.fillStyle='rgba(160,20,20,'+(danoTela*0.9)+')';
+  ctx.fillRect(0,0,L,A);
+ }
+ if(pausado||estado!=='jogando'){
+  ctx.fillStyle='rgba(8,7,6,0.55)';ctx.fillRect(0,0,L,A);
+  ctx.fillStyle='#f3ede3';ctx.font='bold 44px sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText(pausado?'PAUSADO':(estado==='venceu'?'VOCÊ ESCAPOU':'VOCÊ CAIU'),
+   L/2,A/2);
+  ctx.font='20px sans-serif';
+  ctx.fillText(pausado?'P continua':'R joga de novo',L/2,A/2+40);
+ }
+}
+function quadro(agora){
+ const dt=ultimo?Math.min(0.05,(agora-ultimo)/1000):0;
+ ultimo=agora;
+ passo(dt);desenha();
+ quadros++;quadrosTempo+=dt;
+ if(quadrosTempo>=1){fps=Math.round(quadros/quadrosTempo);
+  quadros=0;quadrosTempo=0;atualiza();}
+ requestAnimationFrame(quadro);
+}
+tela.addEventListener('keydown',evento=>{
+ const tecla=evento.key.toLowerCase();
+ if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(tecla))
+  evento.preventDefault();
+ if(tecla==='p'&&estado==='jogando'){pausado=!pausado;atualiza();}
+ if(tecla==='r'||(tecla==='enter'&&estado!=='jogando'))reinicia();
+ if(tecla===' '||tecla==='f')atira();
+ if(tecla==='e')usa();
+ sequencia=(sequencia+tecla).slice(-5);
+ if(sequencia==='corvo'){corvoSecreto=2.5;som(1180,0.25,'triangle');
+  tela.dataset.corvoSecreto='sim';
+  if(mensagem)mensagem.textContent='O corvo viu você. Continue: ache a chave, abra a porta, alcance a saída.';}
+ teclas.add(tecla);
+});
+tela.addEventListener('keyup',evento=>{
+ teclas.delete(evento.key.toLowerCase());
+});
+let arrasto=null;
+tela.addEventListener('pointerdown',evento=>{
+ tela.focus();
+ arrasto={x:evento.clientX,y:evento.clientY,moveu:false};
+});
+tela.addEventListener('pointermove',evento=>{
+ if(!arrasto)return;
+ const dx=evento.clientX-arrasto.x;
+ if(Math.abs(dx)>3)arrasto.moveu=true;
+ jogador.ang+=dx*0.005;
+ arrasto.x=evento.clientX;arrasto.y=evento.clientY;
+});
+tela.addEventListener('pointerup',evento=>{
+ if(arrasto&&!arrasto.moveu)atira();
+ arrasto=null;
+});
+tela.addEventListener('pointercancel',()=>{arrasto=null;});
+// botões de toque gerados sobre a tela (celular)
+const caixa=document.createElement('div');
+caixa.style.cssText='position:relative;max-width:100%';
+tela.parentNode.insertBefore(caixa,tela);
+caixa.appendChild(tela);
+tela.style.width='100%';tela.style.height='auto';tela.style.display='block';
+function botao(rotulo,estilo,acao){
+ const b=document.createElement('button');
+ b.type='button';b.textContent=rotulo;b.setAttribute('aria-label',rotulo);
+ b.style.cssText='position:absolute;z-index:3;min-width:48px;min-height:48px;'+
+  'border-radius:999px;border:1px solid rgba(232,200,74,0.7);'+
+  'background:rgba(14,13,12,0.55);color:#f3ede3;font-weight:800;'+
+  'font-size:15px;touch-action:none;user-select:none;-webkit-user-select:none;'+estilo;
+ const liga=e=>{e.preventDefault();tela.focus();acao(true);};
+ const desliga=e=>{e.preventDefault();acao(false);};
+ b.addEventListener('pointerdown',liga);
+ b.addEventListener('pointerup',desliga);
+ b.addEventListener('pointercancel',desliga);
+ b.addEventListener('pointerleave',desliga);
+ caixa.appendChild(b);
+ return b;
+}
+const segura=tecla=>ligado=>{
+ if(ligado)teclas.add(tecla);else teclas.delete(tecla);
+};
+botao('▲','left:64px;bottom:118px',segura('w'));
+botao('▼','left:64px;bottom:56px',segura('s'));
+botao('◀','left:6px;bottom:87px',segura('arrowleft'));
+botao('▶','left:122px;bottom:87px',segura('arrowright'));
+botao('ATIRAR','right:10px;bottom:96px;padding:0 14px',
+ ligado=>{if(ligado)atira();});
+botao('USAR','right:10px;bottom:36px;padding:0 14px',
+ ligado=>{if(ligado)usa();});
+reinicia();desenha();requestAnimationFrame(quadro);
+})();
+
+</script>
+<script src="video-v3-0.js"></script>
+<script src="video-v3-1.js"></script>
+<script src="video-v3-2.js"></script>
+<script src="video-v3-3.js"></script>
+<script src="video-v3-4.js"></script>
+<script>
+(function(){var b=window.__aprumoVideoPt||"";var bin=atob(b);var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++){bytes[i]=bin.charCodeAt(i);}var v=document.getElementById("video-pt");if(v){v.src=URL.createObjectURL(new Blob([bytes],{type:"video/mp4"}));}})();
+</script>
+</body>
+</html>
