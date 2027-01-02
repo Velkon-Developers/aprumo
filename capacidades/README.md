@@ -2,7 +2,7 @@
 
 Programas completos da Aprumo além da conta: página web,
 jogo, serviço, dados tipados e vídeo, todos como dado
-conferido na mesma língua (seções 7.13 a 7.19 da
+conferido na mesma língua (seções 7.13 a 7.24 da
 especificação). HTML/CSS/JS, JSON/XML/YAML e GIF são saída
 gerada; escrever é sempre em português. Preços são de
 demonstração. Rode da raiz do pacote com
@@ -47,3 +47,11 @@ prova em texto é `conformidade/compila/fonte-ttf.apr` — a
 suíte roda essa prova quando os arquivos
 `conformidade/fontes/Archivo-*.ttf` estão presentes e a pula
 nomeando quando não estão.
+
+- `banco-versionado.apr` — banco versionado com viagem no
+  tempo (7.22), API HTTP JSON e consulta estilo GraphQL.
+- `provar-mcp.py` — prova do sandbox de agente MCP (7.23)
+  com cliente real: `python3 capacidades/provar-mcp.py`.
+- `labirinto.apr` / `labirinto-realista.apr` — Labirinto do
+  Corvo simples (7.20) e realista com as 24 técnicas
+  nomeadas (7.24), jogáveis na página.
