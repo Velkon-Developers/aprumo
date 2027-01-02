@@ -1,0 +1,83 @@
+// Labirinto do Corvo realista (7.24): as 24 técnicas do
+// reel de referência trazidas como mecanismo do construtor
+// nosso — operação booleana, chanfro, kit modular, projeção
+// triplanar, deslocamento, ambientação, traçado de
+// caminhos, redução de ruído, poeira em suspensão,
+// anisotropia, desgaste de borda, mira holográfica, recuo
+// por mola, luz dinâmica, corpo rígido, simulação de
+// fluidos, distorção de calor, paralaxe, ricochete, fratura
+// de Voronoi, destruição procedural, exposição automática,
+// flare anamórfico e grão de filme. Mapa com B barril,
+// X caixa, G vidro. Runtime JavaScript gerado fechado,
+// mesma honestidade da versão simples.
+
+módulo labirinto_realista
+
+função mapa_da_fase() -> Lista<Texto> {
+  retorne [
+    "####################",
+    "#J..B.%......&.....#",
+    "#..X..%..I...&..M..#",
+    "#..%%.G.&&......#.#",
+    "#..B..I......%%....#",
+    "###.%%%%.&&&&......#",
+    "#..X...%..#..I..#..#",
+    "#.V....%..C..#.....#",
+    "#..B...%%%.###D#####",
+    "#..I.......#....#.S#",
+    "#....&&....#..M..###",
+    "#.X..&.....#.......#",
+    "#....&..I......V...#",
+    "####################"
+  ]
+}
+
+função montar_jogo() -> Jogo {
+  retorne Jogo.labirinto_realista(
+    "Labirinto do Corvo — realista", 720, 480,
+    mapa_da_fase(), Jogo.técnicas_do_realismo())
+}
+
+função montar_pagina() -> Página {
+  seja jogo = montar_jogo()
+  seja elementos = [
+    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo — realista"), Elemento.parágrafo("As 24 técnicas nomeadas, cada uma como mecanismo: atire no vidro, nos barris e nas caixas.")]),
+    Elemento.conteúdo_principal(
+      [
+        Elemento.parágrafo("Vida: 100 · Munição: 24").com_identificador("placar-realista"),
+        Elemento.tela(
+          "tela-labirinto-realista",
+          "Tela do Labirinto do Corvo realista. WASD ou setas movem e viram, arrastar olha, clique ou espaço atira, E usa a porta, R reinicia.",
+          jogo.largura(),
+          jogo.altura()
+        ),
+        Elemento.parágrafo("Clique na tela para jogar.").com_identificador("mensagem-realista")
+      ]
+    )
+  ]
+  seja pagina = Página.de("Labirinto do Corvo realista — Aprumo", "Versão realista do labirinto com as 24 técnicas do realismo.", elementos)
+  retorne pagina.com_interação(
+    Interação.jogo(
+      jogo,
+      "tela-labirinto-realista",
+      "placar-realista",
+      "mensagem-realista"
+    )
+  )
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  tente escrita.escrever_texto("labirinto-realista.html", montar_pagina().para_html())
+  diário.registrar("labirinto realista gerado")
+  retorne Certo(unidade)
+}
+
+teste "24 técnicas e página realista" {
+  verifique Jogo.técnicas_do_realismo().quantidade() == 24
+  verifique montar_jogo().técnicas().quantidade() == 24
+  verifique montar_jogo().gênero() == "labirinto_realista"
+  seja html = montar_pagina().para_html()
+  verifique html.conter("tela-labirinto-realista")
+  verifique html.conter("fratura")
+  verifique html.conter("Voronoi")
+}

@@ -3256,6 +3256,48 @@ função CaixaDeAreia.saída_máxima() -> Inteiro
   nomeando, como página, jogo, pet e banco).
 
 
+### 7.24 Labirinto realista — 24 técnicas nomeadas
+
+Referência trazida por Caio em 02/01/2027 (reel de
+@douglastecilla): nomear a técnica em vez de pedir
+"realista" genérico. Cada técnica vira mecanismo do
+construtor nosso, declarada como dado em português;
+técnica fora da lista é ignorada na construção, nunca
+inventada.
+
+```apr
+função Jogo.labirinto_realista(título: Texto,
+    largura: Inteiro, altura: Inteiro, mapa: Lista<Texto>,
+    técnicas: Lista<Texto>) -> Jogo
+função Jogo.técnicas_do_realismo() -> Lista<Texto>
+função Jogo.técnicas() -> Lista<Texto>
+```
+
+As 24: `operacao-booleana` (vão da porta subtraído da
+parede), `chanfro` (borda da parede com luz/sombra),
+`kit-modular` (variante por célula), `projecao-triplanar`
+(textura pela normal), `deslocamento` (altura procedural),
+`ambientacao` (barril `B`, caixa `X` no cenário),
+`tracado-de-caminhos` (luz direta + dois rebotes
+amostrados — aproximação nomeada, não path tracing
+completo), `reducao-de-ruido` (acumulação temporal leve),
+`poeira-em-suspensao`, `anisotropia` (risco alongado no
+chão), `desgaste-de-borda`, `mira-holografica`,
+`recuo-por-mola` (mola amortecida de verdade),
+`luz-dinamica` (clarão ilumina a parede),
+`corpo-rigido` (destrocos com gravidade e quique),
+`simulacao-de-fluidos` (fumaça que expande e sobe —
+partícula, não Navier-Stokes), `distorcao-de-calor`,
+`paralaxe`, `ricochete` (faísca volta), `fratura-de-voronoi`
+(vidro `G` quebra em células), `destruicao-procedural`
+(barril/caixa viram destrocos), `exposicao-automatica`,
+`flare-anamorfico`, `grao-de-filme`.
+
+Limites nomeados: raycaster em canvas, altura única,
+aproximações declaradas acima; lógica no navegador é
+runtime JavaScript gerado fechado, como na 7.20.
+
+
 ## 8. Exemplos completos
 
 ### 8.1 Saudação e leitura com capacidade

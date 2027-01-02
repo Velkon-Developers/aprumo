@@ -2,7 +2,7 @@
 
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 179/179](https://img.shields.io/badge/Su%C3%ADte-179%2F179-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 181/181](https://img.shields.io/badge/Su%C3%ADte-181%2F181-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
 
 
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
@@ -95,7 +95,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 179/179 no projeto e 179/179 executáveis neste pacote** (rodada de 02/01/2027, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português, banco versionado com viagem no tempo e sandbox MCP de agente), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
+v0.2 em construção aberta. **Suíte de conformidade: 181/181 no projeto e 181/181 executáveis neste pacote** (rodada de 02/01/2027, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português, banco versionado com viagem no tempo e sandbox MCP de agente), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -249,6 +249,16 @@ python3 conformidade/rodar.py       # suíte de conformidade
   MCP real: `python3 capacidades/provar-mcp.py` (14/14).
   Limites nomeados: sem transporte HTTP, sem recursos/prompts
   do MCP, sem isolamento de núcleo de sistema operacional.
+- **Labirinto realista** (`capacidades/labirinto-realista.apr`,
+  seção 7.24) — as 24 técnicas nomeadas do reel de
+  referência como mecanismo: operação booleana, chanfro,
+  kit modular, triplanar, deslocamento, ambientação,
+  traçado de caminhos aproximado, redução de ruído, poeira,
+  anisotropia, desgaste, mira holográfica, recuo por mola,
+  luz dinâmica, corpo rígido, fluidos por partícula, calor,
+  paralaxe, ricochete, Voronoi, destruição procedural,
+  exposição, flare anamórfico, grão de filme. Jogável na
+  página, abaixo da versão simples.
 - `site/` — página de apresentação gerada pela própria Aprumo
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.

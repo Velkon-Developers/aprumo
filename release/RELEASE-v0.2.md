@@ -3,7 +3,7 @@
 - **Ponto fixo fechado:** motor em Aprumo compila a si mesmo,
   C das gerações 1 e 2 idêntico byte a byte; `importe`
   multi-módulo, `Octetos` e `Estrangeiras` no subconjunto.
-- **Conformidade 179/179** no projeto e 179/179 executáveis
+- **Conformidade 181/181** no projeto e 181/181 executáveis
   neste pacote (rodada de 02/01/2027), mais 1 prova pulada nomeada no pacote
   (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
   snapshot UTF-8; roda no projeto).

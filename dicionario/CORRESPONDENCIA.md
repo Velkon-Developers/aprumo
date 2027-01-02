@@ -556,3 +556,32 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | capability-based security | manifesto da assinatura conferido contra a concessão | sem concessão, a capacidade fisicamente não chega ao script |
 | allowlist (capabilities) | CaixaDeAreia.permitir(nome) | abrir nome a nome; Estrangeiras e Servidor nunca entram |
 | timeout (sandbox) | APR702 tempo esgotado na caixa | laço sem fim termina nomeado, sem travar o servidor |
+
+## jogo
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| boolean operation | Jogo.labirinto_realista técnica operacao-booleana (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| bevel | Jogo.labirinto_realista técnica chanfro (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| modular kit | Jogo.labirinto_realista técnica kit-modular (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| triplanar mapping | Jogo.labirinto_realista técnica projecao-triplanar (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| displacement mapping | Jogo.labirinto_realista técnica deslocamento (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| set dressing | Jogo.labirinto_realista técnica ambientacao (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| path tracing | Jogo.labirinto_realista técnica tracado-de-caminhos (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| denoiser | Jogo.labirinto_realista técnica reducao-de-ruido (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| airborne dust | Jogo.labirinto_realista técnica poeira-em-suspensao (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| anisotropy | Jogo.labirinto_realista técnica anisotropia (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| edge wear | Jogo.labirinto_realista técnica desgaste-de-borda (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| holographic sight | Jogo.labirinto_realista técnica mira-holografica (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| spring recoil | Jogo.labirinto_realista técnica recuo-por-mola (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| dynamic light | Jogo.labirinto_realista técnica luz-dinamica (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| rigid body | Jogo.labirinto_realista técnica corpo-rigido (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| fluid simulation | Jogo.labirinto_realista técnica simulacao-de-fluidos (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| heat haze | Jogo.labirinto_realista técnica distorcao-de-calor (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| parallax mapping | Jogo.labirinto_realista técnica paralaxe (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| ricochet | Jogo.labirinto_realista técnica ricochete (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| Voronoi fracture | Jogo.labirinto_realista técnica fratura-de-voronoi (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| procedural destruction | Jogo.labirinto_realista técnica destruicao-procedural (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| auto exposure | Jogo.labirinto_realista técnica exposicao-automatica (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| anamorphic flare | Jogo.labirinto_realista técnica flare-anamorfico (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| film grain | Jogo.labirinto_realista técnica grao-de-filme (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
