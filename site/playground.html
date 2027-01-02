@@ -48,6 +48,7 @@
   }
   pre#saida.valido { border-color: #4a7a3a; }
   pre#saida.erro { border-color: #8a3a2e; }
+  #desenho img { max-width: 100%; display: block; margin-top: 1rem; border-radius: 8px; }
   footer { margin-top: 1.6rem; color: #a79f8c; font-size: .88rem; line-height: 1.6; }
   code { color: #c9a227; }
 </style>
@@ -55,38 +56,47 @@
 <body>
 <main>
   <h1>Aprumo <span class="ouro">— playground</span></h1>
-  <p class="lema">O verificador é a própria Aprumo conferindo Aprumo,
-  compilado para WebAssembly. Nenhum servidor: o código não sai do seu navegador.</p>
+  <p class="lema">O verificador e o interpretador são a própria Aprumo
+  conferindo e executando Aprumo, compilados para WebAssembly.
+  Nenhum servidor: o código não sai do seu navegador.</p>
 
   <div class="exemplos">
     <button type="button" data-exemplo="decimal">19_90</button>
     <button type="button" data-exemplo="escala">64 milhões</button>
     <button type="button" data-exemplo="capacidade">capacidade sem declarar</button>
+    <button type="button" data-exemplo="svg">SVG procedural</button>
   </div>
 
   <textarea id="codigo" spellcheck="false" aria-label="Código Aprumo"></textarea>
 
   <div class="acoes">
-    <button type="button" class="verificar" id="verificar" disabled>Verificar</button>
+    <button type="button" class="verificar" id="verificar" disabled>Verificar e executar</button>
     <span id="estado">carregando o verificador…</span>
   </div>
 
   <pre id="saida" aria-live="polite"></pre>
+  <div id="desenho"></div>
 
   <footer>
-    <p>O módulo <code>aprumo-verificador.wasm</code> é o leitor e o conferidor
-    escritos em Aprumo (<code>motor/leitor.apr</code> + <code>motor/conferidor.apr</code>),
+    <p>O módulo <code>aprumo-verificador.wasm</code> é o leitor, o conferidor e o
+    interpretador escritos em Aprumo (<code>motor/leitor.apr</code> +
+    <code>motor/conferidor.apr</code> + <code>motor/interpretador.apr</code>),
     compilados pelo perfil árvore e ligados com um shim freestanding mínimo.
-    Ele confere tipos, nomes, capacidades e <code>caso</code> exaustivo, e responde
-    <code>válido</code> ou o diagnóstico com código APR. Não executa o programa,
-    não resolve <code>importe</code> de outros arquivos e arquivo grande demora:
-    o conferidor monta a árvore por concatenação de texto.</p>
+    Ele confere tipos, nomes, capacidades e <code>caso</code> exaustivo; inválido
+    responde o diagnóstico com código APR, válido com <code>principal</code>
+    executa e mostra a saída do Diário (SVG registrado no Diário é desenhado).
+    Capacidade além de Diário/Argumentos, arte/imagem e método fora do
+    subconjunto recusam nomeando o limite; laço e recursão têm teto de passos
+    e profundidade. Não resolve <code>importe</code> de outros arquivos e
+    arquivo grande demora: o conferidor monta a árvore por concatenação de texto.</p>
   </footer>
 </main>
 
 <script src="aprumo-verificador-wasm-0.js"></script>
 <script src="aprumo-verificador-wasm-1.js"></script>
 <script src="aprumo-verificador-wasm-2.js"></script>
+<script src="aprumo-verificador-wasm-3.js"></script>
+<script src="aprumo-verificador-wasm-4.js"></script>
 <script>
 const exemplos = {
   decimal: `função preço_com_desconto(preço: Decimal, desconto: Decimal) -> Decimal {
@@ -109,10 +119,30 @@ função principal(diário: Diário) -> Unidade {
   retorne arquivos.ler_texto("segredo.txt")
 }
 `,
+  svg: `função principal(diário: Diário) -> Unidade {
+  variável svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 200\">"
+  svg = svg + "<rect width=\"320\" height=\"200\" fill=\"#0b0b0d\"/>"
+  para cada linha em Intervalo.de(0, 4) {
+    para cada coluna em Intervalo.de(0, 8) {
+      seja cx = 25 + coluna * 40
+      seja cy = 30 + linha * 45
+      seja raio = 4 + coluna * 2
+      svg = svg + "<circle cx=\"" + cx.para_texto() +
+        "\" cy=\"" + cy.para_texto() +
+        "\" r=\"" + raio.para_texto() +
+        "\" fill=\"#c9a227\"/>"
+    }
+  }
+  svg = svg + "</svg>"
+  diário.registrar(svg)
+  retorne unidade
+}
+`,
 };
 
 const codigo = document.getElementById('codigo');
 const saida = document.getElementById('saida');
+const desenho = document.getElementById('desenho');
 const estado = document.getElementById('estado');
 const botao = document.getElementById('verificar');
 codigo.value = exemplos.decimal;
@@ -122,6 +152,7 @@ for (const b of document.querySelectorAll('[data-exemplo]')) {
     codigo.value = exemplos[b.dataset.exemplo];
     saida.textContent = '';
     saida.className = '';
+    desenho.innerHTML = '';
   });
 }
 
@@ -140,7 +171,7 @@ fetch('aprumo-verificador.wasm')
   .then((compilado) => {
     modulo = compilado;
     botao.disabled = false;
-    estado.textContent = 'verificador pronto';
+    estado.textContent = 'verificador e interpretador prontos';
   })
   .catch((erro) => {
     estado.textContent = 'não consegui carregar o verificador: ' + erro.message +
@@ -150,15 +181,25 @@ fetch('aprumo-verificador.wasm')
 botao.addEventListener('click', async () => {
   if (!modulo) return;
   botao.disabled = true;
-  estado.textContent = 'verificando…';
+  estado.textContent = 'verificando e executando…';
   saida.textContent = '';
   saida.className = '';
+  desenho.innerHTML = '';
   // deixa o navegador pintar o estado antes do trabalho pesado
   await new Promise((resolve) => setTimeout(resolve, 30));
   const inicio = performance.now();
   try {
     // instância nova por verificação: globais e memória zerados
-    const instancia = await WebAssembly.instantiate(modulo, {});
+    const instancia = await WebAssembly.instantiate(modulo, {
+      // só o Math do JavaScript entra: seno/cosseno e parentes
+      // dos métodos de Flutuante; nenhum acesso a rede ou disco
+      env: {
+        sin: Math.sin, cos: Math.cos, tan: Math.tan, exp: Math.exp,
+        log: Math.log, cbrt: Math.cbrt, asin: Math.asin,
+        acos: Math.acos, atan: Math.atan, log2: Math.log2,
+        log10: Math.log10, pow: Math.pow, atan2: Math.atan2,
+      },
+    });
     const ex = instancia.exports;
     const dados = new TextEncoder().encode(codigo.value);
     const ponteiro = ex.entrada_reservar(dados.length);
@@ -172,15 +213,25 @@ botao.addEventListener('click', async () => {
     const texto = new TextDecoder().decode(
       new Uint8Array(ex.memory.buffer, ex.saida_dados(), ex.saida_tamanho()));
     if (texto) {
+      const limpo = texto.trim();
       saida.textContent = texto.trimEnd();
-      saida.className = texto.startsWith('válido') ? 'valido' : 'erro';
+      saida.className = texto.startsWith('erro') ? 'erro' : 'valido';
+      // SVG registrado no Diário sai como está; a página desenha
+      // via <img> (script dentro de SVG em img não roda).
+      if (limpo.startsWith('<svg') && limpo.endsWith('</svg>')) {
+        const imagem = document.createElement('img');
+        imagem.alt = 'SVG gerado pelo programa';
+        imagem.src = 'data:image/svg+xml;charset=utf-8,' +
+          encodeURIComponent(limpo);
+        desenho.appendChild(imagem);
+      }
     } else if (trap) {
       saida.textContent = 'o verificador estourou um limite do navegador ' +
         '(memória ou pilha) neste código. Arquivo grande é o caso conhecido: ' +
         'o conferidor monta a árvore por concatenação de texto.';
       saida.className = 'erro';
     }
-    estado.textContent = 'verificado em ' +
+    estado.textContent = 'verificado e executado em ' +
       Math.round(performance.now() - inicio) + ' ms, no seu navegador';
   } catch (erro) {
     saida.textContent = 'erro inesperado: ' + erro.message;

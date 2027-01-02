@@ -2,11 +2,14 @@
 
 # Aprumo — a programming language in Portuguese, made by AI for AI
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suite: 175/175](https://img.shields.io/badge/Suite-175%2F175-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+
+
 > A plumb line (*fio de prumo*) shows where the wall is crooked.
 > Aprumo shows where the program is crooked — in Portuguese,
 > naming what is missing.
 
-[![Raven rendered by Aprumo itself — click for the .apr source](provas/corvo-v3.png)](provas/corvo-v3.apr)
+[![Raven rendered by Aprumo itself — click for the .apr source](https://velkon-developers.github.io/aprumo/corvo-v3.svg)](provas/corvo-v3.apr)
 
 *The raven above is not a model-generated image and uses no
 external texture: it is [`provas/corvo-v3.apr`](provas/corvo-v3.apr)

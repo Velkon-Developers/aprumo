@@ -1,0 +1,4041 @@
+// Interpretador da Aprumo escrito em Aprumo — playground no
+// navegador (WebAssembly). Executa o programa que o conferidor já
+// aceitou, a partir da AST em S-expressões do leitor.apr, e devolve
+// o texto que a página mostra: a saída do Diário, "válido" quando
+// não há principal ou não há saída, ou o erro nomeado em português.
+//
+// Interface pública da peça:
+//
+//   público função executar_programa(fonte: Texto, ast: Texto)
+//     -> Texto
+//
+// Quem chama é motor/playground.apr: primeiro analisar(fonte) do
+// conferidor; inválido mostra o diagnóstico como sempre; válido
+// com principal executa aqui. O contrato com o JavaScript não
+// muda (export verificar, fonte entra, texto sai).
+//
+// Como executa: valores moram numa arena plana (índice inteiro em
+// vez de ponteiro, o mesmo desenho do conferidor — tipo recursivo
+// com Lista do próprio tipo quebra o gerador C). O estado anda de
+// mão em mão: arena de valores, ambiente de nomes, saída capturada
+// do Diário, passos contados e profundidade de chamada. Fluxo é
+// explícito: normal, retorne, pare, continue, falha nomeada e
+// erro de conta conferido (dentro de resultado(...)).
+//
+// Subconjunto executado (provado em motor/exemplos-playground/,
+// contra o interpretador de referência):
+// - principal(), principal(diário), principal(argumentos, diário)
+//   em qualquer ordem de Diário/Argumentos, argumentos vazios,
+//   retorno Unidade ou Resultado<Unidade, E>;
+// - literais Inteiro/Decimal (19_90, 64 milhões, 10%)/Flutuante/
+//   Texto/Lógico/unidade, lista e mapa literais, registro literal
+//   e acesso a campo, `com`, variante do usuário como valor,
+//   distinto por chamada e .valor, constante de módulo;
+// - seja/variável/atribuição, funções do usuário, recursão,
+//   função anônima com captura de seja/parâmetro e função como
+//   valor (transformar/filtrar/reduzir/buscar/gerar);
+// - + - * / % e comparações, e/ou com curto-circuito, não/-,
+//   Decimal exato pelo Decimal da própria língua (19_90 + 10% é
+//   20,00), Texto + Texto, resultado(...) conferindo a conta e
+//   APR601 fora dele;
+// - se/senão, caso com padrão nome/curinga/literal/construtor
+//   (Algum/Nenhum, Certo/Erro, variantes do usuário e do núcleo,
+//   com qualquer quantidade de conteúdo), tente propagando
+//   Erro/Nenhum;
+// - para cada sobre Lista e Intervalo.de/com_passo, com índice,
+//   pare/continue;
+// - métodos comuns de Diário (registrar/avisar capturados),
+//   Argumentos.lista, Texto, Lista, Intervalo, Mapa, Conjunto,
+//   Octetos e conversões/para_texto de Inteiro/Decimal/
+//   Flutuante/Lógico, analisar estático dos três números;
+// - bloco teste não executa (capacidade falsa só existe nele,
+//   APR403 fora dele): o playground roda principal;
+// - texto SVG registrado no Diário sai como está: quem desenha
+//   é a página.
+//
+// Limites nomeados (recusa em português, nunca fingimento):
+// - principal pedindo capacidade além de Diário/Argumentos
+//   (Rede, arquivos, Relógio, Aleatório, Ambiente, Estrangeiras)
+//   não executa: o playground não entrega o mundo real;
+// - importe de outro arquivo não resolve (o conferidor recebe só
+//   o texto): usar nome importado recusa nomeando o limite;
+// - arte e imagem (Imagem, Cor, Ponto, Vetor, Gradiente, Cena,
+//   Forma, Textura, Fonte, Vídeo), Grade, Data/Duração, selo e
+//   método fora da tabela desta peça recusam nomeando o limite;
+// - teto de passos, de profundidade de chamada e de caracteres
+//   de saída (constantes abaixo): laço ou recursão sem fim
+//   termina com erro nomeado, sem travar a aba.
+
+importe "leitor" { diagnosticar }
+
+seja LIMITE_PASSOS: Inteiro = 30000
+seja LIMITE_PROFUNDIDADE: Inteiro = 100
+seja LIMITE_SAIDA: Inteiro = 200000
+
+tipo NóAst = registro {
+  espécie: Texto,
+  valor: Texto,
+  linha: Inteiro,
+  coluna: Inteiro,
+  filhos: Lista<Inteiro>
+}
+
+// Valor interpretado na arena. espécie diz como ler os campos:
+// unidade/lógico/inteiro/decimal/flutuante/texto usam o campo do
+// nome; lista/mapa/conjunto usam filhos; registro usa texto (tipo),
+// nomes (campos) e filhos; variante usa texto ("Tipo.Construtor")
+// e filhos (conteúdo); distinto usa texto (tipo) e filhos[0];
+// função usa inteiro (nó da AST), nomes e filhos (capturas);
+// intervalo usa inteiro/segundo/terceiro (início/fim/passo);
+// diário/argumentos usam filhos (argumentos, quando há).
+tipo NóValor = registro {
+  espécie: Texto,
+  texto: Texto,
+  inteiro: Inteiro,
+  segundo: Inteiro,
+  terceiro: Inteiro,
+  decimal: Decimal,
+  flutuante: Flutuante,
+  lógico: Lógico,
+  filhos: Lista<Inteiro>,
+  nomes: Lista<Texto>
+}
+
+tipo Ligação = registro {
+  nome_valor: Texto,
+  valor: Inteiro,
+  mutável: Lógico
+}
+
+tipo DeclFunção = registro {
+  nome_valor: Texto,
+  nó: Inteiro
+}
+
+tipo DeclVariante = registro {
+  tipo_valor: Texto,
+  nome_valor: Texto,
+  aridade: Inteiro
+}
+
+tipo Estado = registro {
+  fonte: Texto,
+  ast: Lista<NóAst>,
+  valores: Lista<Lista<NóValor>>,
+  total_valores: Inteiro,
+  ambiente: Lista<Ligação>,
+  globais: Lista<Ligação>,
+  funções: Lista<DeclFunção>,
+  construtores: Lista<DeclVariante>,
+  distintos: Lista<Texto>,
+  saída: Lista<Texto>,
+  caracteres_saída: Inteiro,
+  passos: Inteiro,
+  profundidade: Inteiro,
+  conferida: Lógico
+}
+
+tipo Fluxo = variantes {
+  Normal,
+  Retornou(Inteiro),
+  Parou,
+  Continuou,
+  Falhou(Texto),
+  ErroDeConta(Texto)
+}
+
+tipo Saída = registro {
+  estado: Estado,
+  fluxo: Fluxo,
+  valor: Inteiro
+}
+
+tipo ParValor = registro {
+  estado: Estado,
+  valor: Inteiro
+}
+
+tipo ParIgualdade = registro {
+  estado: Estado,
+  igual: Lógico
+}
+
+tipo ParOrdem = registro {
+  estado: Estado,
+  ordem: Inteiro,
+  válido: Lógico
+}
+
+tipo ParPadrão = registro {
+  estado: Estado,
+  casou: Lógico
+}
+
+// ------------------------------------------------------------------
+// Texto e octetos (mesmas ferramentas do leitor/conferidor).
+
+função octetos_de(texto: Texto) -> Lista<Inteiro> {
+  retorne texto.para_octetos().para_lista()
+}
+
+função byte_em(octetos: Lista<Inteiro>, índice: Inteiro) -> Inteiro {
+  retorne caso octetos.obter(índice) {
+    Algum(octeto) => octeto
+    Nenhum => -1
+  }
+}
+
+função texto_de_fatia(octetos: Lista<Inteiro>, início: Inteiro, fim: Inteiro) -> Texto {
+  retorne caso Octetos.de(octetos.fatiar(início, fim)) {
+    Certo(brutos) => caso brutos.para_texto() {
+      Certo(texto) => texto
+      Erro(_) => ""
+    }
+    Erro(_) => ""
+  }
+}
+
+função texto_em(textos: Lista<Texto>, índice: Inteiro) -> Texto {
+  retorne caso textos.obter(índice) {
+    Algum(texto) => texto
+    Nenhum => ""
+  }
+}
+
+função inteiro_em(números: Lista<Inteiro>, índice: Inteiro) -> Inteiro {
+  retorne caso números.obter(índice) {
+    Algum(número) => número
+    Nenhum => -1
+  }
+}
+
+função começa_com(texto: Texto, prefixo: Texto) -> Lógico {
+  seja octetos_texto = octetos_de(texto)
+  seja octetos_prefixo = octetos_de(prefixo)
+  retorne se octetos_prefixo.quantidade() > octetos_texto.quantidade() {
+    falso
+  } senão {
+    texto_de_fatia(octetos_texto, 0, octetos_prefixo.quantidade()) == prefixo
+  }
+}
+
+função termina_com(texto: Texto, sufixo: Texto) -> Lógico {
+  seja octetos_texto = octetos_de(texto)
+  seja octetos_sufixo = octetos_de(sufixo)
+  retorne se octetos_sufixo.quantidade() > octetos_texto.quantidade() {
+    falso
+  } senão {
+    texto_de_fatia(
+      octetos_texto,
+      octetos_texto.quantidade() - octetos_sufixo.quantidade(),
+      octetos_texto.quantidade()
+    ) == sufixo
+  }
+}
+
+função tirar_prefixo(texto: Texto, prefixo: Texto) -> Texto {
+  seja octetos_texto = octetos_de(texto)
+  seja octetos_prefixo = octetos_de(prefixo)
+  retorne texto_de_fatia(
+    octetos_texto,
+    octetos_prefixo.quantidade(),
+    octetos_texto.quantidade()
+  )
+}
+
+// ------------------------------------------------------------------
+// Arena da AST: lê a S-expressão do leitor para nós planos.
+// A raiz (programa) é o nó de índice 0.
+
+função nó_ast_vazio() -> NóAst {
+  retorne NóAst { espécie: "", valor: "", linha: 1, coluna: 1, filhos: [] }
+}
+
+função nó_ast_em(ast: Lista<NóAst>, índice: Inteiro) -> NóAst {
+  retorne caso ast.obter(índice) {
+    Algum(nó) => nó
+    Nenhum => nó_ast_vazio()
+  }
+}
+
+função definir_nó_ast(ast: Lista<NóAst>, índice: Inteiro, nó: NóAst) -> Lista<NóAst> {
+  retorne caso ast.definir(índice, nó) {
+    Algum(nova_ast) => nova_ast
+    Nenhum => ast
+  }
+}
+
+função espécie_ast(estado: Estado, nó: Inteiro) -> Texto {
+  retorne nó_ast_em(estado.ast, nó).espécie
+}
+
+função valor_ast(estado: Estado, nó: Inteiro) -> Texto {
+  retorne nó_ast_em(estado.ast, nó).valor
+}
+
+função filhos_ast(estado: Estado, nó: Inteiro) -> Lista<Inteiro> {
+  retorne nó_ast_em(estado.ast, nó).filhos
+}
+
+função filho_ast(estado: Estado, nó: Inteiro, posição: Inteiro) -> Inteiro {
+  retorne inteiro_em(filhos_ast(estado, nó), posição)
+}
+
+função último_filho_ast(estado: Estado, nó: Inteiro) -> Inteiro {
+  seja filhos = filhos_ast(estado, nó)
+  retorne inteiro_em(filhos, filhos.quantidade() - 1)
+}
+
+função inteiro_de_texto(texto: Texto) -> Inteiro {
+  retorne caso Inteiro.analisar(texto) {
+    Certo(número) => número
+    Erro(_) => 0
+  }
+}
+
+função acrescentar_utf8(octetos: Lista<Inteiro>, código: Inteiro) -> Lista<Inteiro> {
+  retorne se código < 128 {
+    octetos.acrescentar(código)
+  } senão {
+    se código < 2048 {
+      octetos.acrescentar(192 + código.deslocar_direita(6))
+        .acrescentar(128 + código.e_bits(63))
+    } senão {
+      se código < 65536 {
+        octetos.acrescentar(224 + código.deslocar_direita(12))
+          .acrescentar(128 + código.deslocar_direita(6).e_bits(63))
+          .acrescentar(128 + código.e_bits(63))
+      } senão {
+        octetos.acrescentar(240 + código.deslocar_direita(18))
+          .acrescentar(128 + código.deslocar_direita(12).e_bits(63))
+          .acrescentar(128 + código.deslocar_direita(6).e_bits(63))
+          .acrescentar(128 + código.e_bits(63))
+      }
+    }
+  }
+}
+
+função valor_hexadecimal(octeto: Inteiro) -> Inteiro {
+  retorne se octeto >= 48 e octeto <= 57 {
+    octeto - 48
+  } senão {
+    se octeto >= 97 e octeto <= 102 {
+      octeto - 87
+    } senão {
+      se octeto >= 65 e octeto <= 70 {
+        octeto - 55
+      } senão {
+        -1
+      }
+    }
+  }
+}
+
+tipo LeituraValor = registro {
+  texto: Texto,
+  fim: Inteiro
+}
+
+função ler_valor_citado(octetos: Lista<Inteiro>, início: Inteiro) -> LeituraValor {
+  variável atual: Inteiro = início + 1
+  variável decodificados: Lista<Inteiro> = []
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja octeto = byte_em(octetos, atual)
+    se octeto == -1 ou octeto == 34 {
+      atual = atual + 1
+      pare
+    } senão {
+      se octeto == 92 {
+        seja escapado = byte_em(octetos, atual + 1)
+        se escapado == 110 {
+          decodificados = decodificados.acrescentar(10)
+          atual = atual + 2
+        } senão {
+          se escapado == 116 {
+            decodificados = decodificados.acrescentar(9)
+            atual = atual + 2
+          } senão {
+            se escapado == 114 {
+              decodificados = decodificados.acrescentar(13)
+              atual = atual + 2
+            } senão {
+              se escapado == 117 {
+                variável código: Inteiro = 0
+                variável varredura: Inteiro = atual + 3
+                para cada _hex em Intervalo.de(varredura, octetos.quantidade()) {
+                  seja valor_hex = valor_hexadecimal(byte_em(octetos, varredura))
+                  se valor_hex >= 0 {
+                    código = código * 16 + valor_hex
+                    varredura = varredura + 1
+                  } senão {
+                    pare
+                  }
+                }
+                decodificados = acrescentar_utf8(decodificados, código)
+                atual = varredura + 1
+              } senão {
+                decodificados = decodificados.acrescentar(escapado)
+                atual = atual + 2
+              }
+            }
+          }
+        }
+      } senão {
+        decodificados = decodificados.acrescentar(octeto)
+        atual = atual + 1
+      }
+    }
+  }
+  retorne LeituraValor {
+    texto: texto_de_fatia(decodificados, 0, decodificados.quantidade()),
+    fim: atual
+  }
+}
+
+função ler_arena_ast(ast_texto: Texto) -> Lista<NóAst> {
+  seja octetos = octetos_de(ast_texto)
+  variável arena: Lista<NóAst> = []
+  variável pilha: Lista<Inteiro> = []
+  variável atual: Inteiro = 0
+  para cada _volta em Intervalo.de(0, octetos.quantidade() + 1) {
+    seja octeto = byte_em(octetos, atual)
+    se octeto == -1 {
+      pare
+    } senão {
+      se octeto == 32 ou octeto == 10 ou octeto == 9 {
+        atual = atual + 1
+      } senão {
+        se octeto == 40 {
+          pilha = pilha.acrescentar(arena.quantidade())
+          arena = arena.acrescentar(nó_ast_vazio())
+          atual = atual + 1
+        } senão {
+          se octeto == 41 {
+            seja fechado = inteiro_em(pilha, pilha.quantidade() - 1)
+            pilha = pilha.fatiar(0, pilha.quantidade() - 1)
+            seja pai = inteiro_em(pilha, pilha.quantidade() - 1)
+            se pai >= 0 e fechado >= 0 {
+              seja nó_pai = nó_ast_em(arena, pai)
+              arena = definir_nó_ast(arena, pai, nó_pai com {
+                filhos: nó_pai.filhos.acrescentar(fechado)
+              })
+            } senão {
+              arena = arena
+            }
+            atual = atual + 1
+          } senão {
+            se octeto == 34 {
+              seja leitura = ler_valor_citado(octetos, atual)
+              seja topo = inteiro_em(pilha, pilha.quantidade() - 1)
+              se topo >= 0 {
+                seja nó_topo = nó_ast_em(arena, topo)
+                arena = definir_nó_ast(arena, topo, nó_topo com {
+                  valor: leitura.texto
+                })
+              } senão {
+                arena = arena
+              }
+              atual = leitura.fim
+            } senão {
+              variável fim_átomo: Inteiro = atual
+              para cada _átomo em Intervalo.de(atual, octetos.quantidade()) {
+                seja byte_átomo = byte_em(octetos, fim_átomo)
+                se byte_átomo == 32 ou byte_átomo == 40 ou
+                  byte_átomo == 41 ou byte_átomo == 34 {
+                  pare
+                } senão {
+                  fim_átomo = fim_átomo + 1
+                }
+              }
+              seja átomo = texto_de_fatia(octetos, atual, fim_átomo)
+              seja topo_átomo = inteiro_em(pilha, pilha.quantidade() - 1)
+              se topo_átomo >= 0 {
+                seja nó_topo_átomo = nó_ast_em(arena, topo_átomo)
+                se átomo.conter("@") {
+                  seja partes = átomo.separar(":")
+                  seja linha_texto = texto_em(partes, 0)
+                  arena = definir_nó_ast(arena, topo_átomo, nó_topo_átomo com {
+                    linha: inteiro_de_texto(tirar_prefixo(linha_texto, "@")),
+                    coluna: inteiro_de_texto(texto_em(partes, 1))
+                  })
+                } senão {
+                  arena = definir_nó_ast(arena, topo_átomo, nó_topo_átomo com {
+                    espécie: átomo
+                  })
+                }
+              } senão {
+                arena = arena
+              }
+              atual = fim_átomo
+            }
+          }
+        }
+      }
+    }
+  }
+  retorne arena
+}
+
+// ------------------------------------------------------------------
+// Valores na arena e saídas da avaliação.
+
+função valor_vazio() -> NóValor {
+  retorne NóValor {
+    espécie: "unidade",
+    texto: "",
+    inteiro: 0,
+    segundo: 0,
+    terceiro: 0,
+    decimal: 0_00,
+    flutuante: 0.0f,
+    lógico: falso,
+    filhos: [],
+    nomes: []
+  }
+}
+
+// Arena em blocos de 64: acrescentar valor não copia a arena
+// inteira (lista grande a cada valor estourava a memória do wasm).
+função valor_em(estado: Estado, índice: Inteiro) -> NóValor {
+  retorne caso estado.valores.obter(índice / 64) {
+    Algum(bloco) => caso bloco.obter(índice % 64) {
+      Algum(valor) => valor
+      Nenhum => valor_vazio()
+    }
+    Nenhum => valor_vazio()
+  }
+}
+
+função espécie_valor(estado: Estado, índice: Inteiro) -> Texto {
+  retorne valor_em(estado, índice).espécie
+}
+
+função criar_valor(estado: Estado, valor: NóValor) -> ParValor {
+  seja índice = estado.total_valores
+  retorne ParValor {
+    estado: estado com {
+      valores: se índice % 64 == 0 {
+        estado.valores.acrescentar([valor])
+      } senão {
+        caso estado.valores.obter(índice / 64) {
+          Algum(bloco) => caso estado.valores.definir(
+            índice / 64, bloco.acrescentar(valor)
+          ) {
+            Algum(nova_arena) => nova_arena
+            Nenhum => estado.valores
+          }
+          Nenhum => estado.valores.acrescentar([valor])
+        }
+      },
+      total_valores: índice + 1
+    },
+    valor: índice
+  }
+}
+
+função pronta(estado: Estado, valor: Inteiro) -> Saída {
+  retorne Saída { estado: estado, fluxo: Normal, valor: valor }
+}
+
+função pronta_com(estado: Estado, valor: NóValor) -> Saída {
+  seja criado = criar_valor(estado, valor)
+  retorne pronta(criado.estado, criado.valor)
+}
+
+função com_fluxo(estado: Estado, fluxo: Fluxo, valor: Inteiro) -> Saída {
+  retorne Saída { estado: estado, fluxo: fluxo, valor: valor }
+}
+
+função falhou(estado: Estado, mensagem: Texto) -> Saída {
+  retorne com_fluxo(estado, Falhou(mensagem), 0)
+}
+
+função limite(estado: Estado, mensagem: Texto) -> Saída {
+  retorne falhou(estado, "erro: limite do playground — " + mensagem)
+}
+
+função diagnóstico_em(estado: Estado, nó: Inteiro, código: Texto, mensagem: Texto) -> Texto {
+  seja nó_ast = nó_ast_em(estado.ast, nó)
+  retorne diagnosticar(
+    estado.fonte, código, nó_ast.linha, nó_ast.coluna, 1,
+    mensagem, "", "", ""
+  )
+}
+
+função contar_passo(estado: Estado, nó: Inteiro) -> Saída {
+  seja passos = estado.passos + 1
+  retorne se passos > LIMITE_PASSOS {
+    falhou(
+      estado com { passos: passos },
+      "erro de execução no playground: limite de " +
+        LIMITE_PASSOS.para_texto() + " passos atingido na linha " +
+        nó_ast_em(estado.ast, nó).linha.para_texto() +
+        " — laço ou recursão sem fim não trava a aba; " +
+        "encurte a conta ou rode o programa fora do playground"
+    )
+  } senão {
+    pronta(estado com { passos: passos }, 0)
+  }
+}
+
+// Erro de conta: dentro de resultado(...) vira Erro(ErroDeConta.X);
+// fora, é o APR601 definido da língua, com diagnóstico.
+função erro_de_conta(estado: Estado, nó: Inteiro, nome: Texto, operação: Texto) -> Saída {
+  retorne se estado.conferida {
+    com_fluxo(estado, ErroDeConta(nome), 0)
+  } senão {
+    falhou(estado, diagnóstico_em(
+      estado, nó, "APR601",
+      "conta fora de resultado(...) falhou: " + operação +
+        " (ErroDeConta." + nome + ")"
+    ))
+  }
+}
+
+função nome_erro_conta(falha: ErroDeConta) -> Texto {
+  retorne caso falha {
+    Estouro => "Estouro"
+    DivisãoPorZero => "DivisãoPorZero"
+    NãoÉInteiro => "NãoÉInteiro"
+    IntervaloVazio => "IntervaloVazio"
+    NãoÉDecimal => "NãoÉDecimal"
+  }
+}
+
+função registrar_saída(estado: Estado, texto: Texto) -> Saída {
+  seja caracteres = estado.caracteres_saída + texto.quantidade() + 1
+  retorne se caracteres > LIMITE_SAIDA {
+    falhou(
+      estado,
+      "erro de execução no playground: limite de " +
+        LIMITE_SAIDA.para_texto() +
+        " caracteres de saída do Diário atingido"
+    )
+  } senão {
+    pronta(estado com {
+      saída: estado.saída.acrescentar(texto),
+      caracteres_saída: caracteres
+    }, 0)
+  }
+}
+
+// Construtores de valor por espécie.
+função valor_unidade() -> NóValor {
+  retorne valor_vazio()
+}
+
+função valor_lógico(valor: Lógico) -> NóValor {
+  retorne valor_vazio() com { espécie: "lógico", lógico: valor }
+}
+
+função valor_inteiro(valor: Inteiro) -> NóValor {
+  retorne valor_vazio() com { espécie: "inteiro", inteiro: valor }
+}
+
+função valor_decimal(valor: Decimal) -> NóValor {
+  retorne valor_vazio() com { espécie: "decimal", decimal: valor }
+}
+
+função valor_flutuante(valor: Flutuante) -> NóValor {
+  retorne valor_vazio() com { espécie: "flutuante", flutuante: valor }
+}
+
+função valor_texto(valor: Texto) -> NóValor {
+  retorne valor_vazio() com { espécie: "texto", texto: valor }
+}
+
+função valor_lista(filhos: Lista<Inteiro>) -> NóValor {
+  retorne valor_vazio() com { espécie: "lista", filhos: filhos }
+}
+
+função valor_variante(tipo_valor: Texto, construtor: Texto, filhos: Lista<Inteiro>) -> NóValor {
+  retorne valor_vazio() com {
+    espécie: "variante",
+    texto: tipo_valor + "." + construtor,
+    filhos: filhos
+  }
+}
+
+função valor_algum(estado: Estado, conteúdo: Inteiro) -> Saída {
+  retorne pronta_com(estado, valor_variante("Opcional", "Algum", [conteúdo]))
+}
+
+função valor_nenhum(estado: Estado) -> Saída {
+  retorne pronta_com(estado, valor_variante("Opcional", "Nenhum", []))
+}
+
+função valor_certo(estado: Estado, conteúdo: Inteiro) -> Saída {
+  retorne pronta_com(estado, valor_variante("Resultado", "Certo", [conteúdo]))
+}
+
+função valor_erro(estado: Estado, conteúdo: Inteiro) -> Saída {
+  retorne pronta_com(estado, valor_variante("Resultado", "Erro", [conteúdo]))
+}
+
+// Erro de análise como valor (Decimal.analisar e parentes):
+// FormatoInválido(texto) ou ForaDoIntervalo(texto).
+função valor_erro_análise(estado: Estado, falha: ErroDeAnálise) -> Saída {
+  seja texto_falha = caso falha {
+    FormatoInválido(texto) => texto
+    ForaDoIntervalo(texto) => texto
+  }
+  seja parte = criar_valor(estado, valor_texto(texto_falha))
+  seja nome = caso falha {
+    FormatoInválido(_) => "FormatoInválido"
+    ForaDoIntervalo(_) => "ForaDoIntervalo"
+  }
+  seja variante = criar_valor(parte.estado, valor_variante(
+    "ErroDeAnálise", nome, [parte.valor]
+  ))
+  retorne valor_erro(variante.estado, variante.valor)
+}
+
+função valor_erro_conta(estado: Estado, nome: Texto) -> Saída {
+  seja variante = criar_valor(estado, valor_variante("ErroDeConta", nome, []))
+  retorne valor_erro(variante.estado, variante.valor)
+}
+
+// ------------------------------------------------------------------
+// Ambiente de nomes: lista, procura da ligação mais recente para
+// trás; bloco trunca de volta à marca, atribuição a nome de fora
+// continua valendo porque edita o índice antigo.
+
+função índice_ligação(ambiente: Lista<Ligação>, nome: Texto) -> Inteiro {
+  variável achado: Inteiro = -1
+  para cada índice em Intervalo.com_passo(ambiente.quantidade() - 1, -1, -1) {
+    seja ligação = caso ambiente.obter(índice) {
+      Algum(encontrada) => encontrada
+      Nenhum => Ligação { nome_valor: "", valor: 0, mutável: falso }
+    }
+    se ligação.nome_valor == nome {
+      achado = índice
+      pare
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função ligação_em(ambiente: Lista<Ligação>, nome: Texto) -> Opcional<Ligação> {
+  seja índice = índice_ligação(ambiente, nome)
+  retorne se índice < 0 {
+    Nenhum
+  } senão {
+    ambiente.obter(índice)
+  }
+}
+
+função ligar(estado: Estado, nome: Texto, valor: Inteiro, mutável: Lógico) -> Estado {
+  retorne estado com {
+    ambiente: estado.ambiente.acrescentar(Ligação {
+      nome_valor: nome,
+      valor: valor,
+      mutável: mutável
+    })
+  }
+}
+
+função atualizar_ligação(estado: Estado, nome: Texto, valor: Inteiro) -> Estado {
+  seja índice = índice_ligação(estado.ambiente, nome)
+  retorne se índice < 0 {
+    estado
+  } senão {
+    caso estado.ambiente.obter(índice) {
+      Algum(ligação) => caso estado.ambiente.definir(índice, ligação com {
+        valor: valor
+      }) {
+        Algum(novo_ambiente) => estado com { ambiente: novo_ambiente }
+        Nenhum => estado
+      }
+      Nenhum => estado
+    }
+  }
+}
+
+função truncar_ambiente(estado: Estado, marca: Inteiro) -> Estado {
+  retorne estado com { ambiente: estado.ambiente.fatiar(0, marca) }
+}
+
+// ------------------------------------------------------------------
+// Declarações do programa: funções, variantes (usuário e núcleo),
+// distintos. Constante de módulo avalia depois, em ordem.
+
+função construtores_núcleo() -> Lista<DeclVariante> {
+  retorne [
+    DeclVariante { tipo_valor: "Opcional", nome_valor: "Algum", aridade: 1 },
+    DeclVariante { tipo_valor: "Opcional", nome_valor: "Nenhum", aridade: 0 },
+    DeclVariante { tipo_valor: "Resultado", nome_valor: "Certo", aridade: 1 },
+    DeclVariante { tipo_valor: "Resultado", nome_valor: "Erro", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeConta", nome_valor: "Estouro", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeConta", nome_valor: "DivisãoPorZero", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeConta", nome_valor: "NãoÉInteiro", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeConta", nome_valor: "IntervaloVazio", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeConta", nome_valor: "NãoÉDecimal", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeAnálise", nome_valor: "FormatoInválido", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeAnálise", nome_valor: "ForaDoIntervalo", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeTexto", nome_valor: "NãoÉUtf8", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeTexto", nome_valor: "ForaDoIntervalo", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeCompressão", nome_valor: "DadosInválidos", aridade: 0 },
+    DeclVariante { tipo_valor: "ErroDeArquivo", nome_valor: "NãoEncontrado", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeArquivo", nome_valor: "SemPermissão", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeArquivo", nome_valor: "ForaDoAlcance", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeArquivo", nome_valor: "NãoÉTexto", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeArquivo", nome_valor: "FalhaDoSistema", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeArgumento", nome_valor: "ForaDoVocabulário", aridade: 2 },
+    DeclVariante { tipo_valor: "ErroDeArgumento", nome_valor: "Ambíguo", aridade: 2 },
+    DeclVariante { tipo_valor: "ErroDeRede", nome_valor: "EndereçoInválido", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeRede", nome_valor: "ForaDoAlcance", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeRede", nome_valor: "SemResposta", aridade: 1 },
+    DeclVariante { tipo_valor: "ErroDeRede", nome_valor: "RespostaDoServiço", aridade: 2 }
+  ]
+}
+
+função coletar_declarações(estado: Estado) -> Estado {
+  variável atual = estado
+  para cada item em filhos_ast(estado, 0) {
+    seja espécie_item = espécie_ast(atual, item)
+    se espécie_item == "função" {
+      atual = atual com {
+        funções: atual.funções.acrescentar(DeclFunção {
+          nome_valor: valor_ast(atual, item),
+          nó: item
+        })
+      }
+    } senão {
+      se espécie_item == "tipo-variantes" {
+        para cada variante em filhos_ast(atual, item) {
+          se espécie_ast(atual, variante) == "variante" {
+            atual = atual com {
+              construtores: atual.construtores.acrescentar(DeclVariante {
+                tipo_valor: valor_ast(atual, item),
+                nome_valor: valor_ast(atual, variante),
+                aridade: filhos_ast(atual, variante).quantidade()
+              })
+            }
+          } senão {
+            atual = atual
+          }
+        }
+      } senão {
+        se espécie_item == "tipo-distinto" {
+          atual = atual com {
+            distintos: atual.distintos.acrescentar(valor_ast(atual, item))
+          }
+        } senão {
+          atual = atual
+        }
+      }
+    }
+  }
+  retorne atual
+}
+
+função função_declarada(estado: Estado, nome: Texto) -> Inteiro {
+  variável achado: Inteiro = -1
+  para cada declaração em estado.funções {
+    se declaração.nome_valor == nome {
+      achado = declaração.nó
+      pare
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função construtor_de(estado: Estado, nome: Texto) -> Opcional<DeclVariante> {
+  variável achado: Opcional<DeclVariante> = Nenhum
+  para cada declaração em estado.construtores {
+    se declaração.nome_valor == nome {
+      achado = Algum(declaração)
+      pare
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função construtor_qualificado(estado: Estado, tipo_valor: Texto, nome: Texto) -> Opcional<DeclVariante> {
+  variável achado: Opcional<DeclVariante> = Nenhum
+  para cada declaração em estado.construtores {
+    se declaração.tipo_valor == tipo_valor e declaração.nome_valor == nome {
+      achado = Algum(declaração)
+      pare
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função é_distinto(estado: Estado, nome: Texto) -> Lógico {
+  retorne estado.distintos.conter(nome)
+}
+
+função é_capacidade(nome: Texto) -> Lógico {
+  retorne nome == "LeituraDeArquivos" ou nome == "EscritaDeArquivos" ou
+    nome == "Rede" ou nome == "Relógio" ou nome == "Aleatório" ou
+    nome == "Ambiente" ou nome == "Diário" ou nome == "Argumentos" ou
+    nome == "Estrangeiras"
+}
+
+// ------------------------------------------------------------------
+// Igualdade estrutural e ordem total de ordenar. Contam passo por
+// nó comparado: coleção gigante não vira laço invisível.
+
+função valores_iguais(estado: Estado, esquerdo: Inteiro, direito: Inteiro) -> ParIgualdade {
+  seja contado = contar_passo(estado, 0)
+  retorne se contado.fluxo != Normal {
+    ParIgualdade { estado: contado.estado, igual: falso }
+  } senão {
+    valores_iguais_contados(contado.estado, esquerdo, direito)
+  }
+}
+
+função filhos_iguais(estado: Estado, esquerdos: Lista<Inteiro>, direitos: Lista<Inteiro>) -> ParIgualdade {
+  variável atual = estado
+  variável igual: Lógico = esquerdos.quantidade() == direitos.quantidade()
+  para cada índice em Intervalo.de(0, esquerdos.quantidade()) {
+    se igual {
+      seja comparação = valores_iguais(
+        atual, inteiro_em(esquerdos, índice), inteiro_em(direitos, índice)
+      )
+      atual = comparação.estado
+      igual = comparação.igual
+    } senão {
+      igual = falso
+    }
+  }
+  retorne ParIgualdade { estado: atual, igual: igual }
+}
+
+função campo_registro(_estado: Estado, valor_registro: NóValor, campo: Texto) -> Inteiro {
+  variável achado: Inteiro = -1
+  para cada índice em Intervalo.de(0, valor_registro.nomes.quantidade()) {
+    se texto_em(valor_registro.nomes, índice) == campo {
+      achado = inteiro_em(valor_registro.filhos, índice)
+      pare
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função valores_iguais_contados(estado: Estado, esquerdo: Inteiro, direito: Inteiro) -> ParIgualdade {
+  seja valor_esquerdo = valor_em(estado, esquerdo)
+  seja valor_direito = valor_em(estado, direito)
+  retorne se valor_esquerdo.espécie != valor_direito.espécie {
+    ParIgualdade { estado: estado, igual: falso }
+  } senão {
+    se valor_esquerdo.espécie == "unidade" {
+      ParIgualdade { estado: estado, igual: verdadeiro }
+    } senão {
+      se valor_esquerdo.espécie == "lógico" {
+        ParIgualdade {
+          estado: estado,
+          igual: valor_esquerdo.lógico == valor_direito.lógico
+        }
+      } senão {
+        se valor_esquerdo.espécie == "inteiro" {
+          ParIgualdade {
+            estado: estado,
+            igual: valor_esquerdo.inteiro == valor_direito.inteiro
+          }
+        } senão {
+          se valor_esquerdo.espécie == "decimal" {
+            ParIgualdade {
+              estado: estado,
+              igual: valor_esquerdo.decimal == valor_direito.decimal
+            }
+          } senão {
+            se valor_esquerdo.espécie == "flutuante" {
+              ParIgualdade {
+                estado: estado,
+                igual: valor_esquerdo.flutuante == valor_direito.flutuante
+              }
+            } senão {
+              se valor_esquerdo.espécie == "texto" {
+                ParIgualdade {
+                  estado: estado,
+                  igual: valor_esquerdo.texto == valor_direito.texto
+                }
+              } senão {
+                se valor_esquerdo.espécie == "intervalo" {
+                  ParIgualdade {
+                    estado: estado,
+                    igual: valor_esquerdo.inteiro == valor_direito.inteiro e
+                      valor_esquerdo.segundo == valor_direito.segundo e
+                      valor_esquerdo.terceiro == valor_direito.terceiro
+                  }
+                } senão {
+                  se valor_esquerdo.espécie == "registro" {
+                    se valor_esquerdo.texto != valor_direito.texto ou
+                      valor_esquerdo.nomes.quantidade() !=
+                        valor_direito.nomes.quantidade() {
+                      ParIgualdade { estado: estado, igual: falso }
+                    } senão {
+                      variável atual = estado
+                      variável igual: Lógico = verdadeiro
+                      para cada campo em valor_esquerdo.nomes {
+                        se igual {
+                          seja comparação = valores_iguais(
+                            atual,
+                            campo_registro(atual, valor_esquerdo, campo),
+                            campo_registro(atual, valor_direito, campo)
+                          )
+                          atual = comparação.estado
+                          igual = comparação.igual
+                        } senão {
+                          igual = falso
+                        }
+                      }
+                      ParIgualdade { estado: atual, igual: igual }
+                    }
+                  } senão {
+                    se valor_esquerdo.espécie == "variante" ou
+                      valor_esquerdo.espécie == "distinto" {
+                      se valor_esquerdo.texto != valor_direito.texto {
+                        ParIgualdade { estado: estado, igual: falso }
+                      } senão {
+                        filhos_iguais(
+                          estado, valor_esquerdo.filhos, valor_direito.filhos
+                        )
+                      }
+                    } senão {
+                      se valor_esquerdo.espécie == "lista" ou
+                        valor_esquerdo.espécie == "octetos" {
+                        filhos_iguais(
+                          estado, valor_esquerdo.filhos, valor_direito.filhos
+                        )
+                      } senão {
+                        se valor_esquerdo.espécie == "mapa" ou
+                          valor_esquerdo.espécie == "conjunto" {
+                          coleções_iguais(estado, valor_esquerdo, valor_direito)
+                        } senão {
+                          ParIgualdade { estado: estado, igual: falso }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Mapa e conjunto: mesma quantidade e todo elemento de um está no
+// outro (chave repetida não existe, o conferidor recusa).
+função coleções_iguais(estado: Estado, esquerdo: NóValor, direito: NóValor) -> ParIgualdade {
+  variável atual = estado
+  variável igual: Lógico =
+    esquerdo.filhos.quantidade() == direito.filhos.quantidade()
+  para cada filho_esquerdo em esquerdo.filhos {
+    se igual {
+      variável achou: Lógico = falso
+      para cada filho_direito em direito.filhos {
+        se não achou {
+          seja comparação = valores_iguais(atual, filho_esquerdo, filho_direito)
+          atual = comparação.estado
+          achou = comparação.igual
+        } senão {
+          achou = verdadeiro
+        }
+      }
+      igual = achou
+    } senão {
+      igual = falso
+    }
+  }
+  retorne ParIgualdade { estado: atual, igual: igual }
+}
+
+função ordem_flutuante(esquerdo: Flutuante, direito: Flutuante) -> Inteiro {
+  retorne se esquerdo.é_não_número() e direito.é_não_número() {
+    0
+  } senão {
+    se esquerdo.é_não_número() {
+      1
+    } senão {
+      se direito.é_não_número() {
+        -1
+      } senão {
+        se esquerdo < direito {
+          -1
+        } senão {
+          se esquerdo > direito {
+            1
+          } senão {
+            0
+          }
+        }
+      }
+    }
+  }
+}
+
+// Ordem total de ordenar e das chaves de mapa/conjunto.
+função comparar_valores(estado: Estado, esquerdo: Inteiro, direito: Inteiro) -> ParOrdem {
+  seja contado = contar_passo(estado, 0)
+  seja valor_esquerdo = valor_em(contado.estado, esquerdo)
+  seja valor_direito = valor_em(contado.estado, direito)
+  retorne se contado.fluxo != Normal {
+    ParOrdem { estado: contado.estado, ordem: 0, válido: falso }
+  } senão {
+    se valor_esquerdo.espécie == "distinto" e
+      valor_direito.espécie == "distinto" {
+      comparar_valores(
+        contado.estado,
+        inteiro_em(valor_esquerdo.filhos, 0),
+        inteiro_em(valor_direito.filhos, 0)
+      )
+    } senão {
+      se valor_esquerdo.espécie == "inteiro" e
+        valor_direito.espécie == "inteiro" {
+        ParOrdem {
+          estado: contado.estado,
+          ordem: se valor_esquerdo.inteiro < valor_direito.inteiro {
+            -1
+          } senão {
+            se valor_esquerdo.inteiro > valor_direito.inteiro {
+              1
+            } senão {
+              0
+            }
+          },
+          válido: verdadeiro
+        }
+      } senão {
+        se valor_esquerdo.espécie == "decimal" e
+          valor_direito.espécie == "decimal" {
+          ParOrdem {
+            estado: contado.estado,
+            ordem: se valor_esquerdo.decimal < valor_direito.decimal {
+              -1
+            } senão {
+              se valor_esquerdo.decimal > valor_direito.decimal {
+                1
+              } senão {
+                0
+              }
+            },
+            válido: verdadeiro
+          }
+        } senão {
+          se valor_esquerdo.espécie == "flutuante" e
+            valor_direito.espécie == "flutuante" {
+            ParOrdem {
+              estado: contado.estado,
+              ordem: ordem_flutuante(
+                valor_esquerdo.flutuante, valor_direito.flutuante
+              ),
+              válido: verdadeiro
+            }
+          } senão {
+            se valor_esquerdo.espécie == "texto" e
+              valor_direito.espécie == "texto" {
+              ParOrdem {
+                estado: contado.estado,
+                ordem: se valor_esquerdo.texto < valor_direito.texto {
+                  -1
+                } senão {
+                  se valor_esquerdo.texto > valor_direito.texto {
+                    1
+                  } senão {
+                    0
+                  }
+                },
+                válido: verdadeiro
+              }
+            } senão {
+              ParOrdem { estado: contado.estado, ordem: 0, válido: falso }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Ordenação estável por inserção, contando passo por comparação.
+função ordenar_valores(estado: Estado, valores: Lista<Inteiro>) -> Saída {
+  variável atual = estado
+  variável ordenados: Lista<Inteiro> = []
+  variável falhou_ordem: Lógico = falso
+  para cada valor em valores {
+    variável posição: Inteiro = ordenados.quantidade()
+    variável procurando: Lógico = verdadeiro
+    para cada _volta em Intervalo.de(0, ordenados.quantidade()) {
+      se procurando e posição > 0 {
+        seja comparação = comparar_valores(
+          atual, inteiro_em(ordenados, posição - 1), valor
+        )
+        atual = comparação.estado
+        se não comparação.válido {
+          falhou_ordem = verdadeiro
+          procurando = falso
+        } senão {
+          se comparação.ordem > 0 {
+            posição = posição - 1
+          } senão {
+            procurando = falso
+          }
+        }
+      } senão {
+        procurando = falso
+      }
+    }
+    ordenados = caso ordenados.inserir(posição, valor) {
+      Algum(nova_lista) => nova_lista
+      Nenhum => ordenados.acrescentar(valor)
+    }
+  }
+  retorne se falhou_ordem {
+    limite(atual, "ordenar elemento sem ordem no subconjunto do playground")
+  } senão {
+    pronta_com(atual, valor_lista(ordenados))
+  }
+}
+
+// Representação curta do valor, para o "erro: ..." de principal
+// que devolve Erro — mesmo formato do hospedeiro de referência:
+// Quebrou(motivo), DivisãoPorZero, lista entre colchetes.
+função representar(estado: Estado, valor: Inteiro, orçamento: Inteiro) -> Texto {
+  seja nó_valor = valor_em(estado, valor)
+  retorne se orçamento <= 0 {
+    "…"
+  } senão {
+    se nó_valor.espécie == "unidade" {
+      "unidade"
+    } senão {
+      se nó_valor.espécie == "lógico" {
+        nó_valor.lógico.para_texto()
+      } senão {
+        se nó_valor.espécie == "inteiro" {
+          nó_valor.inteiro.para_texto()
+        } senão {
+          se nó_valor.espécie == "decimal" {
+            nó_valor.decimal.para_texto()
+          } senão {
+            se nó_valor.espécie == "flutuante" {
+              nó_valor.flutuante.para_texto()
+            } senão {
+              se nó_valor.espécie == "texto" {
+                nó_valor.texto
+              } senão {
+                se nó_valor.espécie == "variante" {
+                  seja construtor = tirar_prefixo(
+                    nó_valor.texto,
+                    texto_em(nó_valor.texto.separar("."), 0) + "."
+                  )
+                  se nó_valor.filhos.quantidade() == 0 {
+                    construtor
+                  } senão {
+                    construtor + "(" +
+                      representar_filhos(estado, nó_valor.filhos, orçamento - 1) +
+                      ")"
+                  }
+                } senão {
+                  se nó_valor.espécie == "lista" ou
+                    nó_valor.espécie == "conjunto" {
+                    "[" +
+                      representar_filhos(estado, nó_valor.filhos, orçamento - 1) +
+                      "]"
+                  } senão {
+                    se nó_valor.espécie == "registro" {
+                      nó_valor.texto + " { " +
+                        representar_campos(estado, nó_valor, orçamento - 1) +
+                        " }"
+                    } senão {
+                      se nó_valor.espécie == "distinto" {
+                        nó_valor.texto + "(" +
+                          representar(
+                            estado,
+                            inteiro_em(nó_valor.filhos, 0),
+                            orçamento - 1
+                          ) + ")"
+                      } senão {
+                        se nó_valor.espécie == "mapa" {
+                          "[" +
+                            representar_mapa(estado, nó_valor, orçamento - 1) +
+                            "]"
+                        } senão {
+                          nó_valor.espécie
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função representar_filhos(estado: Estado, filhos: Lista<Inteiro>, orçamento: Inteiro) -> Texto {
+  variável partes: Lista<Texto> = []
+  para cada filho em filhos {
+    partes = partes.acrescentar(representar(estado, filho, orçamento))
+  }
+  retorne partes.juntar(", ")
+}
+
+função representar_campos(estado: Estado, valor_registro: NóValor, orçamento: Inteiro) -> Texto {
+  variável partes: Lista<Texto> = []
+  para cada índice em Intervalo.de(0, valor_registro.nomes.quantidade()) {
+    partes = partes.acrescentar(
+      texto_em(valor_registro.nomes, índice) + ": " +
+        representar(
+          estado, inteiro_em(valor_registro.filhos, índice), orçamento
+        )
+    )
+  }
+  retorne partes.juntar(", ")
+}
+
+função representar_mapa(estado: Estado, valor_mapa: NóValor, orçamento: Inteiro) -> Texto {
+  variável partes: Lista<Texto> = []
+  para cada par em valor_mapa.filhos {
+    seja nó_par = valor_em(estado, par)
+    partes = partes.acrescentar(
+      representar(estado, inteiro_em(nó_par.filhos, 0), orçamento) +
+        " => " +
+        representar(estado, inteiro_em(nó_par.filhos, 1), orçamento)
+    )
+  }
+  retorne partes.juntar(", ")
+}
+
+// ------------------------------------------------------------------
+// Padrão de caso: nome liga, curinga passa, literal compara,
+// construtor confere tipo+nome e casa o conteúdo um a um.
+
+função literal_do_padrão(estado: Estado, texto_padrão: Texto) -> Saída {
+  retorne se começa_com(texto_padrão, "inteiro:") {
+    pronta_com(estado, valor_inteiro(
+      inteiro_literal(tirar_prefixo(texto_padrão, "inteiro:"))
+    ))
+  } senão {
+    se começa_com(texto_padrão, "decimal:") {
+      caso Decimal.analisar(tirar_prefixo(texto_padrão, "decimal:")) {
+        Certo(valor) => pronta_com(estado, valor_decimal(valor))
+        Erro(_) => pronta_com(estado, valor_decimal(0_00))
+      }
+    } senão {
+      se começa_com(texto_padrão, "texto:") {
+        pronta_com(estado, valor_texto(tirar_prefixo(texto_padrão, "texto:")))
+      } senão {
+        se começa_com(texto_padrão, "lógico:") {
+          pronta_com(estado, valor_lógico(
+            tirar_prefixo(texto_padrão, "lógico:") == "verdadeiro"
+          ))
+        } senão {
+          se começa_com(texto_padrão, "flutuante:") {
+            caso Flutuante.analisar(sem_sufixo_f(
+              tirar_prefixo(texto_padrão, "flutuante:")
+            )) {
+              Certo(valor) => pronta_com(estado, valor_flutuante(valor))
+              Erro(_) => pronta_com(estado, valor_flutuante(0.0f))
+            }
+          } senão {
+            pronta(estado, 0)
+          }
+        }
+      }
+    }
+  }
+}
+
+função sem_sufixo_f(texto: Texto) -> Texto {
+  retorne se termina_com(texto, "f") {
+    texto_de_fatia(octetos_de(texto), 0, octetos_de(texto).quantidade() - 1)
+  } senão {
+    texto
+  }
+}
+
+// Literal Inteiro como escrito: "42", "1.000.000", "64 milhões".
+função inteiro_literal(texto: Texto) -> Inteiro {
+  seja sem_pontos = texto.separar(".").juntar("")
+  retorne caso Inteiro.analisar(sem_pontos) {
+    Certo(valor) => valor
+    Erro(_) => caso Decimal.analisar(texto) {
+      Certo(decimal) => caso decimal.para_inteiro() {
+        Certo(valor) => valor
+        Erro(_) => 0
+      }
+      Erro(_) => 0
+    }
+  }
+}
+
+função casar_padrão(estado: Estado, padrão: Inteiro, valor: Inteiro) -> ParPadrão {
+  seja espécie_padrão = espécie_ast(estado, padrão)
+  retorne se espécie_padrão == "padrão-curinga" {
+    ParPadrão { estado: estado, casou: verdadeiro }
+  } senão {
+    se espécie_padrão == "padrão-nome" {
+      seja nome = valor_ast(estado, padrão)
+      ParPadrão {
+        estado: se nome == "_" {
+          estado
+        } senão {
+          ligar(estado, nome, valor, falso)
+        },
+        casou: verdadeiro
+      }
+    } senão {
+      se espécie_padrão == "padrão-literal" {
+        seja literal = literal_do_padrão(estado, valor_ast(estado, padrão))
+        seja comparação = valores_iguais(literal.estado, literal.valor, valor)
+        ParPadrão { estado: comparação.estado, casou: comparação.igual }
+      } senão {
+        se espécie_padrão == "padrão-construtor" {
+          casar_construtor(estado, padrão, valor)
+        } senão {
+          ParPadrão { estado: estado, casou: falso }
+        }
+      }
+    }
+  }
+}
+
+função casar_construtor(estado: Estado, padrão: Inteiro, valor: Inteiro) -> ParPadrão {
+  seja nome_padrão = valor_ast(estado, padrão)
+  seja nó_valor = valor_em(estado, valor)
+  seja declaração = se nome_padrão.conter(".") {
+    seja partes = nome_padrão.separar(".")
+    construtor_qualificado(
+      estado, texto_em(partes, 0), texto_em(partes, 1)
+    )
+  } senão {
+    construtor_de(estado, nome_padrão)
+  }
+  seja esperado = caso declaração {
+    Algum(encontrada) => encontrada.tipo_valor + "." + encontrada.nome_valor
+    Nenhum => nome_padrão
+  }
+  retorne se nó_valor.espécie != "variante" ou nó_valor.texto != esperado {
+    ParPadrão { estado: estado, casou: falso }
+  } senão {
+    variável atual = estado
+    variável casou: Lógico =
+      filhos_ast(estado, padrão).quantidade() == nó_valor.filhos.quantidade()
+    para cada índice em Intervalo.de(0, filhos_ast(estado, padrão).quantidade()) {
+      se casou {
+        seja sub = casar_padrão(
+          atual,
+          filho_ast(atual, padrão, índice),
+          inteiro_em(nó_valor.filhos, índice)
+        )
+        atual = sub.estado
+        casou = sub.casou
+      } senão {
+        casou = falso
+      }
+    }
+    ParPadrão { estado: atual, casou: casou }
+  }
+}
+
+// ------------------------------------------------------------------
+// Avaliação de expressão. Cada nó conta um passo; fluxo diferente
+// de Normal sobe sem avaliar o resto.
+
+função avaliar_expressão(estado: Estado, nó: Inteiro) -> Saída {
+  seja contado = contar_passo(estado, nó)
+  retorne se contado.fluxo != Normal {
+    contado
+  } senão {
+    avaliar_expressão_contada(contado.estado, nó)
+  }
+}
+
+função avaliar_expressões(estado: Estado, nós: Lista<Inteiro>) -> Saída {
+  variável atual = estado
+  variável valores: Lista<Inteiro> = []
+  variável fluxo: Fluxo = Normal
+  para cada nó em nós {
+    se fluxo == Normal {
+      seja avaliada = avaliar_expressão(atual, nó)
+      atual = avaliada.estado
+      fluxo = avaliada.fluxo
+      valores = valores.acrescentar(avaliada.valor)
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta_com(atual, valor_lista(valores))
+  }
+}
+
+função avaliar_expressão_contada(estado: Estado, nó: Inteiro) -> Saída {
+  retorne caso espécie_ast(estado, nó) {
+    "inteiro" => pronta_com(estado, valor_inteiro(inteiro_literal(valor_ast(estado, nó))))
+    "decimal" => caso Decimal.analisar(valor_ast(estado, nó)) {
+      Certo(valor) => pronta_com(estado, valor_decimal(valor))
+      Erro(_) => limite(estado, "literal Decimal '" +
+        valor_ast(estado, nó) + "' não analisou no interpretador")
+    }
+    "flutuante" => caso Flutuante.analisar(sem_sufixo_f(valor_ast(estado, nó))) {
+      Certo(valor) => pronta_com(estado, valor_flutuante(valor))
+      Erro(_) => limite(estado, "literal Flutuante '" +
+        valor_ast(estado, nó) + "' não analisou no interpretador")
+    }
+    "texto" => pronta_com(estado, valor_texto(valor_ast(estado, nó)))
+    "lógico" => pronta_com(estado, valor_lógico(valor_ast(estado, nó) == "verdadeiro"))
+    "unidade" => pronta(estado, 0)
+    "nome" => avaliar_nome(estado, nó)
+    "lista" => avaliar_expressões(estado, filhos_ast(estado, nó))
+    "mapa" => avaliar_mapa(estado, nó)
+    "registro-literal" => avaliar_registro(estado, nó)
+    "com" => avaliar_com(estado, nó)
+    "acesso" => avaliar_acesso(estado, nó)
+    "chamada" => avaliar_chamada(estado, nó)
+    "chamada-método" => avaliar_método(estado, nó)
+    "binário" => avaliar_binário(estado, nó)
+    "unário" => avaliar_unário(estado, nó)
+    "se" => avaliar_se(estado, nó)
+    "caso" => avaliar_caso(estado, nó)
+    "tente" => avaliar_tente(estado, nó)
+    "resultado" => avaliar_resultado(estado, nó)
+    "função-anônima" => avaliar_anônima(estado, nó)
+    "bloco" => avaliar_bloco(estado, nó)
+    outra => limite(estado,
+      "construção '" + outra + "' fora do subconjunto " +
+        "executado no playground")
+  }
+}
+
+função avaliar_nome(estado: Estado, nó: Inteiro) -> Saída {
+  seja nome = valor_ast(estado, nó)
+  retorne caso ligação_em(estado.ambiente, nome) {
+    Algum(ligação) => pronta(estado, ligação.valor)
+    Nenhum => se função_declarada(estado, nome) >= 0 {
+      pronta_com(estado, valor_vazio() com {
+        espécie: "função",
+        inteiro: função_declarada(estado, nome)
+      })
+    } senão {
+      caso construtor_de(estado, nome) {
+        Algum(declaração) => se declaração.aridade == 0 {
+          pronta_com(estado, valor_variante(
+            declaração.tipo_valor, declaração.nome_valor, []
+          ))
+        } senão {
+          limite(estado, "construtor '" + nome + "' pede conteúdo")
+        }
+        Nenhum => limite(estado,
+          "nome '" + nome + "' não resolve no playground — " +
+            "importe de outro arquivo não resolve, só o texto entra")
+      }
+    }
+  }
+}
+
+função avaliar_mapa(estado: Estado, nó: Inteiro) -> Saída {
+  variável atual = estado
+  variável pares: Lista<Inteiro> = []
+  variável fluxo: Fluxo = Normal
+  para cada par em filhos_ast(estado, nó) {
+    se fluxo == Normal {
+      seja chave = avaliar_expressão(atual, filho_ast(atual, par, 0))
+      atual = chave.estado
+      fluxo = chave.fluxo
+      se fluxo == Normal {
+        seja valor = avaliar_expressão(atual, filho_ast(atual, par, 1))
+        atual = valor.estado
+        fluxo = valor.fluxo
+        seja criado = criar_valor(atual, valor_vazio() com {
+          espécie: "par",
+          filhos: [chave.valor, valor.valor]
+        })
+        atual = criado.estado
+        pares = pares.acrescentar(criado.valor)
+      } senão {
+        fluxo = fluxo
+      }
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta_com(atual, valor_vazio() com { espécie: "mapa", filhos: pares })
+  }
+}
+
+função avaliar_registro(estado: Estado, nó: Inteiro) -> Saída {
+  variável atual = estado
+  variável nomes: Lista<Texto> = []
+  variável valores: Lista<Inteiro> = []
+  variável fluxo: Fluxo = Normal
+  para cada campo em filhos_ast(estado, nó) {
+    se fluxo == Normal {
+      seja avaliado = avaliar_expressão(atual, filho_ast(atual, campo, 0))
+      atual = avaliado.estado
+      fluxo = avaliado.fluxo
+      nomes = nomes.acrescentar(valor_ast(atual, campo))
+      valores = valores.acrescentar(avaliado.valor)
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta_com(atual, valor_vazio() com {
+      espécie: "registro",
+      texto: valor_ast(atual, nó),
+      filhos: valores,
+      nomes: nomes
+    })
+  }
+}
+
+função avaliar_com(estado: Estado, nó: Inteiro) -> Saída {
+  seja receptor = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se receptor.fluxo != Normal {
+    receptor
+  } senão {
+    seja valor_receptor = valor_em(receptor.estado, receptor.valor)
+    se valor_receptor.espécie != "registro" {
+      limite(receptor.estado, "'com' sobre valor que não é registro")
+    } senão {
+      variável atual = receptor.estado
+      variável nomes = valor_receptor.nomes
+      variável valores = valor_receptor.filhos
+      variável fluxo: Fluxo = Normal
+      para cada posição em Intervalo.de(1, filhos_ast(atual, nó).quantidade()) {
+        se fluxo == Normal {
+          seja campo = filho_ast(atual, nó, posição)
+          seja avaliado = avaliar_expressão(atual, filho_ast(atual, campo, 0))
+          atual = avaliado.estado
+          fluxo = avaliado.fluxo
+          seja nome_campo = valor_ast(atual, campo)
+          variável índice_campo: Inteiro = -1
+          para cada índice em Intervalo.de(0, nomes.quantidade()) {
+            se texto_em(nomes, índice) == nome_campo {
+              índice_campo = índice
+            } senão {
+              índice_campo = índice_campo
+            }
+          }
+          se índice_campo >= 0 {
+            valores = caso valores.definir(índice_campo, avaliado.valor) {
+              Algum(nova_lista) => nova_lista
+              Nenhum => valores
+            }
+          } senão {
+            nomes = nomes.acrescentar(nome_campo)
+            valores = valores.acrescentar(avaliado.valor)
+          }
+        } senão {
+          fluxo = fluxo
+        }
+      }
+      se fluxo != Normal {
+        com_fluxo(atual, fluxo, 0)
+      } senão {
+        pronta_com(atual, valor_receptor com {
+          filhos: valores,
+          nomes: nomes
+        })
+      }
+    }
+  }
+}
+
+função avaliar_acesso(estado: Estado, nó: Inteiro) -> Saída {
+  seja campo = valor_ast(estado, nó)
+  seja receptor_nó = filho_ast(estado, nó, 0)
+  retorne se espécie_ast(estado, receptor_nó) == "nome" e
+    ligação_em(estado.ambiente, valor_ast(estado, receptor_nó)) == Nenhum {
+    seja tipo_valor = valor_ast(estado, receptor_nó)
+    caso construtor_qualificado(estado, tipo_valor, campo) {
+      Algum(declaração) => se declaração.aridade == 0 {
+        pronta_com(estado, valor_variante(tipo_valor, campo, []))
+      } senão {
+        limite(estado, "construtor '" + tipo_valor + "." + campo +
+          "' pede conteúdo")
+      }
+      Nenhum => limite(estado,
+        "acesso '" + tipo_valor + "." + campo +
+          "' fora do subconjunto executado no playground")
+    }
+  } senão {
+    seja receptor = avaliar_expressão(estado, receptor_nó)
+    se receptor.fluxo != Normal {
+      receptor
+    } senão {
+      seja valor_receptor = valor_em(receptor.estado, receptor.valor)
+      se valor_receptor.espécie == "registro" {
+        seja índice_campo = campo_registro(
+          receptor.estado, valor_receptor, campo
+        )
+        se índice_campo >= 0 {
+          pronta(receptor.estado, índice_campo)
+        } senão {
+          limite(receptor.estado, "campo '" + campo + "' não existe em " +
+            valor_receptor.texto)
+        }
+      } senão {
+        se valor_receptor.espécie == "distinto" e campo == "valor" {
+          pronta(receptor.estado, inteiro_em(valor_receptor.filhos, 0))
+        } senão {
+          limite(receptor.estado,
+            "acesso a campo '" + campo + "' de " + valor_receptor.espécie +
+              " fora do subconjunto executado no playground")
+        }
+      }
+    }
+  }
+}
+
+função avaliar_anônima(estado: Estado, nó: Inteiro) -> Saída {
+  variável nomes: Lista<Texto> = []
+  variável valores: Lista<Inteiro> = []
+  para cada ligação em estado.ambiente {
+    nomes = nomes.acrescentar(ligação.nome_valor)
+    valores = valores.acrescentar(ligação.valor)
+  }
+  retorne pronta_com(estado, valor_vazio() com {
+    espécie: "função",
+    inteiro: nó,
+    filhos: valores,
+    nomes: nomes
+  })
+}
+
+função avaliar_se(estado: Estado, nó: Inteiro) -> Saída {
+  seja condição = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se condição.fluxo != Normal {
+    condição
+  } senão {
+    se valor_em(condição.estado, condição.valor).lógico {
+      avaliar_bloco(condição.estado, filho_ast(condição.estado, nó, 1))
+    } senão {
+      avaliar_bloco(condição.estado, filho_ast(condição.estado, nó, 2))
+    }
+  }
+}
+
+função avaliar_caso(estado: Estado, nó: Inteiro) -> Saída {
+  seja examinado = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se examinado.fluxo != Normal {
+    examinado
+  } senão {
+    variável atual = examinado.estado
+    variável resposta: Saída = limite(atual, "caso sem braço que case")
+    variável achou: Lógico = falso
+    para cada posição em Intervalo.de(1, filhos_ast(atual, nó).quantidade()) {
+      se não achou {
+        seja braço = filho_ast(atual, nó, posição)
+        seja marca = atual.ambiente.quantidade()
+        seja casamento = casar_padrão(
+          atual, filho_ast(atual, braço, 0), examinado.valor
+        )
+        se casamento.casou {
+          achou = verdadeiro
+          seja corpo = filho_ast(casamento.estado, braço, 1)
+          seja avaliada = se espécie_ast(casamento.estado, corpo) == "bloco" {
+            avaliar_bloco(casamento.estado, corpo)
+          } senão {
+            avaliar_expressão(casamento.estado, corpo)
+          }
+          resposta = Saída {
+            estado: truncar_ambiente(avaliada.estado, marca),
+            fluxo: avaliada.fluxo,
+            valor: avaliada.valor
+          }
+        } senão {
+          atual = truncar_ambiente(casamento.estado, marca)
+        }
+      } senão {
+        achou = verdadeiro
+      }
+    }
+    resposta
+  }
+}
+
+função avaliar_tente(estado: Estado, nó: Inteiro) -> Saída {
+  seja avaliado = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se avaliado.fluxo != Normal {
+    avaliado
+  } senão {
+    seja valor = valor_em(avaliado.estado, avaliado.valor)
+    se valor.espécie == "variante" e
+      (valor.texto == "Resultado.Certo" ou valor.texto == "Opcional.Algum") {
+      pronta(avaliado.estado, inteiro_em(valor.filhos, 0))
+    } senão {
+      se valor.espécie == "variante" e
+        (valor.texto == "Resultado.Erro" ou valor.texto == "Opcional.Nenhum") {
+        com_fluxo(avaliado.estado, Retornou(avaliado.valor), avaliado.valor)
+      } senão {
+        limite(avaliado.estado, "tente sobre valor que não é Resultado nem Opcional")
+      }
+    }
+  }
+}
+
+função avaliar_resultado(estado: Estado, nó: Inteiro) -> Saída {
+  seja anterior = estado.conferida
+  seja avaliado = avaliar_expressão(
+    estado com { conferida: verdadeiro }, filho_ast(estado, nó, 0)
+  )
+  seja restaurado = avaliado.estado com { conferida: anterior }
+  retorne caso avaliado.fluxo {
+    Normal => valor_certo(restaurado, avaliado.valor)
+    ErroDeConta(nome) => valor_erro_conta(restaurado, nome)
+    Retornou(valor) => com_fluxo(restaurado, Retornou(valor), valor)
+    Parou => com_fluxo(restaurado, Parou, 0)
+    Continuou => com_fluxo(restaurado, Continuou, 0)
+    Falhou(mensagem) => falhou(restaurado, mensagem)
+  }
+}
+
+// ------------------------------------------------------------------
+// Operadores. Conta de Inteiro/Decimal passa por resultado(...) da
+// própria língua: estouro e divisão por zero são os mesmos da
+// referência, sem reimplementar aritmética.
+
+função descrição_conta(nome: Texto, operador: Texto) -> Texto {
+  retorne se nome == "DivisãoPorZero" {
+    "divisão por zero em '" + operador + "'"
+  } senão {
+    se nome == "Estouro" {
+      "estouro em '" + operador + "'"
+    } senão {
+      nome + " em '" + operador + "'"
+    }
+  }
+}
+
+função avaliar_binário(estado: Estado, nó: Inteiro) -> Saída {
+  seja operador = valor_ast(estado, nó)
+  retorne se operador == "e" ou operador == "ou" {
+    seja esquerdo = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+    se esquerdo.fluxo != Normal {
+      esquerdo
+    } senão {
+      seja valor_esquerdo = valor_em(esquerdo.estado, esquerdo.valor).lógico
+      se operador == "e" e não valor_esquerdo {
+        pronta_com(esquerdo.estado, valor_lógico(falso))
+      } senão {
+        se operador == "ou" e valor_esquerdo {
+          pronta_com(esquerdo.estado, valor_lógico(verdadeiro))
+        } senão {
+          avaliar_expressão(esquerdo.estado, filho_ast(esquerdo.estado, nó, 1))
+        }
+      }
+    }
+  } senão {
+    seja esquerdo = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+    se esquerdo.fluxo != Normal {
+      esquerdo
+    } senão {
+      seja direito = avaliar_expressão(
+        esquerdo.estado, filho_ast(esquerdo.estado, nó, 1)
+      )
+      se direito.fluxo != Normal {
+        direito
+      } senão {
+        operar(direito.estado, nó, operador, esquerdo.valor, direito.valor)
+      }
+    }
+  }
+}
+
+função operar(estado: Estado, nó: Inteiro, operador: Texto, esquerdo: Inteiro, direito: Inteiro) -> Saída {
+  seja valor_esquerdo = valor_em(estado, esquerdo)
+  seja valor_direito = valor_em(estado, direito)
+  retorne se operador == "==" ou operador == "!=" {
+    seja comparação = valores_iguais(estado, esquerdo, direito)
+    pronta_com(comparação.estado, valor_lógico(
+      se operador == "==" {
+        comparação.igual
+      } senão {
+        não comparação.igual
+      }
+    ))
+  } senão {
+    se operador == "<" ou operador == "<=" ou
+      operador == ">" ou operador == ">=" {
+      comparar_operador(estado, operador, valor_esquerdo, valor_direito)
+    } senão {
+      se valor_esquerdo.espécie == "inteiro" e
+        valor_direito.espécie == "inteiro" {
+        operar_inteiro(estado, nó, operador, valor_esquerdo.inteiro, valor_direito.inteiro)
+      } senão {
+        se valor_esquerdo.espécie == "decimal" e
+          valor_direito.espécie == "decimal" {
+          operar_decimal(estado, nó, operador, valor_esquerdo.decimal, valor_direito.decimal)
+        } senão {
+          se valor_esquerdo.espécie == "flutuante" e
+            valor_direito.espécie == "flutuante" {
+            operar_flutuante(estado, operador, valor_esquerdo.flutuante, valor_direito.flutuante)
+          } senão {
+            se valor_esquerdo.espécie == "texto" e
+              valor_direito.espécie == "texto" e operador == "+" {
+              pronta_com(estado, valor_texto(
+                valor_esquerdo.texto + valor_direito.texto
+              ))
+            } senão {
+              limite(estado, "operador '" + operador + "' entre " +
+                valor_esquerdo.espécie + " e " + valor_direito.espécie +
+                " fora do subconjunto executado no playground")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função comparar_operador(estado: Estado, operador: Texto, esquerdo: NóValor, direito: NóValor) -> Saída {
+  seja ordem = se esquerdo.espécie == "inteiro" e direito.espécie == "inteiro" {
+    se esquerdo.inteiro < direito.inteiro {
+      -1
+    } senão {
+      se esquerdo.inteiro > direito.inteiro {
+        1
+      } senão {
+        0
+      }
+    }
+  } senão {
+    se esquerdo.espécie == "decimal" e direito.espécie == "decimal" {
+      se esquerdo.decimal < direito.decimal {
+        -1
+      } senão {
+        se esquerdo.decimal > direito.decimal {
+          1
+        } senão {
+          0
+        }
+      }
+    } senão {
+      se esquerdo.espécie == "texto" e direito.espécie == "texto" {
+        se esquerdo.texto < direito.texto {
+          -1
+        } senão {
+          se esquerdo.texto > direito.texto {
+            1
+          } senão {
+            0
+          }
+        }
+      } senão {
+        99
+      }
+    }
+  }
+  retorne se esquerdo.espécie == "flutuante" e direito.espécie == "flutuante" {
+    pronta_com(estado, valor_lógico(
+      se operador == "<" {
+        esquerdo.flutuante < direito.flutuante
+      } senão {
+        se operador == "<=" {
+          esquerdo.flutuante <= direito.flutuante
+        } senão {
+          se operador == ">" {
+            esquerdo.flutuante > direito.flutuante
+          } senão {
+            esquerdo.flutuante >= direito.flutuante
+          }
+        }
+      }
+    ))
+  } senão {
+    se ordem == 99 {
+      limite(estado, "comparação '" + operador + "' entre " +
+        esquerdo.espécie + " e " + direito.espécie +
+        " fora do subconjunto executado no playground")
+    } senão {
+      pronta_com(estado, valor_lógico(
+        se operador == "<" {
+          ordem < 0
+        } senão {
+          se operador == "<=" {
+            ordem <= 0
+          } senão {
+            se operador == ">" {
+              ordem > 0
+            } senão {
+              ordem >= 0
+            }
+          }
+        }
+      ))
+    }
+  }
+}
+
+função operar_inteiro(estado: Estado, nó: Inteiro, operador: Texto, esquerdo: Inteiro, direito: Inteiro) -> Saída {
+  seja conta = se operador == "+" {
+    resultado(esquerdo + direito)
+  } senão {
+    se operador == "-" {
+      resultado(esquerdo - direito)
+    } senão {
+      se operador == "*" {
+        resultado(esquerdo * direito)
+      } senão {
+        se operador == "/" {
+          resultado(esquerdo / direito)
+        } senão {
+          resultado(esquerdo % direito)
+        }
+      }
+    }
+  }
+  retorne caso conta {
+    Certo(valor) => pronta_com(estado, valor_inteiro(valor))
+    Erro(falha) => erro_de_conta(
+      estado, nó, nome_erro_conta(falha),
+      descrição_conta(nome_erro_conta(falha), operador)
+    )
+  }
+}
+
+função operar_decimal(estado: Estado, nó: Inteiro, operador: Texto, esquerdo: Decimal, direito: Decimal) -> Saída {
+  seja conta = se operador == "+" {
+    resultado(esquerdo + direito)
+  } senão {
+    se operador == "-" {
+      resultado(esquerdo - direito)
+    } senão {
+      se operador == "*" {
+        resultado(esquerdo * direito)
+      } senão {
+        se operador == "/" {
+          resultado(esquerdo / direito)
+        } senão {
+          resultado(esquerdo % direito)
+        }
+      }
+    }
+  }
+  retorne caso conta {
+    Certo(valor) => pronta_com(estado, valor_decimal(valor))
+    Erro(falha) => erro_de_conta(
+      estado, nó, nome_erro_conta(falha),
+      descrição_conta(nome_erro_conta(falha), operador)
+    )
+  }
+}
+
+função operar_flutuante(estado: Estado, operador: Texto, esquerdo: Flutuante, direito: Flutuante) -> Saída {
+  retorne pronta_com(estado, valor_flutuante(
+    se operador == "+" {
+      esquerdo + direito
+    } senão {
+      se operador == "-" {
+        esquerdo - direito
+      } senão {
+        se operador == "*" {
+          esquerdo * direito
+        } senão {
+          se operador == "/" {
+            esquerdo / direito
+          } senão {
+            esquerdo % direito
+          }
+        }
+      }
+    }
+  ))
+}
+
+função avaliar_unário(estado: Estado, nó: Inteiro) -> Saída {
+  seja operador = valor_ast(estado, nó)
+  seja avaliado = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se avaliado.fluxo != Normal {
+    avaliado
+  } senão {
+    seja valor = valor_em(avaliado.estado, avaliado.valor)
+    se operador == "não" {
+      pronta_com(avaliado.estado, valor_lógico(não valor.lógico))
+    } senão {
+      se valor.espécie == "inteiro" {
+        caso resultado(0 - valor.inteiro) {
+          Certo(negado) => pronta_com(avaliado.estado, valor_inteiro(negado))
+          Erro(falha) => erro_de_conta(
+            avaliado.estado, nó, nome_erro_conta(falha),
+            descrição_conta(nome_erro_conta(falha), "-")
+          )
+        }
+      } senão {
+        se valor.espécie == "decimal" {
+          caso resultado(0_00 - valor.decimal) {
+            Certo(negado) => pronta_com(avaliado.estado, valor_decimal(negado))
+            Erro(falha) => erro_de_conta(
+              avaliado.estado, nó, nome_erro_conta(falha),
+              descrição_conta(nome_erro_conta(falha), "-")
+            )
+          }
+        } senão {
+          se valor.espécie == "flutuante" {
+            pronta_com(avaliado.estado, valor_flutuante(-valor.flutuante))
+          } senão {
+            limite(avaliado.estado, "negação de " + valor.espécie +
+              " fora do subconjunto executado no playground")
+          }
+        }
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Chamada: função do usuário (declarada ou valor), construtor de
+// variante ou distinto. Argumentos avaliam da esquerda para a
+// direita, antes de entrar.
+
+função avaliar_chamada(estado: Estado, nó: Inteiro) -> Saída {
+  seja nome = valor_ast(estado, nó)
+  seja argumentos = avaliar_expressões(estado, filhos_ast(estado, nó))
+  retorne se argumentos.fluxo != Normal {
+    argumentos
+  } senão {
+    seja valores_argumentos = valor_em(argumentos.estado, argumentos.valor).filhos
+    caso ligação_em(argumentos.estado.ambiente, nome) {
+      Algum(ligação) => chamar_valor(
+        argumentos.estado, nó, ligação.valor, valores_argumentos
+      )
+      Nenhum => se função_declarada(argumentos.estado, nome) >= 0 {
+        chamar_função(
+          argumentos.estado, nó,
+          função_declarada(argumentos.estado, nome),
+          argumentos.estado.globais, valores_argumentos
+        )
+      } senão {
+        caso construtor_de(argumentos.estado, nome) {
+          Algum(declaração) => pronta_com(argumentos.estado, valor_variante(
+            declaração.tipo_valor, declaração.nome_valor, valores_argumentos
+          ))
+          Nenhum => se é_distinto(argumentos.estado, nome) {
+            pronta_com(argumentos.estado, valor_vazio() com {
+              espécie: "distinto",
+              texto: nome,
+              filhos: valores_argumentos
+            })
+          } senão {
+            limite(argumentos.estado,
+              "chamada '" + nome + "' não resolve no playground — " +
+                "importe de outro arquivo não resolve, só o texto entra")
+          }
+        }
+      }
+    }
+  }
+}
+
+função chamar_valor(estado: Estado, nó_chamada: Inteiro, função_valor: Inteiro, argumentos: Lista<Inteiro>) -> Saída {
+  seja valor = valor_em(estado, função_valor)
+  retorne se valor.espécie != "função" {
+    limite(estado, "chamar valor que não é função")
+  } senão {
+    variável ambiente_captura: Lista<Ligação> = []
+    para cada índice em Intervalo.de(0, valor.nomes.quantidade()) {
+      ambiente_captura = ambiente_captura.acrescentar(Ligação {
+        nome_valor: texto_em(valor.nomes, índice),
+        valor: inteiro_em(valor.filhos, índice),
+        mutável: falso
+      })
+    }
+    chamar_função(
+      estado, nó_chamada, valor.inteiro,
+      se valor.nomes.quantidade() == 0 {
+        estado.globais
+      } senão {
+        ambiente_captura
+      },
+      argumentos
+    )
+  }
+}
+
+// Filhos de função/anônima: [público?] parâmetros, tipo, bloco.
+função nó_parâmetros(estado: Estado, nó_função: Inteiro) -> Inteiro {
+  variável achado: Inteiro = -1
+  para cada filho em filhos_ast(estado, nó_função) {
+    se espécie_ast(estado, filho) == "parâmetros" {
+      achado = filho
+    } senão {
+      achado = achado
+    }
+  }
+  retorne achado
+}
+
+função nó_bloco_função(estado: Estado, nó_função: Inteiro) -> Inteiro {
+  retorne último_filho_ast(estado, nó_função)
+}
+
+função chamar_função(estado: Estado, nó_chamada: Inteiro, nó_função: Inteiro, ambiente_base: Lista<Ligação>, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se estado.profundidade >= LIMITE_PROFUNDIDADE {
+    falhou(estado, diagnóstico_em(
+      estado, nó_chamada, "APR602",
+      "pilha esgotada por recursão sem fim (limite de profundidade " +
+        "do playground: " + LIMITE_PROFUNDIDADE.para_texto() + " chamadas)"
+    ))
+  } senão {
+    seja parâmetros = filhos_ast(estado, nó_parâmetros(estado, nó_função))
+    variável ambiente_chamada = ambiente_base
+    para cada índice em Intervalo.de(0, parâmetros.quantidade()) {
+      ambiente_chamada = ambiente_chamada.acrescentar(Ligação {
+        nome_valor: valor_ast(estado, inteiro_em(parâmetros, índice)),
+        valor: inteiro_em(argumentos, índice),
+        mutável: verdadeiro
+      })
+    }
+    seja executada = avaliar_bloco(
+      estado com {
+        ambiente: ambiente_chamada,
+        profundidade: estado.profundidade + 1
+      },
+      nó_bloco_função(estado, nó_função)
+    )
+    seja restaurado = executada.estado com {
+      ambiente: estado.ambiente,
+      profundidade: estado.profundidade,
+      conferida: estado.conferida
+    }
+    caso executada.fluxo {
+      Normal => pronta(restaurado, executada.valor)
+      Retornou(valor) => pronta(restaurado, valor)
+      Parou => limite(restaurado, "'pare' escapando da função")
+      Continuou => limite(restaurado, "'continue' escapando da função")
+      Falhou(mensagem) => falhou(restaurado, mensagem)
+      ErroDeConta(nome) => com_fluxo(restaurado, ErroDeConta(nome), 0)
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Bloco e comandos. Valor do bloco é o da última expressão;
+// retorne/pare/continue sobem como fluxo. Nome declarado no bloco
+// morre no fim dele; atribuição a nome de fora fica.
+
+função avaliar_bloco(estado: Estado, nó: Inteiro) -> Saída {
+  seja marca = estado.ambiente.quantidade()
+  variável atual = estado
+  variável valor_atual: Inteiro = 0
+  variável fluxo: Fluxo = Normal
+  para cada comando em filhos_ast(estado, nó) {
+    se fluxo == Normal {
+      seja executado = executar_comando(atual, comando)
+      atual = executado.estado
+      fluxo = executado.fluxo
+      valor_atual = executado.valor
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne com_fluxo(truncar_ambiente(atual, marca), fluxo, valor_atual)
+}
+
+função executar_comando(estado: Estado, nó: Inteiro) -> Saída {
+  seja contado = contar_passo(estado, nó)
+  retorne se contado.fluxo != Normal {
+    contado
+  } senão {
+    executar_comando_contado(contado.estado, nó)
+  }
+}
+
+função executar_comando_contado(estado: Estado, nó: Inteiro) -> Saída {
+  seja espécie_nó = espécie_ast(estado, nó)
+  retorne se espécie_nó == "seja" ou espécie_nó == "variável" {
+    seja avaliado = avaliar_expressão(estado, último_filho_ast(estado, nó))
+    se avaliado.fluxo != Normal {
+      avaliado
+    } senão {
+      pronta(
+        ligar(
+          avaliado.estado, valor_ast(estado, nó), avaliado.valor,
+          espécie_nó == "variável"
+        ),
+        0
+      )
+    }
+  } senão {
+    se espécie_nó == "atribuição" {
+      seja avaliado = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+      se avaliado.fluxo != Normal {
+        avaliado
+      } senão {
+        pronta(
+          atualizar_ligação(avaliado.estado, valor_ast(estado, nó), avaliado.valor),
+          0
+        )
+      }
+    } senão {
+      se espécie_nó == "retorne" {
+        seja avaliado = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+        se avaliado.fluxo != Normal {
+          avaliado
+        } senão {
+          com_fluxo(avaliado.estado, Retornou(avaliado.valor), avaliado.valor)
+        }
+      } senão {
+        se espécie_nó == "pare" {
+          com_fluxo(estado, Parou, 0)
+        } senão {
+          se espécie_nó == "continue" {
+            com_fluxo(estado, Continuou, 0)
+          } senão {
+            se espécie_nó == "para-cada" {
+              executar_para_cada(estado, nó)
+            } senão {
+              se espécie_nó == "verifique" {
+                limite(estado, "'verifique' só roda em bloco teste, " +
+                  "que o playground não executa")
+              } senão {
+                avaliar_expressão(estado, nó)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função executar_para_cada(estado: Estado, nó: Inteiro) -> Saída {
+  seja coleção = avaliar_expressão(estado, filho_ast(estado, nó, 0))
+  retorne se coleção.fluxo != Normal {
+    coleção
+  } senão {
+    seja valor_coleção = valor_em(coleção.estado, coleção.valor)
+    se valor_coleção.espécie == "lista" {
+      para_cada_lista(coleção.estado, nó, valor_coleção.filhos)
+    } senão {
+      se valor_coleção.espécie == "intervalo" {
+        para_cada_intervalo(coleção.estado, nó, valor_coleção)
+      } senão {
+        limite(coleção.estado,
+          "'para cada' sobre " + valor_coleção.espécie +
+            " fora do subconjunto executado no playground " +
+            "(Lista e Intervalo executam; Grade não)")
+      }
+    }
+  }
+}
+
+// Nome do para-cada: "item" ou "item,índice".
+função nomes_para_cada(estado: Estado, nó: Inteiro) -> Lista<Texto> {
+  retorne valor_ast(estado, nó).separar(",")
+}
+
+função volta_para_cada(estado: Estado, nó: Inteiro, valor: Inteiro, índice: Inteiro) -> Saída {
+  seja nomes = nomes_para_cada(estado, nó)
+  seja marca = estado.ambiente.quantidade()
+  variável atual = ligar(estado, texto_em(nomes, 0), valor, falso)
+  se nomes.quantidade() > 1 {
+    seja criado = criar_valor(atual, valor_inteiro(índice))
+    atual = ligar(criado.estado, texto_em(nomes, 1), criado.valor, falso)
+  } senão {
+    atual = atual
+  }
+  seja executado = avaliar_bloco(atual, filho_ast(atual, nó, 1))
+  retorne Saída {
+    estado: truncar_ambiente(executado.estado, marca),
+    fluxo: executado.fluxo,
+    valor: executado.valor
+  }
+}
+
+função para_cada_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>) -> Saída {
+  variável atual = estado
+  variável fluxo: Fluxo = Normal
+  para cada posição em Intervalo.de(0, elementos.quantidade()) {
+    se fluxo == Normal {
+      seja volta = volta_para_cada(
+        atual, nó, inteiro_em(elementos, posição), posição
+      )
+      atual = volta.estado
+      fluxo = caso volta.fluxo {
+        Normal => Normal
+        Continuou => Normal
+        Parou => Parou
+        Retornou(valor) => Retornou(valor)
+        Falhou(mensagem) => Falhou(mensagem)
+        ErroDeConta(nome) => ErroDeConta(nome)
+      }
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo == Parou {
+    pronta(atual, 0)
+  } senão {
+    com_fluxo(atual, fluxo, 0)
+  }
+}
+
+função para_cada_intervalo(estado: Estado, nó: Inteiro, intervalo: NóValor) -> Saída {
+  variável atual = estado
+  variável fluxo: Fluxo = Normal
+  variável corrente: Inteiro = intervalo.inteiro
+  variável índice: Inteiro = 0
+  variável dentro: Lógico = intervalo_aceita(intervalo, corrente)
+  para cada _volta em Intervalo.de(0, LIMITE_PASSOS + 1) {
+    se fluxo == Normal e dentro {
+      seja criado = criar_valor(atual, valor_inteiro(corrente))
+      seja volta = volta_para_cada(criado.estado, nó, criado.valor, índice)
+      atual = volta.estado
+      fluxo = caso volta.fluxo {
+        Normal => Normal
+        Continuou => Normal
+        Parou => Parou
+        Retornou(valor) => Retornou(valor)
+        Falhou(mensagem) => Falhou(mensagem)
+        ErroDeConta(nome) => ErroDeConta(nome)
+      }
+      seja próximo = resultado(corrente + intervalo.terceiro)
+      dentro = caso próximo {
+        Certo(_) => dentro
+        Erro(_) => falso
+      }
+      corrente = caso próximo {
+        Certo(valor) => valor
+        Erro(_) => corrente
+      }
+      índice = índice + 1
+      dentro = dentro e intervalo_aceita(intervalo, corrente)
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo == Parou {
+    pronta(atual, 0)
+  } senão {
+    com_fluxo(atual, fluxo, 0)
+  }
+}
+
+função intervalo_aceita(intervalo: NóValor, valor: Inteiro) -> Lógico {
+  retorne se intervalo.terceiro > 0 {
+    valor >= intervalo.inteiro e valor < intervalo.segundo
+  } senão {
+    se intervalo.terceiro < 0 {
+      valor <= intervalo.inteiro e valor > intervalo.segundo
+    } senão {
+      falso
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Método: receptor nome de tipo é construção estática ou
+// construtor qualificado; receptor valor despacha pela espécie.
+// Método fora da tabela recusa nomeando o limite.
+
+função avaliar_método(estado: Estado, nó: Inteiro) -> Saída {
+  seja método = valor_ast(estado, nó)
+  seja receptor_nó = filho_ast(estado, nó, 0)
+  seja argumentos_nós = filhos_ast(estado, nó).fatiar(
+    1, filhos_ast(estado, nó).quantidade()
+  )
+  retorne se espécie_ast(estado, receptor_nó) == "nome" e
+    ligação_em(estado.ambiente, valor_ast(estado, receptor_nó)) == Nenhum e
+    função_declarada(estado, valor_ast(estado, receptor_nó)) < 0 {
+    seja argumentos = avaliar_expressões(estado, argumentos_nós)
+    se argumentos.fluxo != Normal {
+      argumentos
+    } senão {
+      método_estático(
+        argumentos.estado, nó, valor_ast(estado, receptor_nó), método,
+        valor_em(argumentos.estado, argumentos.valor).filhos
+      )
+    }
+  } senão {
+    seja receptor = avaliar_expressão(estado, receptor_nó)
+    se receptor.fluxo != Normal {
+      receptor
+    } senão {
+      seja argumentos = avaliar_expressões(receptor.estado, argumentos_nós)
+      se argumentos.fluxo != Normal {
+        argumentos
+      } senão {
+        método_de_valor(
+          argumentos.estado, nó, receptor.valor, método,
+          valor_em(argumentos.estado, argumentos.valor).filhos
+        )
+      }
+    }
+  }
+}
+
+função argumento_em(estado: Estado, argumentos: Lista<Inteiro>, posição: Inteiro) -> NóValor {
+  retorne valor_em(estado, inteiro_em(argumentos, posição))
+}
+
+função método_estático(estado: Estado, nó: Inteiro, tipo_valor: Texto, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne caso construtor_qualificado(estado, tipo_valor, método) {
+    Algum(declaração) => pronta_com(estado, valor_variante(
+      tipo_valor, método, argumentos
+    ))
+    Nenhum => método_estático_núcleo(estado, nó, tipo_valor, método, argumentos)
+  }
+}
+
+função método_estático_núcleo(estado: Estado, nó: Inteiro, tipo_valor: Texto, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se tipo_valor == "Intervalo" e método == "de" {
+    pronta_com(estado, valor_vazio() com {
+      espécie: "intervalo",
+      inteiro: argumento_em(estado, argumentos, 0).inteiro,
+      segundo: argumento_em(estado, argumentos, 1).inteiro,
+      terceiro: 1
+    })
+  } senão {
+    se tipo_valor == "Intervalo" e método == "com_passo" {
+      pronta_com(estado, valor_vazio() com {
+        espécie: "intervalo",
+        inteiro: argumento_em(estado, argumentos, 0).inteiro,
+        segundo: argumento_em(estado, argumentos, 1).inteiro,
+        terceiro: argumento_em(estado, argumentos, 2).inteiro
+      })
+    } senão {
+      se tipo_valor == "Lista" e método == "vazia" {
+        pronta_com(estado, valor_lista([]))
+      } senão {
+        se tipo_valor == "Lista" e método == "repetir" {
+          seja quantidade = argumento_em(estado, argumentos, 1).inteiro
+          se quantidade > LIMITE_PASSOS {
+            limite(estado, "Lista.repetir de " + quantidade.para_texto() +
+              " passa do teto do playground")
+          } senão {
+            pronta_com(estado, valor_lista(Lista.repetir(
+              inteiro_em(argumentos, 0),
+              se quantidade < 0 {
+                0
+              } senão {
+                quantidade
+              }
+            )))
+          }
+        } senão {
+          se tipo_valor == "Lista" e método == "gerar" {
+            gerar_lista(estado, nó, argumentos)
+          } senão {
+            se tipo_valor == "Mapa" e método == "vazio" {
+              pronta_com(estado, valor_vazio() com { espécie: "mapa" })
+            } senão {
+              se tipo_valor == "Conjunto" e método == "vazio" {
+                pronta_com(estado, valor_vazio() com { espécie: "conjunto" })
+              } senão {
+                se tipo_valor == "Conjunto" e método == "de" {
+                  conjunto_de(estado, argumento_em(estado, argumentos, 0).filhos)
+                } senão {
+                  método_estático_número(estado, nó, tipo_valor, método, argumentos)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_estático_número(estado: Estado, nó: Inteiro, tipo_valor: Texto, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "analisar" e tipo_valor == "Decimal" {
+    caso Decimal.analisar(argumento_em(estado, argumentos, 0).texto) {
+      Certo(valor) => {
+        seja criado = criar_valor(estado, valor_decimal(valor))
+        valor_certo(criado.estado, criado.valor)
+        }
+      Erro(falha) => valor_erro_análise(estado, falha)
+    }
+  } senão {
+    se método == "analisar" e tipo_valor == "Inteiro" {
+      caso Inteiro.analisar(argumento_em(estado, argumentos, 0).texto) {
+        Certo(valor) => {
+          seja criado = criar_valor(estado, valor_inteiro(valor))
+          valor_certo(criado.estado, criado.valor)
+          }
+        Erro(falha) => valor_erro_análise(estado, falha)
+      }
+    } senão {
+      se método == "analisar" e tipo_valor == "Flutuante" {
+        caso Flutuante.analisar(argumento_em(estado, argumentos, 0).texto) {
+          Certo(valor) => {
+            seja criado = criar_valor(estado, valor_flutuante(valor))
+            valor_certo(criado.estado, criado.valor)
+            }
+          Erro(falha) => valor_erro_análise(estado, falha)
+        }
+      } senão {
+        se tipo_valor == "Flutuante" e método == "pi" {
+          pronta_com(estado, valor_flutuante(Flutuante.pi()))
+        } senão {
+          se tipo_valor == "Flutuante" e método == "tau" {
+            pronta_com(estado, valor_flutuante(Flutuante.tau()))
+          } senão {
+            se tipo_valor == "Flutuante" e método == "e" {
+              pronta_com(estado, valor_flutuante(Flutuante.e()))
+            } senão {
+              se tipo_valor == "Flutuante" e método == "infinito" {
+                pronta_com(estado, valor_flutuante(Flutuante.infinito()))
+              } senão {
+                se tipo_valor == "Flutuante" e método == "não_número" {
+                  pronta_com(estado, valor_flutuante(Flutuante.não_número()))
+                } senão {
+                  se tipo_valor == "Flutuante" e método == "proporção_áurea" {
+                    pronta_com(estado, valor_flutuante(Flutuante.proporção_áurea()))
+                  } senão {
+                    se tipo_valor == "Flutuante" e método == "interpolar" {
+                      pronta_com(estado, valor_flutuante(Flutuante.interpolar(
+                        argumento_em(estado, argumentos, 0).flutuante,
+                        argumento_em(estado, argumentos, 1).flutuante,
+                        argumento_em(estado, argumentos, 2).flutuante
+                      )))
+                    } senão {
+                      se tipo_valor == "Flutuante" e método == "passo_suave" {
+                        pronta_com(estado, valor_flutuante(Flutuante.passo_suave(
+                          argumento_em(estado, argumentos, 0).flutuante,
+                          argumento_em(estado, argumentos, 1).flutuante,
+                          argumento_em(estado, argumentos, 2).flutuante
+                        )))
+                      } senão {
+                        método_estático_capacidade(
+                          estado, nó, tipo_valor, método, argumentos
+                        )
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_estático_capacidade(estado: Estado, _nó: Inteiro, tipo_valor: Texto, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se tipo_valor == "Octetos" e método == "de" {
+    octetos_de_lista(estado, argumento_em(estado, argumentos, 0).filhos)
+  } senão {
+    se tipo_valor == "Octetos" e método == "de_hexadecimal" {
+      octetos_de_hexadecimal(
+        estado, argumento_em(estado, argumentos, 0).texto
+      )
+    } senão {
+      limite(estado,
+        "construção '" + tipo_valor + "." + método +
+          "' fora do subconjunto executado no playground" +
+          limite_do_tipo(tipo_valor))
+    }
+  }
+}
+
+função limite_do_tipo(tipo_valor: Texto) -> Texto {
+  retorne se tipo_valor == "Imagem" ou tipo_valor == "Cor" ou
+    tipo_valor == "Ponto" ou tipo_valor == "Vetor" ou
+    tipo_valor == "Gradiente" ou tipo_valor == "Cena" ou
+    tipo_valor == "Forma" ou tipo_valor == "Textura" ou
+    tipo_valor == "Fonte" ou tipo_valor == "Vídeo" ou
+    tipo_valor == "MontadorDeImagem" ou tipo_valor == "Ruído" ou
+    tipo_valor == "Material" ou tipo_valor == "Superfície" ou
+    tipo_valor == "Câmera" ou tipo_valor == "Luz" ou
+    tipo_valor == "Luz3" ou tipo_valor == "Ponto3" ou
+    tipo_valor == "Vetor3" ou tipo_valor == "Transformação" ou
+    tipo_valor == "Mistura" ou tipo_valor == "Parada" {
+    " (arte e imagem não executam no playground; " +
+      "registre texto SVG no Diário, a página desenha)"
+  } senão {
+    se tipo_valor == "Data" ou tipo_valor == "Duração" {
+      " (Data e Duração não executam no playground)"
+    } senão {
+      se tipo_valor == "Grade" {
+        " (Grade não executa no playground)"
+      } senão {
+        se é_capacidade(tipo_valor) {
+          " (capacidade real não existe no playground; " +
+            "só Diário e Argumentos vazios; capacidade falsa só em teste)"
+        } senão {
+          ""
+        }
+      }
+    }
+  }
+}
+
+função método_de_valor(estado: Estado, nó: Inteiro, receptor: Inteiro, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  seja valor_receptor = valor_em(estado, receptor)
+  retorne se valor_receptor.espécie == "diário" {
+    método_diário(estado, método, argumentos)
+  } senão {
+    se valor_receptor.espécie == "diário-falso" {
+      limite(estado, "Diário.falso só existe em bloco teste")
+    } senão {
+      se valor_receptor.espécie == "argumentos" {
+        se método == "lista" {
+          pronta_com(estado, valor_lista(valor_receptor.filhos))
+        } senão {
+          limite(estado, "método '" + método + "' de Argumentos fora do " +
+            "subconjunto executado no playground (lista executa; " +
+            "restritos_ao_vocabulario não)")
+        }
+      } senão {
+        se valor_receptor.espécie == "texto" {
+          método_texto(estado, valor_receptor.texto, método, argumentos)
+        } senão {
+          se valor_receptor.espécie == "inteiro" {
+            método_inteiro(estado, nó, valor_receptor.inteiro, método, argumentos)
+          } senão {
+            se valor_receptor.espécie == "decimal" {
+              método_decimal(estado, valor_receptor.decimal, método, argumentos)
+            } senão {
+              se valor_receptor.espécie == "flutuante" {
+                método_flutuante(estado, valor_receptor.flutuante, método, argumentos)
+              } senão {
+                se valor_receptor.espécie == "lógico" e método == "para_texto" {
+                  pronta_com(estado, valor_texto(valor_receptor.lógico.para_texto()))
+                } senão {
+                  se valor_receptor.espécie == "lista" {
+                    método_lista(estado, nó, valor_receptor.filhos, método, argumentos)
+                  } senão {
+                    se valor_receptor.espécie == "intervalo" {
+                      método_intervalo(estado, nó, valor_receptor, método, argumentos)
+                    } senão {
+                      se valor_receptor.espécie == "mapa" {
+                        método_mapa(estado, receptor, método, argumentos)
+                      } senão {
+                        se valor_receptor.espécie == "conjunto" {
+                          método_conjunto(estado, valor_receptor.filhos, método, argumentos)
+                        } senão {
+                          se valor_receptor.espécie == "octetos" {
+                            método_octetos(estado, valor_receptor.filhos, método, argumentos)
+                          } senão {
+                            limite(estado,
+                              "método '" + método + "' de " +
+                                valor_receptor.espécie +
+                                " fora do subconjunto executado no playground" +
+                                limite_do_tipo(valor_receptor.texto))
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_diário(estado: Estado, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "registrar" ou método == "avisar" {
+    seja texto = argumento_em(estado, argumentos, 0).texto
+    seja registrada = registrar_saída(estado, se método == "avisar" {
+      "aviso: " + texto
+    } senão {
+      texto
+    })
+    se registrada.fluxo != Normal {
+      registrada
+    } senão {
+      pronta(registrada.estado, 0)
+    }
+  } senão {
+    limite(estado, "método '" + método + "' de Diário fora do subconjunto")
+  }
+}
+
+função método_texto(estado: Estado, texto: Texto, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "quantidade" {
+    pronta_com(estado, valor_inteiro(texto.quantidade()))
+  } senão {
+    se método == "conter" {
+      pronta_com(estado, valor_lógico(
+        texto.conter(argumento_em(estado, argumentos, 0).texto)
+      ))
+    } senão {
+      se método == "separar" {
+        seja partes = texto.separar(argumento_em(estado, argumentos, 0).texto)
+        variável atual = estado
+        variável valores: Lista<Inteiro> = []
+        para cada parte em partes {
+          seja criado = criar_valor(atual, valor_texto(parte))
+          atual = criado.estado
+          valores = valores.acrescentar(criado.valor)
+        }
+        pronta_com(atual, valor_lista(valores))
+      } senão {
+        se método == "aparar" {
+          pronta_com(estado, valor_texto(texto.aparar()))
+        } senão {
+          se método == "está_vazio" {
+            pronta_com(estado, valor_lógico(texto.está_vazio()))
+          } senão {
+            se método == "para_octetos" {
+              seja octetos = octetos_de(texto)
+              se octetos.quantidade() > LIMITE_PASSOS {
+                limite(estado, "texto grande demais para para_octetos no playground")
+              } senão {
+                variável atual = estado
+                variável valores: Lista<Inteiro> = []
+                para cada octeto em octetos {
+                  seja criado = criar_valor(atual, valor_inteiro(octeto))
+                  atual = criado.estado
+                  valores = valores.acrescentar(criado.valor)
+                }
+                pronta_com(atual, valor_vazio() com {
+                  espécie: "octetos",
+                  filhos: valores
+                })
+              }
+            } senão {
+              limite(estado, "método '" + método + "' de Texto fora do " +
+                "subconjunto executado no playground")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_inteiro(estado: Estado, nó: Inteiro, valor: Inteiro, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "para_texto" {
+    pronta_com(estado, valor_texto(valor.para_texto()))
+  } senão {
+    se método == "para_decimal" {
+      pronta_com(estado, valor_decimal(valor.para_decimal()))
+    } senão {
+      se método == "para_flutuante" {
+        pronta_com(estado, valor_flutuante(valor.para_flutuante()))
+      } senão {
+        se método == "absoluto" {
+          caso resultado(valor.absoluto()) {
+            Certo(absoluto) => pronta_com(estado, valor_inteiro(absoluto))
+            Erro(falha) => erro_de_conta(
+              estado, nó, nome_erro_conta(falha), "absoluto do menor Inteiro"
+            )
+          }
+        } senão {
+          se método == "sinal" {
+            pronta_com(estado, valor_inteiro(valor.sinal()))
+          } senão {
+            se método == "mínimo" {
+              pronta_com(estado, valor_inteiro(
+                valor.mínimo(argumento_em(estado, argumentos, 0).inteiro)
+              ))
+            } senão {
+              se método == "máximo" {
+                pronta_com(estado, valor_inteiro(
+                  valor.máximo(argumento_em(estado, argumentos, 0).inteiro)
+                ))
+              } senão {
+                se método == "limitar" {
+                  caso resultado(valor.limitar(
+                    argumento_em(estado, argumentos, 0).inteiro,
+                    argumento_em(estado, argumentos, 1).inteiro
+                  )) {
+                    Certo(limitado) => pronta_com(estado, valor_inteiro(limitado))
+                    Erro(falha) => erro_de_conta(
+                      estado, nó, nome_erro_conta(falha),
+                      "limitar com intervalo vazio"
+                    )
+                  }
+                } senão {
+                  se método == "módulo_euclidiano" {
+                    caso resultado(valor.módulo_euclidiano(
+                      argumento_em(estado, argumentos, 0).inteiro
+                    )) {
+                      Certo(resto_euclidiano) => pronta_com(estado, valor_inteiro(resto_euclidiano))
+                      Erro(falha) => erro_de_conta(
+                        estado, nó, nome_erro_conta(falha),
+                        "módulo_euclidiano por zero"
+                      )
+                    }
+                  } senão {
+                    se método == "e_bits" {
+                      pronta_com(estado, valor_inteiro(
+                        valor.e_bits(argumento_em(estado, argumentos, 0).inteiro)
+                      ))
+                    } senão {
+                      se método == "ou_bits" {
+                        pronta_com(estado, valor_inteiro(
+                          valor.ou_bits(argumento_em(estado, argumentos, 0).inteiro)
+                        ))
+                      } senão {
+                        se método == "ou_exclusivo" {
+                          pronta_com(estado, valor_inteiro(
+                            valor.ou_exclusivo(argumento_em(estado, argumentos, 0).inteiro)
+                          ))
+                        } senão {
+                          se método == "inverter_bits" {
+                            pronta_com(estado, valor_inteiro(valor.inverter_bits()))
+                          } senão {
+                            se método == "deslocar_esquerda" {
+                              pronta_com(estado, valor_inteiro(
+                                valor.deslocar_esquerda(argumento_em(estado, argumentos, 0).inteiro)
+                              ))
+                            } senão {
+                              se método == "deslocar_direita" {
+                                pronta_com(estado, valor_inteiro(
+                                  valor.deslocar_direita(argumento_em(estado, argumentos, 0).inteiro)
+                                ))
+                              } senão {
+                                limite(estado, "método '" + método +
+                                  "' de Inteiro fora do subconjunto " +
+                                  "executado no playground")
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_decimal(estado: Estado, valor: Decimal, método: Texto, _argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "para_texto" {
+    pronta_com(estado, valor_texto(valor.para_texto()))
+  } senão {
+    se método == "para_percentual" {
+      pronta_com(estado, valor_texto(valor.para_percentual()))
+    } senão {
+      se método == "para_flutuante" {
+        pronta_com(estado, valor_flutuante(valor.para_flutuante()))
+      } senão {
+        se método == "para_inteiro" {
+          caso valor.para_inteiro() {
+            Certo(inteiro) => {
+              seja criado = criar_valor(estado, valor_inteiro(inteiro))
+              valor_certo(criado.estado, criado.valor)
+            }
+            Erro(falha) => valor_erro_conta(estado, nome_erro_conta(falha))
+          }
+        } senão {
+          limite(estado, "método '" + método + "' de Decimal fora do " +
+            "subconjunto executado no playground")
+        }
+      }
+    }
+  }
+}
+
+função método_flutuante(estado: Estado, valor: Flutuante, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "para_texto" {
+    pronta_com(estado, valor_texto(valor.para_texto()))
+  } senão {
+    se método == "para_inteiro" {
+      caso valor.para_inteiro() {
+        Certo(inteiro) => {
+          seja criado = criar_valor(estado, valor_inteiro(inteiro))
+          valor_certo(criado.estado, criado.valor)
+        }
+        Erro(falha) => valor_erro_conta(estado, nome_erro_conta(falha))
+      }
+    } senão {
+      se método == "para_decimal" {
+        caso valor.para_decimal() {
+          Certo(decimal) => {
+            seja criado = criar_valor(estado, valor_decimal(decimal))
+            valor_certo(criado.estado, criado.valor)
+          }
+          Erro(falha) => valor_erro_conta(estado, nome_erro_conta(falha))
+        }
+      } senão {
+        se método == "é_finito" {
+          pronta_com(estado, valor_lógico(valor.é_finito()))
+        } senão {
+          se método == "é_infinito" {
+            pronta_com(estado, valor_lógico(valor.é_infinito()))
+          } senão {
+            se método == "é_não_número" {
+              pronta_com(estado, valor_lógico(valor.é_não_número()))
+            } senão {
+              método_flutuante_conta(estado, valor, método, argumentos)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_flutuante_conta(estado: Estado, valor: Flutuante, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  seja unário: Opcional<Flutuante> = se método == "absoluto" {
+    Algum(valor.absoluto())
+  } senão {
+    se método == "piso" {
+      Algum(valor.piso())
+    } senão {
+      se método == "teto" {
+        Algum(valor.teto())
+      } senão {
+        se método == "arredondar" {
+          Algum(valor.arredondar())
+        } senão {
+          se método == "truncar" {
+            Algum(valor.truncar())
+          } senão {
+            se método == "fração" {
+              Algum(valor.fração())
+            } senão {
+              se método == "sinal" {
+                Algum(valor.sinal())
+              } senão {
+                se método == "raiz_quadrada" {
+                  Algum(valor.raiz_quadrada())
+                } senão {
+                  se método == "raiz_cúbica" {
+                    Algum(valor.raiz_cúbica())
+                  } senão {
+                    se método == "seno" {
+                      Algum(valor.seno())
+                    } senão {
+                      se método == "cosseno" {
+                        Algum(valor.cosseno())
+                      } senão {
+                        se método == "tangente" {
+                          Algum(valor.tangente())
+                        } senão {
+                          se método == "arco_seno" {
+                            Algum(valor.arco_seno())
+                          } senão {
+                            se método == "arco_cosseno" {
+                              Algum(valor.arco_cosseno())
+                            } senão {
+                              se método == "arco_tangente" {
+                                Algum(valor.arco_tangente())
+                              } senão {
+                                se método == "exponencial" {
+                                  Algum(valor.exponencial())
+                                } senão {
+                                  se método == "logaritmo" {
+                                    Algum(valor.logaritmo())
+                                  } senão {
+                                    se método == "logaritmo2" {
+                                      Algum(valor.logaritmo2())
+                                    } senão {
+                                      se método == "logaritmo10" {
+                                        Algum(valor.logaritmo10())
+                                      } senão {
+                                        Nenhum
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  retorne caso unário {
+    Algum(resultado_unário) => pronta_com(estado, valor_flutuante(resultado_unário))
+    Nenhum => método_flutuante_binário(estado, valor, método, argumentos)
+  }
+}
+
+função método_flutuante_binário(estado: Estado, valor: Flutuante, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "mínimo" {
+    pronta_com(estado, valor_flutuante(
+      valor.mínimo(argumento_em(estado, argumentos, 0).flutuante)
+    ))
+  } senão {
+    se método == "máximo" {
+      pronta_com(estado, valor_flutuante(
+        valor.máximo(argumento_em(estado, argumentos, 0).flutuante)
+      ))
+    } senão {
+      se método == "potência" {
+        pronta_com(estado, valor_flutuante(
+          valor.potência(argumento_em(estado, argumentos, 0).flutuante)
+        ))
+      } senão {
+        se método == "hipotenusa" {
+          pronta_com(estado, valor_flutuante(
+            valor.hipotenusa(argumento_em(estado, argumentos, 0).flutuante)
+          ))
+        } senão {
+          se método == "arco_tangente2" {
+            pronta_com(estado, valor_flutuante(
+              valor.arco_tangente2(argumento_em(estado, argumentos, 0).flutuante)
+            ))
+          } senão {
+            se método == "módulo_euclidiano" {
+              pronta_com(estado, valor_flutuante(
+                valor.módulo_euclidiano(argumento_em(estado, argumentos, 0).flutuante)
+              ))
+            } senão {
+              se método == "limitar" {
+                pronta_com(estado, valor_flutuante(valor.limitar(
+                  argumento_em(estado, argumentos, 0).flutuante,
+                  argumento_em(estado, argumentos, 1).flutuante
+                )))
+              } senão {
+                limite(estado, "método '" + método + "' de Flutuante fora " +
+                  "do subconjunto executado no playground")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Coleções. transformar/filtrar/reduzir/buscar chamam a função do
+// programa elemento a elemento, contando passo em cada chamada.
+
+função transformar_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, função_valor: Inteiro) -> Saída {
+  variável atual = estado
+  variável valores: Lista<Inteiro> = []
+  variável fluxo: Fluxo = Normal
+  para cada elemento em elementos {
+    se fluxo == Normal {
+      seja chamada = chamar_valor(atual, nó, função_valor, [elemento])
+      atual = chamada.estado
+      fluxo = chamada.fluxo
+      valores = valores.acrescentar(chamada.valor)
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta_com(atual, valor_lista(valores))
+  }
+}
+
+função filtrar_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, função_valor: Inteiro) -> Saída {
+  variável atual = estado
+  variável valores: Lista<Inteiro> = []
+  variável fluxo: Fluxo = Normal
+  para cada elemento em elementos {
+    se fluxo == Normal {
+      seja chamada = chamar_valor(atual, nó, função_valor, [elemento])
+      atual = chamada.estado
+      fluxo = chamada.fluxo
+      se fluxo == Normal e valor_em(atual, chamada.valor).lógico {
+        valores = valores.acrescentar(elemento)
+      } senão {
+        valores = valores
+      }
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta_com(atual, valor_lista(valores))
+  }
+}
+
+função reduzir_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, inicial: Inteiro, função_valor: Inteiro) -> Saída {
+  variável atual = estado
+  variável acumulador: Inteiro = inicial
+  variável fluxo: Fluxo = Normal
+  para cada elemento em elementos {
+    se fluxo == Normal {
+      seja chamada = chamar_valor(atual, nó, função_valor, [acumulador, elemento])
+      atual = chamada.estado
+      fluxo = chamada.fluxo
+      acumulador = chamada.valor
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    pronta(atual, acumulador)
+  }
+}
+
+função gerar_lista(estado: Estado, nó: Inteiro, argumentos: Lista<Inteiro>) -> Saída {
+  seja quantidade = argumento_em(estado, argumentos, 0).inteiro
+  retorne se quantidade > LIMITE_PASSOS {
+    limite(estado, "Lista.gerar de " + quantidade.para_texto() +
+      " passa do teto do playground")
+  } senão {
+    variável atual = estado
+    variável valores: Lista<Inteiro> = []
+    variável fluxo: Fluxo = Normal
+    para cada índice em Intervalo.de(0, quantidade) {
+      se fluxo == Normal {
+        seja criado = criar_valor(atual, valor_inteiro(índice))
+        seja chamada = chamar_valor(
+          criado.estado, nó, inteiro_em(argumentos, 1), [criado.valor]
+        )
+        atual = chamada.estado
+        fluxo = chamada.fluxo
+        valores = valores.acrescentar(chamada.valor)
+      } senão {
+        fluxo = fluxo
+      }
+    }
+    se fluxo != Normal {
+      com_fluxo(atual, fluxo, 0)
+    } senão {
+      pronta_com(atual, valor_lista(valores))
+    }
+  }
+}
+
+função método_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "quantidade" {
+    pronta_com(estado, valor_inteiro(elementos.quantidade()))
+  } senão {
+    se método == "está_vazio" {
+      pronta_com(estado, valor_lógico(elementos.está_vazio()))
+    } senão {
+      se método == "primeiro" {
+        caso elementos.primeiro() {
+          Algum(elemento) => valor_algum(estado, elemento)
+          Nenhum => valor_nenhum(estado)
+        }
+      } senão {
+        se método == "último" {
+          caso elementos.último() {
+            Algum(elemento) => valor_algum(estado, elemento)
+            Nenhum => valor_nenhum(estado)
+          }
+        } senão {
+          se método == "obter" {
+            caso elementos.obter(argumento_em(estado, argumentos, 0).inteiro) {
+              Algum(elemento) => valor_algum(estado, elemento)
+              Nenhum => valor_nenhum(estado)
+            }
+          } senão {
+            se método == "acrescentar" {
+              pronta_com(estado, valor_lista(
+                elementos.acrescentar(inteiro_em(argumentos, 0))
+              ))
+            } senão {
+              se método == "concatenar" {
+                pronta_com(estado, valor_lista(elementos.concatenar(
+                  argumento_em(estado, argumentos, 0).filhos
+                )))
+              } senão {
+                se método == "inverter" {
+                  pronta_com(estado, valor_lista(elementos.inverter()))
+                } senão {
+                  se método == "fatiar" {
+                    pronta_com(estado, valor_lista(elementos.fatiar(
+                      argumento_em(estado, argumentos, 0).inteiro,
+                      argumento_em(estado, argumentos, 1).inteiro
+                    )))
+                  } senão {
+                    método_lista_conta(estado, nó, elementos, método, argumentos)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_lista_conta(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "transformar" {
+    transformar_lista(estado, nó, elementos, inteiro_em(argumentos, 0))
+  } senão {
+    se método == "filtrar" {
+      filtrar_lista(estado, nó, elementos, inteiro_em(argumentos, 0))
+    } senão {
+      se método == "reduzir" {
+        reduzir_lista(
+          estado, nó, elementos,
+          inteiro_em(argumentos, 0), inteiro_em(argumentos, 1)
+        )
+      } senão {
+        se método == "buscar" {
+          buscar_lista(estado, nó, elementos, inteiro_em(argumentos, 0))
+        } senão {
+          se método == "conter" {
+            seja achado = procurar_valor(estado, elementos, inteiro_em(argumentos, 0))
+            pronta_com(achado.estado, valor_lógico(achado.igual))
+          } senão {
+            se método == "remover" {
+              remover_da_lista(estado, elementos, inteiro_em(argumentos, 0))
+            } senão {
+              se método == "ordenar" {
+                ordenar_valores(estado, elementos)
+              } senão {
+                se método == "juntar" {
+                  variável partes: Lista<Texto> = []
+                  para cada elemento em elementos {
+                    partes = partes.acrescentar(valor_em(estado, elemento).texto)
+                  }
+                  pronta_com(estado, valor_texto(partes.juntar(
+                    argumento_em(estado, argumentos, 0).texto
+                  )))
+                } senão {
+                  método_lista_índice(estado, elementos, método, argumentos)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função método_lista_índice(estado: Estado, elementos: Lista<Inteiro>, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "definir" {
+    caso elementos.definir(
+      argumento_em(estado, argumentos, 0).inteiro, inteiro_em(argumentos, 1)
+    ) {
+      Algum(nova_lista) => {
+        seja criado = criar_valor(estado, valor_lista(nova_lista))
+        valor_algum(criado.estado, criado.valor)
+      }
+      Nenhum => valor_nenhum(estado)
+    }
+  } senão {
+    se método == "inserir" {
+      caso elementos.inserir(
+        argumento_em(estado, argumentos, 0).inteiro, inteiro_em(argumentos, 1)
+      ) {
+        Algum(nova_lista) => {
+          seja criado = criar_valor(estado, valor_lista(nova_lista))
+          valor_algum(criado.estado, criado.valor)
+        }
+        Nenhum => valor_nenhum(estado)
+      }
+    } senão {
+      se método == "remover_em" {
+        caso elementos.remover_em(argumento_em(estado, argumentos, 0).inteiro) {
+          Algum(nova_lista) => {
+            seja criado = criar_valor(estado, valor_lista(nova_lista))
+            valor_algum(criado.estado, criado.valor)
+          }
+          Nenhum => valor_nenhum(estado)
+        }
+      } senão {
+        limite(estado, "método '" + método + "' de Lista fora do " +
+          "subconjunto executado no playground")
+      }
+    }
+  }
+}
+
+função procurar_valor(estado: Estado, elementos: Lista<Inteiro>, procurado: Inteiro) -> ParIgualdade {
+  variável atual = estado
+  variável achou: Lógico = falso
+  para cada elemento em elementos {
+    se não achou {
+      seja comparação = valores_iguais(atual, elemento, procurado)
+      atual = comparação.estado
+      achou = comparação.igual
+    } senão {
+      achou = verdadeiro
+    }
+  }
+  retorne ParIgualdade { estado: atual, igual: achou }
+}
+
+função remover_da_lista(estado: Estado, elementos: Lista<Inteiro>, removido: Inteiro) -> Saída {
+  variável atual = estado
+  variável valores: Lista<Inteiro> = []
+  variável já_removeu: Lógico = falso
+  para cada elemento em elementos {
+    se já_removeu {
+      valores = valores.acrescentar(elemento)
+    } senão {
+      seja comparação = valores_iguais(atual, elemento, removido)
+      atual = comparação.estado
+      se comparação.igual {
+        já_removeu = verdadeiro
+      } senão {
+        valores = valores.acrescentar(elemento)
+      }
+    }
+  }
+  retorne pronta_com(atual, valor_lista(valores))
+}
+
+função buscar_lista(estado: Estado, nó: Inteiro, elementos: Lista<Inteiro>, função_valor: Inteiro) -> Saída {
+  variável atual = estado
+  variável achado: Inteiro = -1
+  variável fluxo: Fluxo = Normal
+  para cada elemento em elementos {
+    se fluxo == Normal e achado < 0 {
+      seja chamada = chamar_valor(atual, nó, função_valor, [elemento])
+      atual = chamada.estado
+      fluxo = chamada.fluxo
+      se fluxo == Normal e valor_em(atual, chamada.valor).lógico {
+        achado = elemento
+      } senão {
+        achado = -1
+      }
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne se fluxo != Normal {
+    com_fluxo(atual, fluxo, 0)
+  } senão {
+    se achado >= 0 {
+      valor_algum(atual, achado)
+    } senão {
+      valor_nenhum(atual)
+    }
+  }
+}
+
+função intervalo_host(intervalo: NóValor) -> Intervalo {
+  retorne Intervalo.com_passo(intervalo.inteiro, intervalo.segundo, intervalo.terceiro)
+}
+
+função método_intervalo(estado: Estado, nó: Inteiro, intervalo: NóValor, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  seja hospedeiro = intervalo_host(intervalo)
+  retorne se método == "quantidade" {
+    caso resultado(hospedeiro.quantidade()) {
+      Certo(quantidade) => pronta_com(estado, valor_inteiro(quantidade))
+      Erro(falha) => erro_de_conta(
+        estado, nó, nome_erro_conta(falha), "quantidade do Intervalo"
+      )
+    }
+  } senão {
+    se método == "está_vazio" {
+      pronta_com(estado, valor_lógico(hospedeiro.está_vazio()))
+    } senão {
+      se método == "início" {
+        pronta_com(estado, valor_inteiro(hospedeiro.início()))
+      } senão {
+        se método == "fim" {
+          pronta_com(estado, valor_inteiro(hospedeiro.fim()))
+        } senão {
+          se método == "passo" {
+            pronta_com(estado, valor_inteiro(hospedeiro.passo()))
+          } senão {
+            se método == "conter" {
+              pronta_com(estado, valor_lógico(
+                hospedeiro.conter(argumento_em(estado, argumentos, 0).inteiro)
+              ))
+            } senão {
+              se método == "primeiro" {
+                caso hospedeiro.primeiro() {
+                  Algum(valor) => {
+                    seja criado = criar_valor(estado, valor_inteiro(valor))
+                    valor_algum(criado.estado, criado.valor)
+                  }
+                  Nenhum => valor_nenhum(estado)
+                }
+              } senão {
+                se método == "último" {
+                  caso hospedeiro.último() {
+                    Algum(valor) => {
+                      seja criado = criar_valor(estado, valor_inteiro(valor))
+                      valor_algum(criado.estado, criado.valor)
+                    }
+                    Nenhum => valor_nenhum(estado)
+                  }
+                } senão {
+                  método_intervalo_lista(estado, nó, intervalo, método, argumentos)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função intervalo_para_valores(estado: Estado, intervalo: NóValor) -> Saída {
+  seja quantidade = resultado(intervalo_host(intervalo).quantidade())
+  retorne caso quantidade {
+    Erro(_) => limite(estado, "Intervalo grande demais para o playground")
+    Certo(total) => se total > LIMITE_PASSOS {
+      limite(estado, "Intervalo de " + total.para_texto() +
+        " passa do teto do playground")
+    } senão {
+      variável atual = estado
+      variável valores: Lista<Inteiro> = []
+      para cada número em intervalo_host(intervalo).para_lista() {
+        seja criado = criar_valor(atual, valor_inteiro(número))
+        atual = criado.estado
+        valores = valores.acrescentar(criado.valor)
+      }
+      pronta_com(atual, valor_lista(valores))
+    }
+  }
+}
+
+função método_intervalo_lista(estado: Estado, nó: Inteiro, intervalo: NóValor, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  seja lista = intervalo_para_valores(estado, intervalo)
+  retorne se lista.fluxo != Normal {
+    lista
+  } senão {
+    seja elementos = valor_em(lista.estado, lista.valor).filhos
+    se método == "para_lista" {
+      lista
+    } senão {
+      se método == "transformar" {
+        transformar_lista(lista.estado, nó, elementos, inteiro_em(argumentos, 0))
+      } senão {
+        se método == "filtrar" {
+          filtrar_lista(lista.estado, nó, elementos, inteiro_em(argumentos, 0))
+        } senão {
+          se método == "reduzir" {
+            reduzir_lista(
+              lista.estado, nó, elementos,
+              inteiro_em(argumentos, 0), inteiro_em(argumentos, 1)
+            )
+          } senão {
+            limite(lista.estado, "método '" + método + "' de Intervalo fora " +
+              "do subconjunto executado no playground")
+          }
+        }
+      }
+    }
+  }
+}
+
+// Mapa: pares chave/valor na arena; chaves e valores saem
+// ordenados pela chave, como manda a especificação.
+função mapa_posição(estado: Estado, pares: Lista<Inteiro>, chave: Inteiro) -> Saída {
+  variável atual = estado
+  variável posição_achada: Inteiro = -1
+  para cada posição em Intervalo.de(0, pares.quantidade()) {
+    se posição_achada < 0 {
+      seja par = valor_em(atual, inteiro_em(pares, posição))
+      seja comparação = valores_iguais(
+        atual, inteiro_em(par.filhos, 0), chave
+      )
+      atual = comparação.estado
+      se comparação.igual {
+        posição_achada = posição
+      } senão {
+        posição_achada = -1
+      }
+    } senão {
+      posição_achada = posição_achada
+    }
+  }
+  retorne pronta_com(atual, valor_inteiro(posição_achada))
+}
+
+função método_mapa(estado: Estado, receptor: Inteiro, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  seja pares = valor_em(estado, receptor).filhos
+  retorne se método == "quantidade" {
+    pronta_com(estado, valor_inteiro(pares.quantidade()))
+  } senão {
+    se método == "está_vazio" {
+      pronta_com(estado, valor_lógico(pares.está_vazio()))
+    } senão {
+      se método == "obter" {
+        seja posição = mapa_posição(estado, pares, inteiro_em(argumentos, 0))
+        seja índice = valor_em(posição.estado, posição.valor).inteiro
+        se índice >= 0 {
+          seja par = valor_em(posição.estado, inteiro_em(pares, índice))
+          valor_algum(posição.estado, inteiro_em(par.filhos, 1))
+        } senão {
+          valor_nenhum(posição.estado)
+        }
+      } senão {
+        se método == "conter" {
+          seja posição = mapa_posição(estado, pares, inteiro_em(argumentos, 0))
+          pronta_com(posição.estado, valor_lógico(
+            valor_em(posição.estado, posição.valor).inteiro >= 0
+          ))
+        } senão {
+          se método == "definir" {
+            mapa_definir(estado, pares, argumentos)
+          } senão {
+            se método == "remover" {
+              mapa_remover(estado, pares, inteiro_em(argumentos, 0))
+            } senão {
+              se método == "chaves" {
+                mapa_chaves_valores(estado, pares, verdadeiro)
+              } senão {
+                se método == "valores" {
+                  mapa_chaves_valores(estado, pares, falso)
+                } senão {
+                  limite(estado, "método '" + método + "' de Mapa fora do " +
+                    "subconjunto executado no playground")
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função mapa_definir(estado: Estado, pares: Lista<Inteiro>, argumentos: Lista<Inteiro>) -> Saída {
+  seja posição = mapa_posição(estado, pares, inteiro_em(argumentos, 0))
+  seja índice = valor_em(posição.estado, posição.valor).inteiro
+  seja criado = criar_valor(posição.estado, valor_vazio() com {
+    espécie: "par",
+    filhos: [inteiro_em(argumentos, 0), inteiro_em(argumentos, 1)]
+  })
+  retorne pronta_com(criado.estado, valor_vazio() com {
+    espécie: "mapa",
+    filhos: se índice >= 0 {
+      caso pares.definir(índice, criado.valor) {
+        Algum(nova_lista) => nova_lista
+        Nenhum => pares.acrescentar(criado.valor)
+      }
+    } senão {
+      pares.acrescentar(criado.valor)
+    }
+  })
+}
+
+função mapa_remover(estado: Estado, pares: Lista<Inteiro>, chave: Inteiro) -> Saída {
+  seja posição = mapa_posição(estado, pares, chave)
+  seja índice = valor_em(posição.estado, posição.valor).inteiro
+  retorne pronta_com(posição.estado, valor_vazio() com {
+    espécie: "mapa",
+    filhos: se índice >= 0 {
+      caso pares.remover_em(índice) {
+        Algum(nova_lista) => nova_lista
+        Nenhum => pares
+      }
+    } senão {
+      pares
+    }
+  })
+}
+
+função mapa_chaves_valores(estado: Estado, pares: Lista<Inteiro>, chaves: Lógico) -> Saída {
+  variável atual = estado
+  variável ordenados: Lista<Inteiro> = []
+  para cada par em pares {
+    variável posição: Inteiro = ordenados.quantidade()
+    variável procurando: Lógico = verdadeiro
+    para cada _volta em Intervalo.de(0, ordenados.quantidade()) {
+      se procurando e posição > 0 {
+        seja chave_anterior = inteiro_em(
+          valor_em(atual, inteiro_em(ordenados, posição - 1)).filhos, 0
+        )
+        seja chave_atual = inteiro_em(valor_em(atual, par).filhos, 0)
+        seja comparação = comparar_valores(atual, chave_anterior, chave_atual)
+        atual = comparação.estado
+        se comparação.válido e comparação.ordem > 0 {
+          posição = posição - 1
+        } senão {
+          procurando = falso
+        }
+      } senão {
+        procurando = falso
+      }
+    }
+    ordenados = caso ordenados.inserir(posição, par) {
+      Algum(nova_lista) => nova_lista
+      Nenhum => ordenados.acrescentar(par)
+    }
+  }
+  variável valores: Lista<Inteiro> = []
+  para cada par em ordenados {
+    valores = valores.acrescentar(inteiro_em(
+      valor_em(atual, par).filhos,
+      se chaves {
+        0
+      } senão {
+        1
+      }
+    ))
+  }
+  retorne pronta_com(atual, valor_lista(valores))
+}
+
+função conjunto_de(estado: Estado, elementos: Lista<Inteiro>) -> Saída {
+  variável atual = estado
+  variável únicos: Lista<Inteiro> = []
+  para cada elemento em elementos {
+    seja achado = procurar_valor(atual, únicos, elemento)
+    atual = achado.estado
+    se achado.igual {
+      únicos = únicos
+    } senão {
+      únicos = únicos.acrescentar(elemento)
+    }
+  }
+  retorne pronta_com(atual, valor_vazio() com {
+    espécie: "conjunto",
+    filhos: únicos
+  })
+}
+
+função método_conjunto(estado: Estado, elementos: Lista<Inteiro>, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "quantidade" {
+    pronta_com(estado, valor_inteiro(elementos.quantidade()))
+  } senão {
+    se método == "está_vazio" {
+      pronta_com(estado, valor_lógico(elementos.está_vazio()))
+    } senão {
+      se método == "conter" {
+        seja achado = procurar_valor(estado, elementos, inteiro_em(argumentos, 0))
+        pronta_com(achado.estado, valor_lógico(achado.igual))
+      } senão {
+        se método == "acrescentar" {
+          seja achado = procurar_valor(estado, elementos, inteiro_em(argumentos, 0))
+          pronta_com(achado.estado, valor_vazio() com {
+            espécie: "conjunto",
+            filhos: se achado.igual {
+              elementos
+            } senão {
+              elementos.acrescentar(inteiro_em(argumentos, 0))
+            }
+          })
+        } senão {
+          se método == "remover" {
+            seja removida = remover_da_lista(estado, elementos, inteiro_em(argumentos, 0))
+            pronta_com(removida.estado, valor_vazio() com {
+              espécie: "conjunto",
+              filhos: valor_em(removida.estado, removida.valor).filhos
+            })
+          } senão {
+            se método == "para_lista" {
+              seja ordenada = ordenar_valores(estado, elementos)
+              se ordenada.fluxo != Normal {
+                pronta_com(estado, valor_lista(elementos))
+              } senão {
+                ordenada
+              }
+            } senão {
+              limite(estado, "método '" + método + "' de Conjunto fora do " +
+                "subconjunto executado no playground")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Octetos: filhos são índices de valores Inteiro 0..255.
+função inteiros_de_valores(estado: Estado, valores: Lista<Inteiro>) -> Lista<Inteiro> {
+  variável números: Lista<Inteiro> = []
+  para cada valor em valores {
+    números = números.acrescentar(valor_em(estado, valor).inteiro)
+  }
+  retorne números
+}
+
+função octetos_de_lista(estado: Estado, elementos: Lista<Inteiro>) -> Saída {
+  retorne caso Octetos.de(inteiros_de_valores(estado, elementos)) {
+    Certo(_) => {
+      seja criado = criar_valor(estado, valor_vazio() com {
+        espécie: "octetos",
+        filhos: elementos
+      })
+      valor_certo(criado.estado, criado.valor)
+    }
+    Erro(falha) => valor_erro_texto(estado, falha)
+  }
+}
+
+função valor_erro_texto(estado: Estado, falha: ErroDeTexto) -> Saída {
+  seja variante = caso falha {
+    NãoÉUtf8 => criar_valor(estado, valor_variante("ErroDeTexto", "NãoÉUtf8", []))
+    ForaDoIntervalo(posição) => {
+      seja criado = criar_valor(estado, valor_inteiro(posição))
+      criar_valor(criado.estado, valor_variante(
+        "ErroDeTexto", "ForaDoIntervalo", [criado.valor]
+      ))
+    }
+  }
+  retorne valor_erro(variante.estado, variante.valor)
+}
+
+função octetos_de_hexadecimal(estado: Estado, texto: Texto) -> Saída {
+  retorne caso Octetos.de_hexadecimal(texto) {
+    Certo(brutos) => {
+      variável atual = estado
+      variável valores: Lista<Inteiro> = []
+      para cada octeto em brutos.para_lista() {
+        seja criado = criar_valor(atual, valor_inteiro(octeto))
+        atual = criado.estado
+        valores = valores.acrescentar(criado.valor)
+      }
+      seja criado_octetos = criar_valor(atual, valor_vazio() com {
+        espécie: "octetos",
+        filhos: valores
+      })
+      valor_certo(criado_octetos.estado, criado_octetos.valor)
+    }
+    Erro(falha) => valor_erro_análise(estado, falha)
+  }
+}
+
+função método_octetos(estado: Estado, elementos: Lista<Inteiro>, método: Texto, argumentos: Lista<Inteiro>) -> Saída {
+  retorne se método == "quantidade" {
+    pronta_com(estado, valor_inteiro(elementos.quantidade()))
+  } senão {
+    se método == "está_vazio" {
+      pronta_com(estado, valor_lógico(elementos.está_vazio()))
+    } senão {
+      se método == "obter" {
+        caso elementos.obter(argumento_em(estado, argumentos, 0).inteiro) {
+          Algum(elemento) => valor_algum(estado, elemento)
+          Nenhum => valor_nenhum(estado)
+        }
+      } senão {
+        se método == "para_lista" {
+          pronta_com(estado, valor_lista(elementos))
+        } senão {
+          se método == "fatiar" {
+            pronta_com(estado, valor_vazio() com {
+              espécie: "octetos",
+              filhos: elementos.fatiar(
+                argumento_em(estado, argumentos, 0).inteiro,
+                argumento_em(estado, argumentos, 1).inteiro
+              )
+            })
+          } senão {
+            se método == "concatenar" {
+              pronta_com(estado, valor_vazio() com {
+                espécie: "octetos",
+                filhos: elementos.concatenar(
+                  argumento_em(estado, argumentos, 0).filhos
+                )
+              })
+            } senão {
+              se método == "para_texto" {
+                caso Octetos.de(inteiros_de_valores(estado, elementos)) {
+                  Certo(brutos) => caso brutos.para_texto() {
+                    Certo(texto) => {
+                      seja criado = criar_valor(estado, valor_texto(texto))
+                      valor_certo(criado.estado, criado.valor)
+                    }
+                    Erro(falha) => valor_erro_texto(estado, falha)
+                  }
+                  Erro(falha) => valor_erro_texto(estado, falha)
+                }
+              } senão {
+                se método == "acrescentar" {
+                  caso Octetos.de(inteiros_de_valores(estado, elementos)) {
+                    Certo(brutos) => caso brutos.acrescentar(
+                      argumento_em(estado, argumentos, 0).inteiro
+                    ) {
+                      Certo(_) => {
+                        seja criado = criar_valor(estado, valor_vazio() com {
+                          espécie: "octetos",
+                          filhos: elementos.acrescentar(inteiro_em(argumentos, 0))
+                        })
+                        valor_certo(criado.estado, criado.valor)
+                      }
+                      Erro(falha) => valor_erro_texto(estado, falha)
+                    }
+                    Erro(falha) => valor_erro_texto(estado, falha)
+                  }
+                } senão {
+                  se método == "para_hexadecimal" {
+                    caso Octetos.de(inteiros_de_valores(estado, elementos)) {
+                      Certo(brutos) => pronta_com(
+                        estado, valor_texto(brutos.para_hexadecimal())
+                      )
+                      Erro(_) => pronta_com(estado, valor_texto(""))
+                    }
+                  } senão {
+                    limite(estado, "método '" + método + "' de Octetos fora " +
+                      "do subconjunto executado no playground")
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Entrada: programa já verificado, AST do leitor. Devolve o texto
+// da página — saída do Diário, "válido" sem principal/sem saída,
+// ou a saída parcial seguida do erro nomeado.
+
+função estado_inicial(fonte: Texto, ast_texto: Texto) -> Estado {
+  retorne Estado {
+    fonte: fonte,
+    ast: ler_arena_ast(ast_texto),
+    valores: [[valor_unidade()]],
+    total_valores: 1,
+    ambiente: [],
+    globais: [],
+    funções: [],
+    construtores: construtores_núcleo(),
+    distintos: [],
+    saída: [],
+    caracteres_saída: 0,
+    passos: 0,
+    profundidade: 0,
+    conferida: falso
+  }
+}
+
+função avaliar_constantes(estado: Estado) -> Saída {
+  variável atual = estado
+  variável fluxo: Fluxo = Normal
+  para cada item em filhos_ast(estado, 0) {
+    se fluxo == Normal e espécie_ast(atual, item) == "constante" {
+      seja avaliado = avaliar_expressão(
+        atual com { ambiente: atual.globais },
+        último_filho_ast(atual, item)
+      )
+      atual = avaliado.estado
+      fluxo = avaliado.fluxo
+      se fluxo == Normal {
+        atual = atual com {
+          globais: atual.globais.acrescentar(Ligação {
+            nome_valor: valor_ast(atual, item),
+            valor: avaliado.valor,
+            mutável: falso
+          }),
+          ambiente: []
+        }
+      } senão {
+        fluxo = fluxo
+      }
+    } senão {
+      fluxo = fluxo
+    }
+  }
+  retorne com_fluxo(atual com { ambiente: atual.globais }, fluxo, 0)
+}
+
+função texto_final(estado: Estado, mensagem_erro: Texto) -> Texto {
+  seja saída_texto = estado.saída.juntar("\n")
+  retorne se mensagem_erro == "" {
+    se saída_texto == "" {
+      "válido"
+    } senão {
+      saída_texto
+    }
+  } senão {
+    se saída_texto == "" {
+      mensagem_erro
+    } senão {
+      saída_texto + "\n" + mensagem_erro
+    }
+  }
+}
+
+público função executar_programa(fonte: Texto, ast_texto: Texto) -> Texto {
+  seja coletado = coletar_declarações(estado_inicial(fonte, ast_texto))
+  seja nó_principal = função_declarada(coletado, "principal")
+  retorne se nó_principal < 0 {
+    "válido"
+  } senão {
+    seja constantes = avaliar_constantes(coletado)
+    caso constantes.fluxo {
+      Falhou(mensagem) => texto_final(constantes.estado, mensagem)
+      ErroDeConta(nome) => texto_final(
+        constantes.estado,
+        "erro APR601: conta de constante de módulo falhou (ErroDeConta." +
+          nome + ")"
+      )
+      Normal => executar_principal(constantes.estado, nó_principal)
+      Retornou(_) => texto_final(constantes.estado, "erro: retorne em constante")
+      Parou => texto_final(constantes.estado, "erro: pare em constante")
+      Continuou => texto_final(constantes.estado, "erro: continue em constante")
+    }
+  }
+}
+
+função executar_principal(estado: Estado, nó_principal: Inteiro) -> Texto {
+  seja parâmetros = filhos_ast(estado, nó_parâmetros(estado, nó_principal))
+  variável atual = estado
+  variável argumentos: Lista<Inteiro> = []
+  variável capacidade_recusada: Texto = ""
+  para cada parâmetro em parâmetros {
+    seja tipo_parâmetro = valor_ast(atual, filho_ast(atual, parâmetro, 0))
+    se tipo_parâmetro == "Diário" {
+      seja criado = criar_valor(atual, valor_vazio() com { espécie: "diário" })
+      atual = criado.estado
+      argumentos = argumentos.acrescentar(criado.valor)
+    } senão {
+      se tipo_parâmetro == "Argumentos" {
+        seja criado = criar_valor(atual, valor_vazio() com {
+          espécie: "argumentos"
+        })
+        atual = criado.estado
+        argumentos = argumentos.acrescentar(criado.valor)
+      } senão {
+        capacidade_recusada = tipo_parâmetro
+      }
+    }
+  }
+  retorne se capacidade_recusada != "" {
+    "válido\nnão executado no playground: principal pede a capacidade " +
+      capacidade_recusada +
+      ", que o playground não entrega — aqui só executam Diário e " +
+      "Argumentos (vazios); " +
+      "o mundo real roda fora do playground"
+  } senão {
+    seja executada = chamar_função(
+      atual com { ambiente: atual.globais },
+      nó_principal, nó_principal, atual.globais, argumentos
+    )
+    caso executada.fluxo {
+      Normal => {
+        seja valor = valor_em(executada.estado, executada.valor)
+        se valor.espécie == "variante" e valor.texto == "Resultado.Erro" {
+          texto_final(executada.estado, "erro: " + representar(
+            executada.estado, inteiro_em(valor.filhos, 0), 12
+          ))
+        } senão {
+          texto_final(executada.estado, "")
+        }
+      }
+      Falhou(mensagem) => texto_final(executada.estado, mensagem)
+      ErroDeConta(nome) => texto_final(
+        executada.estado,
+        "erro APR601: conta fora de resultado(...) falhou (ErroDeConta." +
+          nome + ")"
+      )
+      Retornou(_) => texto_final(executada.estado, "")
+      Parou => texto_final(executada.estado, "erro: pare fora de laço")
+      Continuou => texto_final(executada.estado, "erro: continue fora de laço")
+    }
+  }
+}

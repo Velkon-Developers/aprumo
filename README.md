@@ -2,10 +2,13 @@
 
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 175/175](https://img.shields.io/badge/Su%C3%ADte-175%2F175-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+
+
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
 > onde o programa está torto — em português, nomeando o que falta.
 
-[![Corvo renderizado pela própria Aprumo — clique para a fonte .apr](provas/corvo-v3.png)](provas/corvo-v3.apr)
+[![Corvo renderizado pela própria Aprumo — clique para a fonte .apr](https://velkon-developers.github.io/aprumo/corvo-v3.svg)](provas/corvo-v3.apr)
 
 *O corvo acima não é imagem gerada por modelo nem textura
 externa: é [`provas/corvo-v3.apr`](provas/corvo-v3.apr)

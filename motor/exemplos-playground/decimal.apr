@@ -1,0 +1,15 @@
+função preço_com_desconto(preço: Decimal, desconto: Decimal) -> Decimal {
+  retorne preço - desconto
+}
+
+função principal(diário: Diário) -> Unidade {
+  seja preço = 19_90
+  diário.registrar(preço_com_desconto(preço, 9_90).para_texto())
+  diário.registrar((19_90 + 10%).para_texto())
+  diário.registrar((100_00 * 10%).para_texto())
+  diário.registrar((64 milhões).para_texto())
+  diário.registrar((213 milhões + 1).para_texto())
+  diário.registrar((1_5 bilhões).para_texto())
+  diário.registrar((10%).para_percentual())
+  retorne unidade
+}

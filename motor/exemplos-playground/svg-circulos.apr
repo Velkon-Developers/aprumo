@@ -1,0 +1,20 @@
+// SVG procedural: o programa registra texto SVG no Diário e a
+// página desenha. Círculos em grade, raio crescendo por coluna.
+função principal(diário: Diário) -> Unidade {
+  variável svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 200\">"
+  svg = svg + "<rect width=\"320\" height=\"200\" fill=\"#0b0b0d\"/>"
+  para cada linha em Intervalo.de(0, 4) {
+    para cada coluna em Intervalo.de(0, 8) {
+      seja cx = 25 + coluna * 40
+      seja cy = 30 + linha * 45
+      seja raio = 4 + coluna * 2
+      svg = svg + "<circle cx=\"" + cx.para_texto() +
+        "\" cy=\"" + cy.para_texto() +
+        "\" r=\"" + raio.para_texto() +
+        "\" fill=\"#c9a227\"/>"
+    }
+  }
+  svg = svg + "</svg>"
+  diário.registrar(svg)
+  retorne unidade
+}

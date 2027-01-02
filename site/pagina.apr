@@ -22,12 +22,14 @@ função montar_pagina() -> Página {
       Elemento.ligação("Motor", "#motor"),
       Elemento.ligação("Vídeo", "#video"),
       Elemento.ligação("Jogo", "#jogo"),
+      Elemento.ligação("Playground", "#playground"),
       Elemento.ligação("Código aberto", "#codigo-aberto")
     ]),
     Elemento.botão("Tema claro/escuro", "botao-tema")
   ])
   seja hero = Elemento.seção("inicio", [
     Elemento.parágrafo("APRUMO · LINGUAGEM DE PROGRAMAÇÃO · CÓDIGO ABERTO").com_classe("selo"),
+    Elemento.imagem("License Apache-2.0 · Status Development · Suíte 175/175 · Release v0.2 · Playground Wasm", "https://img.shields.io/badge/License-Apache--2.0-blue.svg"),
     Elemento.título(1, "E se a linguagem fosse feita para IA, e não o contrário?").com_classe("hero"),
     Elemento.parágrafo("A Aprumo é uma linguagem de programação multimodal em português inteiro, feita por IA para IA tirar o melhor de si — e legível por gente. Esta página nasceu nela: estrutura, estilo responsivo e interação são valores da língua; o navegador só recebe o HTML, o CSS e o JavaScript gerados.").com_classe("chamada"),
     Elemento.ligação("Ver o repositório público", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
@@ -112,12 +114,18 @@ função montar_pagina() -> Página {
     ]),
     Elemento.parágrafo("").com_identificador("resposta")
   ])
+  seja playground = Elemento.seção("playground", [
+    Elemento.título(2, "Playground: verifique e execute .apr no navegador"),
+    Elemento.parágrafo("O verificador e o interpretador escritos em Aprumo, compilados para WebAssembly, rodando nesta página sem servidor e sem baixar nada. Edite o código — 19_90 + 10%, 64 milhões, SVG procedural — e veja a saída na hora. Limites nomeados: teto de passos e de profundidade, capacidade além de Diário e Argumentos verifica mas não executa, arte pesada recusa nomeando com dica de registrar SVG."),
+    Elemento.imagem("Corvo renderizado pela própria Aprumo", "corvo-v3.svg"),
+    Elemento.ligação("Abrir o playground em tela cheia", "playground.html").com_classe("botao-ligacao")
+  ])
   seja codigo_aberto = Elemento.seção("codigo-aberto", [
     Elemento.título(2, "Código aberto"),
     Elemento.parágrafo("Especificação, correspondência inglês–português, conformidade e exemplos no repositório público, sob Apache-2.0. O que está provado está lá; o que falta está nomeado, não escondido."),
     Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao")
   ])
-  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, jogo, experimentar, codigo_aberto])
+  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, jogo, experimentar, playground, codigo_aberto])
   seja rodape = Elemento.rodapé([
     Elemento.parágrafo("Velkon Developers · Aprumo v0.2 — página gerada pela própria Aprumo, a partir de pagina.apr.")
   ])

@@ -1,0 +1,25 @@
+função fatorial(n: Inteiro) -> Inteiro {
+  retorne se n <= 1 {
+    1
+  } senão {
+    n * fatorial(n - 1)
+  }
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(fatorial(10).para_texto())
+  diário.registrar((7 / 2).para_texto() + " resto " + (7 % 2).para_texto())
+  diário.registrar((1.5f * 2.0f).para_texto())
+  seja nomes = ["Caio", "Ana", "Bia"]
+  seja com_entusiasmo: Lista<Texto> = nomes.transformar(
+    função(nome: Texto) -> Texto {
+      retorne nome + "!"
+    }
+  )
+  diário.registrar(com_entusiasmo.juntar(", "))
+  seja frase = "o corvo observa a cidade"
+  diário.registrar(frase.separar(" ").quantidade().para_texto())
+  diário.registrar(frase.conter("corvo").para_texto())
+  diário.avisar("conta conferida")
+  retorne unidade
+}

@@ -1,0 +1,8 @@
+função principal(diário: Diário) -> Unidade {
+  variável soma: Inteiro = 0
+  para cada valor em Intervalo.de(0, 1000000) {
+    soma = soma + valor
+  }
+  diário.registrar(soma.para_texto())
+  retorne unidade
+}

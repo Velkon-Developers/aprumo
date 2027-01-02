@@ -1,0 +1,5 @@
+função principal(rede: Rede, diário: Diário) -> Resultado<Unidade, ErroDeRede> {
+  seja preço = tente rede.buscar_texto("https://exemplo.com/preco")
+  diário.registrar(preço)
+  retorne Certo(unidade)
+}

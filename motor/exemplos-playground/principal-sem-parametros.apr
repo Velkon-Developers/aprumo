@@ -1,0 +1,5 @@
+tipo Falha = variantes { Quebrou(Texto), Simples }
+
+função principal() -> Resultado<Unidade, Falha> {
+  retorne Erro(Quebrou("motivo"))
+}

@@ -1,0 +1,8 @@
+função sem_fim(n: Inteiro) -> Inteiro {
+  retorne sem_fim(n + 1)
+}
+
+função principal(diário: Diário) -> Unidade {
+  diário.registrar(sem_fim(0).para_texto())
+  retorne unidade
+}

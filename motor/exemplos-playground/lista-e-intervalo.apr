@@ -1,0 +1,29 @@
+função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
+  diário.registrar("argumentos: " + argumentos.lista().quantidade().para_texto())
+  seja idades = [12, 18, 30, 7, 41]
+  seja adultos = idades.filtrar(função(idade: Inteiro) -> Lógico {
+    retorne idade >= 18
+  })
+  seja soma = adultos.reduzir(0, função(total: Inteiro, idade: Inteiro) -> Inteiro {
+    retorne total + idade
+  })
+  diário.registrar("adultos: " + adultos.quantidade().para_texto())
+  diário.registrar("soma: " + soma.para_texto())
+  variável pares: Inteiro = 0
+  para cada valor, índice em Intervalo.com_passo(0, 20, 3) {
+    se índice == 2 {
+      continue
+    } senão {
+      se valor > 15 {
+        pare
+      } senão {
+        pares = pares + valor
+      }
+    }
+  }
+  diário.registrar("intervalo: " + pares.para_texto())
+  para cada nome em ["Ana", "Bia"] {
+    diário.registrar(nome)
+  }
+  retorne unidade
+}

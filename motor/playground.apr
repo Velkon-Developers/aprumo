@@ -1,11 +1,16 @@
 // Playground da Aprumo no navegador (WebAssembly).
-// Recebe o código .apr como primeiro argumento e imprime o
-// veredito do conferidor escrito em Aprumo (leitor + conferidor):
-// "válido" ou o diagnóstico humano com código APR.
+// Recebe o código .apr como primeiro argumento, confere com o
+// conferidor escrito em Aprumo (leitor + conferidor) e, válido
+// com principal, executa com o interpretador escrito em Aprumo
+// (motor/interpretador.apr), imprimindo a saída do Diário.
+// Inválido imprime o diagnóstico humano com código APR, como
+// sempre; válido sem principal ou sem saída imprime "válido".
 // No navegador, o shim wasm monta os argumentos e captura a
-// saída; nenhum servidor participa da verificação.
+// saída; nenhum servidor participa. O contrato com o JavaScript
+// não muda: export verificar, fonte entra, texto sai.
 
 importe "conferidor" { analisar }
+importe "interpretador" { executar_programa }
 
 função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
   seja fonte = caso argumentos.lista().primeiro() {
@@ -13,7 +18,7 @@ função principal(argumentos: Argumentos, diário: Diário) -> Unidade {
     Nenhum => ""
   }
   caso analisar(fonte) {
-    Certo(_ast) => diário.registrar("válido")
+    Certo(ast) => diário.registrar(executar_programa(fonte, ast))
     Erro(diagnóstico) => diário.registrar(diagnóstico)
   }
   retorne unidade

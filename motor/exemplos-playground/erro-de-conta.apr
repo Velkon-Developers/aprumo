@@ -1,0 +1,5 @@
+função principal(diário: Diário) -> Unidade {
+  diário.registrar("antes")
+  diário.registrar((1 / 0).para_texto())
+  retorne unidade
+}

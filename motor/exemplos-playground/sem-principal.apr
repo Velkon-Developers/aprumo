@@ -1,0 +1,3 @@
+função dobro(n: Inteiro) -> Inteiro {
+  retorne n * 2
+}
