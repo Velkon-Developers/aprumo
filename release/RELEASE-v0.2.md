@@ -3,7 +3,7 @@
 - **Ponto fixo fechado:** motor em Aprumo compila a si mesmo,
   C das gerações 1 e 2 idêntico byte a byte; `importe`
   multi-módulo, `Octetos` e `Estrangeiras` no subconjunto.
-- **Conformidade 181/181** no projeto e 181/181 executáveis
+- **Conformidade 183/183** no projeto e 183/183 executáveis
   neste pacote (rodada de 02/01/2027), mais 1 prova pulada nomeada no pacote
   (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
   snapshot UTF-8; roda no projeto).
@@ -26,5 +26,9 @@
   capacidade só com concessão do hospedeiro, fuga recusada
   nomeando (APR701/APR402/APR703/APR702), prova 14/14 com
   cliente MCP real em `capacidades/provar-mcp.py`.
+
+- **Som procedural:** melodia em português, grãos
+  (partículas sonoras), eco/reverberação e WAV PCM
+  codificado pela língua (7.25); peça de 10,01 s na página.
 
 Limites nomeados no README e em `motor/BOOTSTRAP.md`. Apache-2.0.

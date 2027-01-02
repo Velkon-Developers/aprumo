@@ -3319,6 +3319,103 @@ aproximações declaradas acima; lógica no navegador é
 runtime JavaScript gerado fechado, como na 7.20.
 
 
+### 7.25 Som procedural — síntese e partículas sonoras
+
+Biblioteca de domínio, fora do núcleo como arte, pet, banco
+e agente: manifesto em `dominios/som/`, contexto sob demanda
+em `aprumo contexto dominio:som`. Projeto 4 da série de
+provas (02/01/2027): fecha o ciclo imagem + vídeo + som
+gerado 100% por código `.apr`, sem biblioteca externa.
+`Som` é valor imutável mono a 44100 Hz; síntese é conta
+pura, escrever o arquivo é `EscritaDeArquivos` de quem
+chama e tocar é do hospedeiro ou do navegador
+(`Elemento.áudio` na página).
+
+```apr
+função Som.silêncio(duração: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.tom(frequência: Flutuante, duração: Flutuante,
+    forma: Texto) -> Resultado<Som, ErroDeSom>
+função Som.nota(nome: Texto, duração: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.ruído(duração: Flutuante, semente: Inteiro)
+    -> Resultado<Som, ErroDeSom>
+função Som.melodia(notas: Lista<Texto>, andamento: Inteiro)
+    -> Resultado<Som, ErroDeSom>
+função Som.grãos(duração: Flutuante, semente: Inteiro)
+    -> Resultado<Som, ErroDeSom>
+função Som.taxa() -> Inteiro
+função Som.duração() -> Flutuante
+função Som.quantidade_amostras() -> Inteiro
+função Som.pico() -> Flutuante
+função Som.energia() -> Flutuante
+função Som.amostras() -> Lista<Flutuante>
+função Som.com_ganho(ganho: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.normalizar() -> Som
+função Som.misturar(outro: Som) -> Resultado<Som, ErroDeSom>
+função Som.acrescentar(outro: Som)
+    -> Resultado<Som, ErroDeSom>
+função Som.com_envelope(ataque: Flutuante,
+    decaimento: Flutuante, sustentação: Flutuante,
+    soltura: Flutuante) -> Resultado<Som, ErroDeSom>
+função Som.com_filtro_passa_baixas(corte: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.com_filtro_passa_altas(corte: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.com_eco(atraso: Flutuante, retorno: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.com_reverberação(mistura: Flutuante)
+    -> Resultado<Som, ErroDeSom>
+função Som.para_wav() -> Octetos
+função Som.para_svg(largura: Inteiro, altura: Inteiro)
+    -> Texto
+função Elemento.áudio(rótulo: Texto, origem: Texto)
+    -> Elemento
+```
+
+- **Oscilador nomeado:** forma é `senoidal`, `triangular`,
+  `quadrada` ou `serra`; forma fora da lista é
+  `ErroDeSom.FormaDesconhecida`, nunca chute. Frequência
+  fora de 20 Hz a Nyquist e duração fora de 0 a 120 s são
+  `ErroDeSom.ParâmetroInválido`. Ponta tem fade curto:
+  clique de borda não é música.
+- **Nota em português:** `dó ré mi fá sol lá si`, com
+  `sustenido`/`bemol` (ou `#`/`b`), oitava 0–8 (padrão 4)
+  e `pausa`; lá4 é 440 Hz por temperamento igual. Nota
+  tem timbre de corda dedilhada — cinco harmônicos que
+  apagam — não seno pelado. Nome fora da gramática é
+  `ErroDeSom.NotaDesconhecida`. `Som.melodia` toca uma
+  nota por batida no andamento dado (20–300 bpm).
+- **Ruído e partículas determinísticos:** `Som.ruído` é
+  rosa aproximado com semente — mesma semente, mesmo som,
+  sem capacidade `Aleatório`. `Som.grãos` é o motor de
+  partículas sonoras: grãos senoidais curtos com janela,
+  alturas pentatônicas e nascimento determinístico pela
+  semente.
+- **Edição é valor novo:** `misturar` soma amostra a
+  amostra (taxa diferente é `ErroDeSom.TaxaDiferente`),
+  `acrescentar` concatena, `com_ganho`/`normalizar`
+  ajustam nível (normalizar mira pico 0,89, sem estourar),
+  `com_envelope` é ADSR com tempos em segundos e
+  sustentação 0–1, filtros são de um polo com corte em
+  Hz, `com_eco` estende a cauda por três atrasos com
+  retorno 0–0,9 e `com_reverberação` mistura rede de
+  pentes com cauda de 0,6 s. `pico` e `energia` (RMS)
+  medem sem tocar o mundo.
+- **Saída nossa:** `para_wav()` é WAV PCM 16 bits mono
+  codificado pela própria língua, cabeçalho incluído;
+  `para_svg(largura, altura)` desenha a forma de onda
+  como dado. Tempo real no navegador é o player da
+  página tocando o WAV gerado; som nativo ao vivo é do
+  hospedeiro, fora desta fatia.
+- Fora desta fatia, nomeado: estéreo, taxa configurável,
+  MP3/OGG, entrada de microfone, MIDI, síntese FM e
+  gerador nativo (`APR603` nomeando, como página, jogo,
+  pet, banco e agente). Renderização no interpretador é
+  a prova; perfil trem-bala nativo do som é fatia futura.
+
+
 ## 8. Exemplos completos
 
 ### 8.1 Saudação e leitura com capacidade

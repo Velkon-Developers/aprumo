@@ -1,0 +1,120 @@
+// espera: som procedural (7.25): tom, nota em português,
+// melodia, grãos determinísticos, edição, WAV e erro nomeado
+módulo som_procedural
+
+função silencio() -> Som {
+  caso Som.silêncio(0.1f) {
+    Certo(som) => {
+      retorne som
+    }
+    Erro(erro) => {
+      retorne silencio()
+    }
+  }
+  retorne silencio()
+}
+
+função desempacota(valor: Resultado<Som, ErroDeSom>) -> Som {
+  caso valor {
+    Certo(som) => {
+      retorne som
+    }
+    Erro(erro) => {
+      retorne silencio()
+    }
+  }
+  retorne silencio()
+}
+
+teste "tom e nota soam e medem" {
+  seja tom = desempacota(Som.tom(440.0f, 0.5f, "senoidal"))
+  verifique tom.taxa() == 44_1 mil
+  verifique tom.quantidade_amostras() == 22_05 mil
+  verifique tom.pico() > 0.7f
+  verifique tom.energia() > 0.4f
+  seja la = desempacota(Som.nota("lá4", 0.5f))
+  verifique la.pico() > 0.3f
+  seja pausa = desempacota(Som.nota("pausa", 0.5f))
+  verifique pausa.pico() == 0.0f
+}
+
+teste "melodia, mistura e eco" {
+  seja melodia = desempacota(
+    Som.melodia(
+      [
+        "dó4",
+        "mi4",
+        "sol4",
+        "pausa"
+      ],
+      120
+    )
+  )
+  verifique melodia.duração() > 1.9f
+  verifique melodia.duração() < 2.1f
+  seja baixo = desempacota(Som.nota("dó3", 2.0f))
+  seja juntos = desempacota(melodia.misturar(baixo))
+  verifique juntos.pico() > melodia.pico()
+  seja com_eco = desempacota(juntos.com_eco(0.25f, 0.4f))
+  verifique com_eco.duração() > juntos.duração() + 0.7f
+  seja filtrado = desempacota(com_eco.com_filtro_passa_baixas(3000.0f))
+  verifique filtrado.quantidade_amostras() == com_eco.quantidade_amostras()
+  seja reverberado = desempacota(melodia.com_reverberação(0.3f))
+  verifique reverberado.duração() > melodia.duração()
+}
+
+teste "grãos e ruído são determinísticos" {
+  seja um = desempacota(Som.grãos(0.5f, 42))
+  seja outro = desempacota(Som.grãos(0.5f, 42))
+  verifique um.amostras() == outro.amostras()
+  verifique um.pico() > 0.05f
+  seja ruido = desempacota(Som.ruído(0.5f, 7))
+  verifique ruido.energia() > 0.01f
+}
+
+teste "wav é nosso e erro nomeia" {
+  seja som = desempacota(Som.nota("sol4", 0.25f))
+  seja wav = som.normalizar().para_wav()
+  verifique wav.quantidade() == 44 + som.quantidade_amostras() * 2
+  verifique wav.obter(0) == Algum(82)
+  verifique wav.obter(1) == Algum(73)
+  verifique som.para_svg(320, 80).conter("<svg")
+  caso Som.tom(440.0f, 0.5f, "redonda") {
+    Certo(valor) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeSom.FormaDesconhecida(detalhe) => {
+        verifique detalhe.conter("redonda")
+      }
+      ErroDeSom.ParâmetroInválido(detalhe) => {
+        verifique falso
+      }
+      ErroDeSom.TaxaDiferente(detalhe) => {
+        verifique falso
+      }
+      ErroDeSom.NotaDesconhecida(detalhe) => {
+        verifique falso
+      }
+    }
+  }
+  caso Som.nota("h4", 0.5f) {
+    Certo(valor) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeSom.NotaDesconhecida(detalhe) => {
+        verifique detalhe.conter("h4")
+      }
+      ErroDeSom.ParâmetroInválido(detalhe) => {
+        verifique falso
+      }
+      ErroDeSom.TaxaDiferente(detalhe) => {
+        verifique falso
+      }
+      ErroDeSom.FormaDesconhecida(detalhe) => {
+        verifique falso
+      }
+    }
+  }
+}

@@ -74,6 +74,11 @@ função montar_pagina() -> Página {
     Elemento.parágrafo("English cut, rendered by the same Aprumo video engine:"),
     Elemento.vídeo("Aprumo presentation reel, English cut — Velkon Developers", "https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
   ])
+  seja som = Elemento.seção("som", [
+    Elemento.título(2, "Som procedural: imagem, vídeo e agora som — tudo .apr"),
+    Elemento.parágrafo("Melodia em português (lá4, dó5, mi5), baixo, grãos como partículas sonoras, ruído filtrado, eco e reverberação: o WAV abaixo foi sintetizado e codificado pela própria Aprumo, sem biblioteca externa. Fonte em capacidades/som.apr do repositório."),
+    Elemento.áudio("Peça procedural gerada pela Aprumo — melodia, baixo, grãos e reverberação", "som-aprumo.wav").com_identificador("som-aprumo")
+  ])
   seja experimentar = Elemento.seção("experimentar", [
     Elemento.título(2, "Experimente nesta página"),
     Elemento.parágrafo("Tudo abaixo é interação fechada da língua gerando o ouvinte no navegador — sem JavaScript livre escrito à mão."),
@@ -95,7 +100,7 @@ função montar_pagina() -> Página {
     Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
     Elemento.ligação("Playground: verifique código .apr no navegador (Wasm)", "playground.html").com_classe("botao-ligacao")
   ])
-  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, experimentar, codigo_aberto])
+  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, som, experimentar, codigo_aberto])
   seja rodape = Elemento.rodapé([
     Elemento.parágrafo("Velkon Developers · Aprumo — página gerada pela própria Aprumo, a partir de pagina.apr.")
   ])
@@ -133,6 +138,8 @@ teste "apresentação completa, Velkon, página gerada pela própria Aprumo" {
   verifique html.conter("aspect-ratio:9/16")
   verifique html.conter("https://github.com/Velkon-Developers/aprumo/releases/download/v0.1/video-v3-en.mp4")
   verifique html.conter("playground.html")
+  verifique html.conter("<audio controls")
+  verifique html.conter("som-aprumo.wav")
   verifique html.conter("@media (max-width:40rem)")
   verifique html.conter("addEventListener")
   verifique html.conter("Página gerada pela própria Aprumo")

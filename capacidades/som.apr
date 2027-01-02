@@ -1,0 +1,99 @@
+// Som procedural da casa (projeto 4, seção 7.25):
+// melodia em português, baixo, grãos (partículas sonoras),
+// ruído filtrado, eco e reverberação — WAV gerado pela
+// própria Aprumo, sem biblioteca externa.
+// Rodar: ../aprumo/aprumo executar som.apr
+// gera som-aprumo.wav e som-onda.svg ao lado do programa.
+módulo som_da_casa
+
+função silencio() -> Som {
+  caso Som.silêncio(0.1f) {
+    Certo(som) => {
+      retorne som
+    }
+    Erro(erro) => {
+      retorne silencio()
+    }
+  }
+  retorne silencio()
+}
+
+função certo(valor: Resultado<Som, ErroDeSom>) -> Som {
+  caso valor {
+    Certo(som) => {
+      retorne som
+    }
+    Erro(erro) => {
+      retorne silencio()
+    }
+  }
+  retorne silencio()
+}
+
+função peca() -> Som {
+  seja melodia = certo(
+    Som.melodia(
+      [
+        "lá4",
+        "dó5",
+        "mi5",
+        "sol5",
+        "mi5",
+        "dó5",
+        "ré5",
+        "mi5",
+        "lá4",
+        "dó5",
+        "mi5",
+        "lá5",
+        "sol5",
+        "mi5",
+        "ré5",
+        "dó5"
+      ],
+      112
+    )
+  )
+  seja baixo = certo(
+    certo(
+      Som.melodia(
+        [
+          "lá2",
+          "mi3",
+          "lá2",
+          "mi3",
+          "fá2",
+          "dó3",
+          "sol2",
+          "ré3"
+        ],
+        56
+      )
+    ).com_ganho(0.8f)
+  )
+  seja graos = certo(certo(Som.grãos(8.6f, 2_027 mil)).com_ganho(0.5f))
+  seja vento = certo(certo(certo(Som.ruído(8.6f, 42)).com_filtro_passa_baixas(600.0f)).com_ganho(0.25f))
+  seja junto = certo(certo(certo(melodia.misturar(baixo)).misturar(graos)).misturar(vento))
+  seja com_eco = certo(junto.com_eco(0.27f, 0.32f))
+  seja final = certo(com_eco.com_reverberação(0.28f))
+  retorne final.normalizar()
+}
+
+função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Unidade, ErroDeArquivo> {
+  seja som = peca()
+  tente escrita.escrever_octetos("som-aprumo.wav", som.para_wav())
+  tente escrita.escrever_texto("som-onda.svg", som.para_svg(960, 180))
+  diário.registrar(
+    "som procedural gerado: som-aprumo.wav (" + som.duração().para_texto() + " s, pico " + som.pico().para_texto() + ", energia " + som.energia().para_texto() + ")"
+  )
+  retorne Certo(unidade)
+}
+
+teste "peça soa, dura e vira wav" {
+  seja som = peca()
+  verifique som.duração() > 8.5f
+  verifique som.pico() > 0.8f
+  verifique som.pico() < 0.91f
+  verifique som.energia() > 0.05f
+  verifique som.para_wav().quantidade() == 44 + som.quantidade_amostras() * 2
+}

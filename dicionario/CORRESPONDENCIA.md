@@ -591,3 +591,28 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | camera shake | Jogo.labirinto_realista técnica tremor-de-camera (7.24) | truque nomeado do reel three.js trazido como mecanismo |
 | procedural vegetation | Jogo.labirinto_realista técnica vegetacao-procedural (7.24) | truque nomeado do reel three.js trazido como mecanismo |
 | volumetric light shaft | Jogo.labirinto_realista técnica feixe-volumetrico (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+
+## som
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| sound | Som (7.25) | valor imutável mono 44100 Hz |
+| oscillator | Som.tom (7.25) | forma nomeada em português |
+| sine wave | Som.tom forma senoidal (7.25) |  |
+| square wave | Som.tom forma quadrada (7.25) |  |
+| sawtooth wave | Som.tom forma serra (7.25) |  |
+| note | Som.nota (7.25) | dó ré mi fá sol lá si, oitava, pausa |
+| melody | Som.melodia (7.25) | uma nota por batida, andamento em bpm |
+| noise | Som.ruído (7.25) | rosa determinístico com semente |
+| granular synthesis | Som.grãos (7.25) | partículas sonoras pentatônicas |
+| particle engine | Som.grãos (7.25) | grão é partícula com janela e altura |
+| envelope ADSR | Som.com_envelope (7.25) | ataque, decaimento, sustentação, soltura |
+| low-pass filter | Som.com_filtro_passa_baixas (7.25) | um polo, corte em Hz |
+| high-pass filter | Som.com_filtro_passa_altas (7.25) | um polo, corte em Hz |
+| echo delay | Som.com_eco (7.25) | atraso e retorno nomeados |
+| reverb | Som.com_reverberação (7.25) | rede de pentes, mistura 0 a 1 |
+| mix down | Som.misturar (7.25) | soma amostra a amostra |
+| normalize audio | Som.normalizar (7.25) | pico alvo 0,89 |
+| wav file | Som.para_wav (7.25) | PCM 16 bits codificado pela língua |
+| waveform | Som.para_svg (7.25) | forma de onda como dado |
+| audio player | Elemento.áudio (7.25) | player na página como dado |
