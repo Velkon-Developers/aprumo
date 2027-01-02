@@ -3256,14 +3256,22 @@ função CaixaDeAreia.saída_máxima() -> Inteiro
   nomeando, como página, jogo, pet e banco).
 
 
-### 7.24 Labirinto realista — 30 técnicas nomeadas
+### 7.24 Labirinto realista — 30 técnicas nomeadas, renderização 3D WebGL
 
 Referência trazida por Caio em 02/01/2027 (reel de
 @douglastecilla): nomear a técnica em vez de pedir
 "realista" genérico. Cada técnica vira mecanismo do
 construtor nosso, declarada como dado em português;
 técnica fora da lista é ignorada na construção, nunca
-inventada.
+inventada. Reconstruído em 02/01/2027 após reprovação
+visual de Caio: o runtime gerado é WebGL de verdade —
+geometria 3D das paredes/props, texturas procedurais
+512 (pedra, metal, madeira, chão), luz direcional com
+mapa de sombra PCF, tochas com luz pontual, vegetação
+alpha com vento, guardião desenhado, arma detalhada e
+pós-processamento (tone mapping, vinheta, grão,
+aberração). Lista de técnicas não é realismo: a prova
+é a imagem jogável no celular.
 
 ```apr
 função Jogo.labirinto_realista(título: Texto,
