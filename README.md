@@ -218,6 +218,12 @@ python3 conformidade/rodar.py       # suíte de conformidade
   fontes Archivo ao lado da fonte, que não vêm no pacote;
   narração e montagem MP4 são passos externos nomeados no
   cabeçalho de `provas/video-v3.apr`.
+- **[Corvus Pet](https://github.com/Velkon-Developers/corvuspet)** —
+  aplicação real multiplataforma (Windows, Linux e Android)
+  escrita em Aprumo: pet de tela com cérebro de rede neural
+  pulsada de 470 neurônios, emoções e memória local que aprende
+  com carinho e consequência. Inspirado no Pestinha de
+  mille-okws, com crédito; código, frases e desenho nossos.
 - `site/` — página de apresentação gerada pela própria Aprumo
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.
