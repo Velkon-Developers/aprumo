@@ -591,6 +591,46 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | camera shake | Jogo.labirinto_realista técnica tremor-de-camera (7.24) | truque nomeado do reel three.js trazido como mecanismo |
 | procedural vegetation | Jogo.labirinto_realista técnica vegetacao-procedural (7.24) | truque nomeado do reel three.js trazido como mecanismo |
 | volumetric light shaft | Jogo.labirinto_realista técnica feixe-volumetrico (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| pixel ratio cap | Mundo.limitar_pixels (7.26) | desenha só o que a tela mostra |
+| instanced mesh | Mundo.instanciar_repetidos (7.26) | mil árvores, um desenho só |
+| fog + view distance | Mundo.distância_de_vista (7.26) | o que tá longe não desenha |
+| merge geometry | Mundo.juntar_partes (7.26) | junta a casa num pedaço só |
+| texture atlas | Mundo.atlas_de_texturas (7.26) | uma imagem serve pra tudo |
+| LOD / level of detail | Mundo.detalhe_por_distância (7.26) | longe, simplifica |
+| shadow map | Mundo.sombra_pequena (7.26) | sombra bonita sem pesar |
+| baked light | Mundo.luz_assada (7.26) | luz pronta, não calcula de novo |
+| object pool | Mundo.reserva_de_objetos (7.26) | reaproveita, não cria de novo |
+| delta time | Mundo.tempo_por_quadro + Mundo.passo (7.26) | mesma velocidade em qualquer aparelho |
+| frustum culling | Mundo.cortar_fora_do_quadro (7.26) | atrás de você, não desenha |
+| occlusion culling | Mundo.cortar_escondidos (7.26) | escondido atrás do muro não desenha |
+| automatic quality | Mundo.qualidade_automática (7.26) | se pesar, alivia sozinho |
+| attack assist | Impacto.com_mira_assistida (7.26) | golpe mira sozinho |
+| slash trails | Impacto.com_rastro_da_lâmina (7.26) | rastro de luz na lâmina |
+| blade impact | Impacto.com_trava_no_contato (7.26) | espada trava ao encostar |
+| hit sparks | Impacto.com_faíscas (7.26) | faísca no ponto do corte |
+| shockwave | Impacto.com_onda_de_choque (7.26) | anel de ar empurra em volta |
+| landing dust | Impacto.com_poeira_ao_pousar (7.26) | poeira em cada pisada |
+| enemy reaction | Impacto.com_reação_do_inimigo (7.26) | inimigo cambaleia |
+| debris burst | Impacto.com_estilhaços (7.26) | folhas, lascas e pedrinhas |
+| hit flash | Impacto.com_clarão_no_alvo (7.26) | inimigo pisca branco |
+| hit stop | Impacto.com_congelamento_no_golpe (7.26) | tempo congela no golpe forte |
+| impact sounds | Impacto.com_som_de_impacto (7.26) | som feito em código, sem arquivo |
+| state machine (mission) | Missão (7.26) | missão em fases sem prender o jogador |
+| proximity trigger | Mundo.perto (7.26) | conversa que não segura você |
+| off-screen indicator | Mundo.direção_do_objetivo (7.26) | jogo aponta o lado certo |
+| ground decals | Mundo.com_pegada (7.26) | pegada conta a história antes do monstro |
+| collectibles | Mundo.com_coletável + Mundo.coletar (7.26) | quem sai do caminho é recompensado |
+| ease with overshoot | Mundo.abertura_com_ultrapassagem (7.26) | passa do ponto e volta |
+| enemy AI state machine | Criatura (7.26) | criatura decide uma coisa de cada vez |
+| attack telegraph | Criatura.avisar_ataque (7.26) | ela avisa onde vai bater |
+| vulnerability window | Criatura.guarda_aberta (7.26) | errou o ataque, a guarda abre |
+| scene scalar | Mundo.com_brilho (7.26) | um número acende a vila inteira |
+| timeline | Mundo.com_evento + Mundo.eventos_entre (7.26) | festa acontece sem te travar |
+| localStorage with versioning | Missão.salvar + Missão.carregar (7.26) | fechou, abriu, continua de onde parou |
+| chemistry engine | Química (7.26) | material + elemento + estado, três regras |
+| material tag | Química.material_em (7.26) | etiqueta madeira/grama/metal/pedra |
+| hot air current | Química.corrente_de_ar_quente (7.26) | fogo esquenta o ar e o ar sobe |
+| motion generation between poses | Movimento.pose (7.26) | transição procedural; modelo neural é estrangeiro pela intérprete |
 
 ## som
 

@@ -3,12 +3,12 @@
 - **Ponto fixo fechado:** motor em Aprumo compila a si mesmo,
   C das gerações 1 e 2 idêntico byte a byte; `importe`
   multi-módulo, `Octetos` e `Estrangeiras` no subconjunto.
-- **Conformidade 183/183** no projeto e 183/183 executáveis
+- **Conformidade 185/185** no projeto e 185/185 executáveis
   neste pacote (rodada de 02/01/2027), mais 1 prova pulada nomeada no pacote
   (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
   snapshot UTF-8; roda no projeto).
-- **Contexto em camadas e selos:** núcleo 24.754 B sem
-  arte/3D/vídeo (domínio próprio), contexto por tarefa/bloco,
+- **Contexto em camadas e selos:** núcleo 25.350 B sem
+  arte/3D/vídeo, som nem mundo de jogo (domínios próprios), contexto por tarefa/bloco,
   cabeçalho só de selos com vencimento. Eval cego: pass@1 6/6
   com 2.269 tokens/tarefa no contexto enxuto; comparação
   Aprumo 5/6, Rust 6/6, Go 4/6, Python 5/6, com ressalvas no
@@ -32,3 +32,9 @@
   codificado pela língua (7.25); peça de 10,01 s na página.
 
 Limites nomeados no README e em `motor/BOOTSTRAP.md`. Apache-2.0.
+- **Mundo de jogo (7.26):** otimização de quadro, impacto em
+  12 camadas com som gerado, missão versionada, criatura com
+  aviso/vulnerabilidade, química por material/elemento e
+  movimento procedural — domínio fora do núcleo, chamadas em
+  português; movimento neural de terceiro só via estrangeiras.
+  Labirinto realista com som gerado em código, sem arquivo.

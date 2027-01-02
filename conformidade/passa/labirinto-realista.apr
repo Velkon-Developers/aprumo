@@ -41,7 +41,7 @@ função montar_jogo() -> Jogo {
 função montar_pagina() -> Página {
   seja jogo = montar_jogo()
   seja elementos = [
-    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo — realista"), Elemento.parágrafo("Renderização 3D de verdade no navegador: geometria, texturas procedurais, luz do sol com sombra, tochas, vegetação e pós-processamento — gerado pela Aprumo. Atire no vidro, nos barris e nas caixas.")]),
+    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo — realista"), Elemento.parágrafo("Renderização 3D de verdade no navegador: geometria, texturas procedurais, luz do sol com sombra, tochas, vegetação e pós-processamento e som gerado em código — gerado pela Aprumo. Atire no vidro, nos barris e nas caixas.")]),
     Elemento.conteúdo_principal(
       [
         Elemento.parágrafo("Vida: 100 · Munição: 24").com_identificador("placar-realista"),
@@ -80,4 +80,8 @@ teste "30 técnicas e página realista" {
   verifique html.conter("tela-labirinto-realista")
   verifique html.conter("webgl")
   verifique html.conter("sombraTex")
+  verifique html.conter("AudioContext")
+  verifique html.conter("somTiro")
+  verifique html.conter("somVidro")
+  verifique html.conter("ambienteLigado")
 }

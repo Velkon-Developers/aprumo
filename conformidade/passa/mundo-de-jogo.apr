@@ -1,0 +1,231 @@
+// espera: mundo de jogo (7.26): otimização, impacto, missão,
+// criatura, química emergente e movimento procedural
+módulo mundo_de_jogo
+
+função mundo(valor: Resultado<Mundo, ErroDeJogo>) -> Mundo {
+  caso valor {
+    Certo(mundo) => {
+      retorne mundo
+    }
+    Erro(erro) => {
+      retorne mundo(Mundo.de(1, 1, 1, 320, 240))
+    }
+  }
+  retorne mundo(Mundo.de(1, 1, 1, 320, 240))
+}
+
+função impacto(valor: Resultado<Impacto, ErroDeJogo>) -> Impacto {
+  caso valor {
+    Certo(impacto) => {
+      retorne impacto
+    }
+    Erro(erro) => {
+      retorne impacto(Impacto.de(1.0f))
+    }
+  }
+  retorne impacto(Impacto.de(1.0f))
+}
+
+função missão(valor: Resultado<Missão, ErroDeJogo>) -> Missão {
+  caso valor {
+    Certo(missão) => {
+      retorne missão
+    }
+    Erro(erro) => {
+      retorne missão(Missão.de(["recomeçar"]))
+    }
+  }
+  retorne missão(Missão.de(["recomeçar"]))
+}
+
+função criatura(valor: Resultado<Criatura, ErroDeJogo>) -> Criatura {
+  caso valor {
+    Certo(criatura) => {
+      retorne criatura
+    }
+    Erro(erro) => {
+      retorne criatura(Criatura.de(1))
+    }
+  }
+  retorne criatura(Criatura.de(1))
+}
+
+função química(valor: Resultado<Química, ErroDeJogo>) -> Química {
+  caso valor {
+    Certo(química) => {
+      retorne química
+    }
+    Erro(erro) => {
+      retorne química(Química.de(["G"]))
+    }
+  }
+  retorne química(Química.de(["G"]))
+}
+
+função movimento(valor: Resultado<Movimento, ErroDeJogo>) -> Movimento {
+  caso valor {
+    Certo(movimento) => {
+      retorne movimento
+    }
+    Erro(erro) => {
+      retorne movimento(Movimento.de([0.0f], [1.0f], "andar"))
+    }
+  }
+  retorne movimento(Movimento.de([0.0f], [1.0f], "andar"))
+}
+
+teste "otimização conta antes de desenhar" {
+  seja base = mundo(Mundo.de(57, 185000, 1000, 1920, 1080))
+  seja leve = mundo(base.limitar_pixels(0.11f))
+  verifique leve.pixels() < 300000
+  seja instanciado = mundo(base.instanciar_repetidos(320))
+  verifique instanciado.desenhos() == 681
+  seja junto = mundo(instanciado.juntar_partes(302))
+  verifique junto.desenhos() == 380
+  seja atlas = mundo(junto.atlas_de_texturas(125))
+  verifique atlas.desenhos() == 256
+  seja longe = mundo(base.distância_de_vista(171000))
+  verifique longe.triângulos() == 14000
+  seja cortado = mundo(longe.cortar_fora_do_quadro(5000))
+  verifique cortado.triângulos() == 9000
+  seja escondido = mundo(cortado.cortar_escondidos(4000))
+  verifique escondido.triângulos() == 5000
+  seja simples = mundo(escondido.detalhe_por_distância(2000))
+  verifique simples.triângulos() == 3000
+  seja sombra = mundo(base.sombra_pequena(512))
+  verifique sombra.pontos_de_sombra() == 262144
+  seja assado = mundo(base.luz_assada(12))
+  verifique assado.luzes_calculadas() == 0
+  seja reserva = mundo(base.reserva_de_objetos(160))
+  verifique reserva.reserva() == 160
+  seja ritmo = mundo(base.tempo_por_quadro(0.033333f))
+  verifique ritmo.passo(0.033333f) > 0.99f
+  verifique ritmo.passo(0.033333f) < 1.01f
+  seja automático = mundo(base.qualidade_automática(60.0f, 15.0f))
+  verifique automático.escala_de_qualidade() == 0.5f
+  verifique automático.pixels() == 518400
+}
+
+teste "sistemas do mundo vivo" {
+  seja base = mundo(Mundo.de(10, 1000, 20, 800, 600))
+  seja aceso = mundo(base.com_brilho(1.0f))
+  verifique aceso.brilho() == 1.0f
+  seja com_pegada = base.com_pegada(1.0f, 2.0f)
+  verifique com_pegada.quantidade_pegadas() == 1
+  seja com_baú = base.com_coletável("baú", 3.0f, 4.0f)
+  verifique com_baú.coletar(3.0f, 4.0f, 1.0f).pontos() == 10
+  seja festa = base.com_evento("luzes", 0.0f).com_evento("faixa", 2.5f)
+  verifique festa.eventos_entre(0.0f, 3.0f).quantidade() == 2
+  verifique Mundo.perto(0.0f, 0.0f, 1.0f, 1.0f, 2.0f)
+  verifique Mundo.direção_do_objetivo(0.0f, 0.0f, 5.0f, 1.0f) == "direita"
+  verifique Mundo.abertura_com_ultrapassagem(0.7f) > 1.0f
+  verifique Mundo.abertura_com_ultrapassagem(1.0f) == 1.0f
+}
+
+teste "mesmo golpe, doze camadas de impacto" {
+  seja golpe = impacto(Impacto.de(1.0f))
+    .com_mira_assistida()
+    .com_rastro_da_lâmina()
+    .com_trava_no_contato()
+    .com_faíscas()
+    .com_onda_de_choque()
+    .com_poeira_ao_pousar()
+    .com_reação_do_inimigo()
+    .com_estilhaços()
+    .com_clarão_no_alvo()
+    .com_congelamento_no_golpe()
+    .com_tremor_de_câmera()
+    .com_som_de_impacto()
+  verifique golpe.técnicas().quantidade() == 12
+  verifique golpe.eventos().quantidade() == 12
+  verifique golpe.congelamento() == 0.08f
+  verifique golpe.tremor() == 0.35f
+  verifique golpe.duração() > 0.5f
+  verifique golpe.som().pico() > 0.0f
+}
+
+teste "missão em fases salva com versão" {
+  seja busca = missão(Missão.de([
+    "Tem alguém pedindo ajuda",
+    "Recupere a lamparina",
+    "Volte pra vila"
+  ]))
+  verifique busca.objetivo() == "Tem alguém pedindo ajuda"
+  seja avançada = busca.avançar()
+  verifique avançada.fase() == "Recupere a lamparina"
+  seja carregada = missão(Missão.carregar(avançada.salvar()))
+  verifique carregada.fase() == "Recupere a lamparina"
+  verifique carregada.progresso() > 0.3f
+  verifique carregada.avançar().avançar().concluída()
+}
+
+teste "criatura decide, avisa e abre a guarda" {
+  seja bicho = criatura(Criatura.de(30))
+  verifique bicho.estado() == "parada"
+  seja percebeu = bicho.perceber(5.0f)
+  verifique percebeu.estado() == "percebeu"
+  seja rugiu = percebeu.rugir()
+  verifique rugiu.estado() == "ruge"
+  seja avisou = rugiu.avisar_ataque()
+  verifique avisou.estado() == "vai bater"
+  seja errou = avisou.atacar(falso)
+  verifique errou.guarda_aberta()
+  verifique errou.receber_dano(9).vida() == 21
+  verifique bicho.receber_dano(9).vida() == 30
+}
+
+teste "química: fogo se espalha sozinho" {
+  seja campo = química(Química.de(["GGG", "MPT", "AIP"]))
+  seja aceso = química(campo.aplicar("fogo", 0, 0))
+  verifique aceso.estado_em(0, 0) == Certo("queimando")
+  seja depois = aceso.passo()
+  verifique depois.estado_em(0, 0) == Certo("queimado")
+  verifique depois.estado_em(1, 0) == Certo("queimando")
+  verifique depois.estado_em(0, 1) == Certo("queimando")
+  verifique depois.corrente_de_ar_quente() == 2
+  verifique depois.material_em(2, 1) == Certo("metal")
+  seja molhado = química(aceso.aplicar("água", 0, 0))
+  verifique molhado.estado_em(0, 0) == Certo("molhado")
+  seja raio = química(campo.aplicar("raio", 2, 1))
+  verifique raio.estado_em(2, 1) == Certo("eletrizado")
+  verifique campo.para_texto().conter("GGG")
+  caso campo.aplicar("plasma", 0, 0) {
+    Certo(valor) => {
+      verifique falso
+    }
+    Erro(erro) => caso erro {
+      ErroDeJogo.NomeDesconhecido(detalhe) => {
+        verifique detalhe.conter("plasma")
+      }
+      ErroDeJogo.ParâmetroInválido(detalhe) => {
+        verifique falso
+      }
+      ErroDeJogo.EstadoInválido(detalhe) => {
+        verifique falso
+      }
+      ErroDeJogo.SalvamentoInválido(detalhe) => {
+        verifique falso
+      }
+    }
+  }
+}
+
+teste "movimento preenche o meio entre poses" {
+  seja pulo = movimento(Movimento.de(
+    [0.0f, 0.0f],
+    [2.0f, 0.0f],
+    "pular"
+  ))
+  verifique pulo.pose(0.0f) == [0.0f, 0.0f]
+  verifique pulo.pose(1.0f) == [2.0f, 0.0f]
+  verifique pulo.pose(0.5f) != [1.0f, 0.0f]
+  verifique pulo.pé_no_chão(0.5f) == falso
+  verifique pulo.pé_no_chão(1.0f)
+  seja zumbi = movimento(Movimento.de(
+    [0.0f, 0.0f],
+    [1.0f, 0.0f],
+    "zumbi"
+  ))
+  verifique zumbi.estilo() == "zumbi"
+  verifique zumbi.duração_sugerida() > 1.0f
+}

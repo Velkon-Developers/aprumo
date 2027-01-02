@@ -22,6 +22,7 @@ função montar_pagina() -> Página {
       Elemento.ligação("Prova", "#prova"),
       Elemento.ligação("Motor", "#motor"),
       Elemento.ligação("Vídeo", "#video"),
+      Elemento.ligação("Jogo", "#jogo"),
       Elemento.ligação("Código aberto", "#codigo-aberto")
     ]),
     Elemento.botão("Tema claro/escuro", "botao-tema")
@@ -59,12 +60,12 @@ função montar_pagina() -> Página {
   ])
   seja motor = Elemento.seção("motor", [
     Elemento.título(2, "Motor próprio, sem Python"),
-    Elemento.parágrafo("A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo e roda como executável nativo. A prova foi feita sem python3 no caminho: verificar, compilar, executar e formatar funcionaram, e o executável gerado rodou. O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C."),
+    Elemento.parágrafo("A ferramenta da Aprumo — verificador, gerador de C e linha de comando — também é escrita em Aprumo e roda como executável nativo. A prova foi feita sem python3 no caminho: verificar, compilar, executar e formatar funcionaram, o executável gerado rodou e o motor compilou a si mesmo com C idêntico nas duas gerações. O compilador C do sistema continua sendo chamado para o passo final, como em qualquer linguagem que gera C."),
     Elemento.lista([
       "verificar, compilar, executar, formatar, contexto e api no motor nativo",
       "contexto da língua embutido e conferido byte a byte contra a referência",
       "fora do subconjunto do motor, recusa nomeando o limite — nunca tradução errada em silêncio",
-      "limite honesto: o motor ainda não compila a si mesmo; o ponto fixo é o alvo seguinte"
+      "ponto fixo fechado: o motor compila a si mesmo e as duas gerações geram C idêntico byte a byte"
     ])
   ])
   seja video = Elemento.seção("video", [
@@ -78,6 +79,15 @@ função montar_pagina() -> Página {
     Elemento.título(2, "Som procedural: imagem, vídeo e agora som — tudo .apr"),
     Elemento.parágrafo("Melodia em português (lá4, dó5, mi5), baixo, grãos como partículas sonoras, ruído filtrado, eco e reverberação: o WAV abaixo foi sintetizado e codificado pela própria Aprumo, sem biblioteca externa. Fonte em capacidades/som.apr do repositório."),
     Elemento.áudio("Peça procedural gerada pela Aprumo — melodia, baixo, grãos e reverberação", "som-aprumo.wav").com_identificador("som-aprumo")
+  ])
+  seja jogo = Elemento.seção("jogo", [
+    Elemento.título(2, "Mundo de jogo: mecanismo de reel vira chamada em português"),
+    Elemento.parágrafo("Otimização de quadro para aparelho fraco, impacto em 12 camadas com som gerado, missão com salvamento versionado, criatura que avisa o ataque e abre a guarda, química por material e elemento e movimento procedural entre poses — domínio fora do núcleo, contexto sob demanda em aprumo contexto dominio:jogo. Movimento neural de terceiro não é fingido como nosso: só via interpretador de estrangeiras, com licença e GPU conferidas."),
+    Elemento.seção("grade-jogo", [
+      Elemento.cartão("Labirinto realista com som", "Tiro, impacto por material, vidro estilhaçando, item, porta, dano, passo e ambiente de tocha — tudo sintetizado no navegador, sem arquivo de áudio. Fonte em capacidades/labirinto-realista.apr."),
+      Elemento.cartão("185/185 de conformidade", "Suíte inteira verde no projeto e no pacote público, com o mundo de jogo e o som do labirinto realista provados por teste."),
+      Elemento.cartão("Fora do núcleo", "Quem escreve conta não paga o contexto de jogo: núcleo de 25.350 B, domínio de jogo de 6.311 B sob demanda.")
+    ]).com_classe("grade")
   ])
   seja experimentar = Elemento.seção("experimentar", [
     Elemento.título(2, "Experimente nesta página"),
@@ -100,18 +110,18 @@ função montar_pagina() -> Página {
     Elemento.ligação("github.com/Velkon-Developers/aprumo", "https://github.com/Velkon-Developers/aprumo").com_classe("botao-ligacao"),
     Elemento.ligação("Playground: verifique código .apr no navegador (Wasm)", "playground.html").com_classe("botao-ligacao")
   ])
-  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, som, experimentar, codigo_aberto])
+  seja principal = Elemento.conteúdo_principal([hero, lingua, prova, motor, video, som, jogo, experimentar, codigo_aberto])
   seja rodape = Elemento.rodapé([
     Elemento.parágrafo("Velkon Developers · Aprumo — página gerada pela própria Aprumo, a partir de pagina.apr.")
   ])
   seja pagina = Página.de("Aprumo — linguagem em português feita por IA, para IA | Velkon Developers", "Aprumo: linguagem de programação multimodal em português inteiro, feita por IA para IA. Empate no teste curto, vitória no cenário de projeto grande, motor próprio sem Python e código aberto.", [cabecalho, principal, rodape])
   seja com_tema = pagina.com_tema(Cor.rgb(14, 13, 12), Cor.rgb(243, 237, 227), Cor.rgb(196, 122, 66))
-  seja e1 = com_tema.com_estilo("marca", Estilo.de(["letter-spacing" => "0.35em", "font-weight" => "800", "color" => "var(--destaque)", "margin" => "0"]))
-  seja e2 = e1.com_estilo("selo", Estilo.de(["letter-spacing" => "0.3em", "font-size" => "0.8rem", "font-weight" => "700", "color" => "var(--destaque)"]))
-  seja e3 = e2.com_estilo("hero", Estilo.de(["font-size" => "clamp(2.4rem, 7vw, 4.6rem)", "line-height" => "1.05", "letter-spacing" => "-0.02em", "margin-block" => "1rem"]))
-  seja e4 = e3.com_estilo("chamada", Estilo.de(["font-size" => "1.25rem", "max-width" => "44rem"]))
-  seja e5 = e4.com_estilo("destaque", Estilo.de(["border-left" => "0.25rem solid var(--destaque)", "padding-left" => "1rem"]))
-  seja e6 = e5.com_estilo("botao-ligacao", Estilo.de(["display" => "inline-block", "background" => "var(--destaque)", "color" => "#141310", "font-weight" => "800", "padding" => "0.8rem 1.6rem", "border-radius" => "999px", "text-decoration" => "none", "margin" => "0.5rem 0.5rem 0.5rem 0"]))
+  seja e1 = com_tema.com_estilo("marca", Estilo.vazio().espaçamento_das_letras("0.35em").peso_da_fonte("800").cor("var(--destaque)").margem("0"))
+  seja e2 = e1.com_estilo("selo", Estilo.vazio().espaçamento_das_letras("0.3em").tamanho_da_fonte("0.8rem").peso_da_fonte("700").cor("var(--destaque)"))
+  seja e3 = e2.com_estilo("hero", Estilo.vazio().tamanho_da_fonte("clamp(2.4rem, 7vw, 4.6rem)").altura_da_linha("1.05").espaçamento_das_letras("-0.02em").margem_vertical("1rem"))
+  seja e4 = e3.com_estilo("chamada", Estilo.vazio().tamanho_da_fonte("1.25rem").largura_máxima("44rem"))
+  seja e5 = e4.com_estilo("destaque", Estilo.vazio().borda_esquerda("0.25rem solid var(--destaque)").preenchimento_esquerdo("1rem"))
+  seja e6 = e5.com_estilo("botao-ligacao", Estilo.vazio().exibição("inline-block").fundo("var(--destaque)").cor("#141310").peso_da_fonte("800").preenchimento("0.8rem 1.6rem").raio_da_borda("999px").decoração_do_texto("none").margem("0.5rem 0.5rem 0.5rem 0"))
   seja passo1 = e6.com_interação(Interação.alternar_tema("botao-tema"))
   seja passo2 = passo1.com_interação(Interação.alternar_classe("botao-codigo", "trecho", "oculto"))
   seja passo3 = passo2.com_interação(Interação.filtrar_lista("busca", "lista-capacidades"))
@@ -140,6 +150,9 @@ teste "apresentação completa, Velkon, página gerada pela própria Aprumo" {
   verifique html.conter("playground.html")
   verifique html.conter("<audio controls")
   verifique html.conter("som-aprumo.wav")
+  verifique html.conter("Mundo de jogo")
+  verifique html.conter("185/185")
+  verifique html.conter("ponto fixo fechado")
   verifique html.conter("@media (max-width:40rem)")
   verifique html.conter("addEventListener")
   verifique html.conter("Página gerada pela própria Aprumo")

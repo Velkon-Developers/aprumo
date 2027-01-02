@@ -2,7 +2,7 @@
 
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 183/183](https://img.shields.io/badge/Su%C3%ADte-183%2F183-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 185/185](https://img.shields.io/badge/Su%C3%ADte-185%2F185-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
 
 
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
@@ -95,7 +95,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 183/183 no projeto e 183/183 executáveis neste pacote** (rodada de 02/01/2027, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português, banco versionado com viagem no tempo, sandbox MCP de agente, labirinto realista e som procedural), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
+v0.2 em construção aberta. **Suíte de conformidade: 185/185 no projeto e 185/185 executáveis neste pacote** (rodada de 02/01/2027, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português, banco versionado com viagem no tempo, sandbox MCP de agente, labirinto realista com som gerado, som procedural e mundo de jogo), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -133,8 +133,8 @@ do subconjunto recusa `APR603` nomeando. A ferramenta em Python deste pacote seg
 ela não é a língua, é o andaime declarado.
 
 **Contexto em camadas e selos:** `aprumo contexto nucleo`
-(24.754 B, sem arte/3D/vídeo — domínio próprio em
-`dominios/arte/`), `tarefa:<domínios>`, `bloco:<nome>`,
+(25.350 B, sem arte/3D/vídeo, som nem mundo de jogo — domínios próprios em
+`dominios/arte/`, `dominios/som/` e `dominios/jogo/`), `tarefa:<domínios>`, `bloco:<nome>`,
 `cabecalho:` só com selos e `resolver:` puxando só a entrada
 verificada; fonte mudou, selo vence e recusa. Eval cego com
 modelo pequeno (gemini-3.1-flash-lite, tarefas novas, testes
@@ -156,6 +156,21 @@ focáveis e `Interação.mostrar_e_ocultar` com `aria-expanded`
 certo nos dois sentidos. **Mapa de origem** Aprumo→C com nome
 português, gramática de editor, LSP mínimo e ABI/FFI versionada
 em `ferramentas/`.
+
+**Mundo de jogo (7.26):** mecanismos de reels de jogo trazidos
+como chamadas em português fora do núcleo
+(`aprumo contexto dominio:jogo`, 6.311 B): otimização de
+quadro (`Mundo.limitar_pixels`, instanciar repetidos, cortar
+fora do quadro/escondidos, detalhe por distância, qualidade
+automática), impacto em 12 camadas com som gerado, missão com
+salvamento versionado, criatura com aviso de ataque e janela
+de vulnerabilidade, química por material/elemento e movimento
+procedural entre poses. Limite nomeado: movimento neural de
+terceiro não é embutido fingindo ser nosso — só via
+interpretador de estrangeiras (7.10), com licença e GPU
+conferidas. O Labirinto realista da página ganhou som gerado
+em código: tiro, impacto por material, vidro, item, porta,
+dano, passo e ambiente de tocha, sem arquivo de áudio.
 
 > Não confundir com outros projetos chamados Aprumo (método de
 > modelagem de processos, sistemas de gestão, frameworks): esta
@@ -274,7 +289,7 @@ python3 conformidade/rodar.py       # suíte de conformidade
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.
 - `ferramentas/` — mapa de origem, editor, LSP mínimo e ABI/FFI.
-- `dominios/` — manifestos dos domínios arte, pet, banco e agente, fora do núcleo.
+- `dominios/` — manifestos dos domínios arte, pet, banco, agente, som e jogo, fora do núcleo.
 - `docs/` — desenho, bifurcação de perfis e auditorias
   (arte/conta, realismo, intérprete, modelagem, construtor,
   vídeo) e a análise de dados de imagens de referência.

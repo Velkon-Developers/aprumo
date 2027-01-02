@@ -3271,7 +3271,12 @@ mapa de sombra PCF, tochas com luz pontual, vegetação
 alpha com vento, guardião desenhado, arma detalhada e
 pós-processamento (tone mapping, vinheta, grão,
 aberração). Lista de técnicas não é realismo: a prova
-é a imagem jogável no celular.
+é a imagem jogável no celular. Som gerado em código no
+runtime (02/01/2027, pedido de Caio): tiro, impacto por
+material (barril, caixa, guardião, parede), vidro, item,
+porta, dano, passo e ambiente de tocha, tudo sintetizado
+no navegador sem arquivo de áudio e só depois de gesto do
+jogador.
 
 ```apr
 função Jogo.labirinto_realista(título: Texto,
@@ -3415,6 +3420,169 @@ função Elemento.áudio(rótulo: Texto, origem: Texto)
   pet, banco e agente). Renderização no interpretador é
   a prova; perfil trem-bala nativo do som é fatia futura.
 
+
+### 7.26 Mundo de jogo — mecanismos dos reels como chamadas
+
+Biblioteca de domínio, fora do núcleo como arte, pet, banco,
+agente e som: manifesto em `dominios/jogo/`, contexto sob
+demanda em `aprumo contexto dominio:jogo`. Nasceu dos seis
+reels que Caio mandou em 02/01/2027 — otimização para PC
+fraco, impacto de golpe, corte do que não se vê, movimento
+gerado entre poses, sistemas que fazem mundo bonito virar
+jogo e química emergente. Mecanismo aprendido e reescrito
+nosso, em português inteiro; nome inglês só na
+correspondência. Valor imutável, conta pura, erro é
+`Resultado<_, ErroDeJogo>` nomeando.
+
+```apr
+função Mundo.de(objetos: Inteiro, triângulos: Inteiro, desenhos: Inteiro, largura: Inteiro, altura: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.limitar_pixels(parte: Flutuante) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.instanciar_repetidos(quantidade: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.distância_de_vista(triângulos: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.juntar_partes(partes: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.atlas_de_texturas(texturas: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.detalhe_por_distância(triângulos: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.sombra_pequena(lado: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.luz_assada(luzes: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.reserva_de_objetos(quantidade: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.tempo_por_quadro(segundos: Flutuante) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.passo(delta: Flutuante) -> Flutuante
+função Mundo.cortar_fora_do_quadro(triângulos: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.cortar_escondidos(triângulos: Inteiro) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.qualidade_automática(alvo: Flutuante, atual: Flutuante) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.objetos() -> Inteiro
+função Mundo.desenhos() -> Inteiro
+função Mundo.triângulos() -> Inteiro
+função Mundo.pixels() -> Inteiro
+função Mundo.luzes_calculadas() -> Inteiro
+função Mundo.pontos_de_sombra() -> Inteiro
+função Mundo.reserva() -> Inteiro
+função Mundo.escala_de_qualidade() -> Flutuante
+função Mundo.com_brilho(brilho: Flutuante) -> Resultado<Mundo, ErroDeJogo>
+função Mundo.brilho() -> Flutuante
+função Mundo.com_pegada(x: Flutuante, y: Flutuante) -> Mundo
+função Mundo.quantidade_pegadas() -> Inteiro
+função Mundo.com_coletável(nome: Texto, x: Flutuante, y: Flutuante) -> Mundo
+função Mundo.coletar(x: Flutuante, y: Flutuante, raio: Flutuante) -> Mundo
+função Mundo.pontos() -> Inteiro
+função Mundo.com_evento(nome: Texto, instante: Flutuante) -> Mundo
+função Mundo.eventos_entre(início: Flutuante, fim: Flutuante) -> Lista<Texto>
+função Mundo.perto(x1: Flutuante, y1: Flutuante, x2: Flutuante, y2: Flutuante, raio: Flutuante) -> Lógico
+função Mundo.direção_do_objetivo(x: Flutuante, y: Flutuante, alvo_x: Flutuante, alvo_y: Flutuante) -> Texto
+função Mundo.abertura_com_ultrapassagem(parte: Flutuante) -> Flutuante
+função Impacto.de(força: Flutuante) -> Resultado<Impacto, ErroDeJogo>
+função Impacto.com_mira_assistida() -> Impacto
+função Impacto.com_rastro_da_lâmina() -> Impacto
+função Impacto.com_trava_no_contato() -> Impacto
+função Impacto.com_faíscas() -> Impacto
+função Impacto.com_onda_de_choque() -> Impacto
+função Impacto.com_poeira_ao_pousar() -> Impacto
+função Impacto.com_reação_do_inimigo() -> Impacto
+função Impacto.com_estilhaços() -> Impacto
+função Impacto.com_clarão_no_alvo() -> Impacto
+função Impacto.com_congelamento_no_golpe() -> Impacto
+função Impacto.com_tremor_de_câmera() -> Impacto
+função Impacto.com_som_de_impacto() -> Impacto
+função Impacto.técnicas() -> Lista<Texto>
+função Impacto.eventos() -> Lista<Texto>
+função Impacto.congelamento() -> Flutuante
+função Impacto.tremor() -> Flutuante
+função Impacto.duração() -> Flutuante
+função Impacto.som() -> Som
+função Missão.de(fases: Lista<Texto>) -> Resultado<Missão, ErroDeJogo>
+função Missão.carregar(texto: Texto) -> Resultado<Missão, ErroDeJogo>
+função Missão.fase() -> Texto
+função Missão.objetivo() -> Texto
+função Missão.avançar() -> Missão
+função Missão.concluída() -> Lógico
+função Missão.progresso() -> Flutuante
+função Missão.salvar() -> Texto
+função Criatura.de(vida: Inteiro) -> Resultado<Criatura, ErroDeJogo>
+função Criatura.estado() -> Texto
+função Criatura.vida() -> Inteiro
+função Criatura.guarda_aberta() -> Lógico
+função Criatura.perceber(distância: Flutuante) -> Criatura
+função Criatura.rugir() -> Criatura
+função Criatura.avisar_ataque() -> Criatura
+função Criatura.atacar(acertou: Lógico) -> Criatura
+função Criatura.receber_dano(dano: Inteiro) -> Criatura
+função Química.de(linhas: Lista<Texto>) -> Resultado<Química, ErroDeJogo>
+função Química.aplicar(elemento: Texto, x: Inteiro, y: Inteiro) -> Resultado<Química, ErroDeJogo>
+função Química.passo() -> Química
+função Química.estado_em(x: Inteiro, y: Inteiro) -> Resultado<Texto, ErroDeJogo>
+função Química.material_em(x: Inteiro, y: Inteiro) -> Resultado<Texto, ErroDeJogo>
+função Química.corrente_de_ar_quente() -> Inteiro
+função Química.para_texto() -> Texto
+função Movimento.de(origem: Lista<Flutuante>, destino: Lista<Flutuante>, estilo: Texto) -> Resultado<Movimento, ErroDeJogo>
+função Movimento.pose(parte: Flutuante) -> Lista<Flutuante>
+função Movimento.pé_no_chão(parte: Flutuante) -> Lógico
+função Movimento.estilo() -> Texto
+função Movimento.duração_sugerida() -> Flutuante
+```
+
+- **Otimização é conta antes do desenho.** `Mundo` guarda
+  objetos, triângulos, desenhos por quadro, resolução e
+  escala de qualidade. Cada truque dos reels é chamada
+  nomeada que devolve mundo novo com a conta refeita:
+  limitar pixel, instanciar repetido (mil árvores, um
+  desenho), distância de vista com névoa, juntar parte,
+  atlas de textura, detalhe por distância, sombra pequena,
+  luz assada, reserva de objetos, tempo por quadro com
+  `passo(delta)` na mesma velocidade em qualquer aparelho,
+  cortar fora do quadro, cortar escondido atrás de muro e
+  qualidade automática que alivia sozinha quando o quadro
+  cai. Reduzir além do que existe é erro nomeado, nunca
+  número negativo fingido. Quem renderiza é o hospedeiro
+  (página/WebGL do labirinto realista, 7.24); aqui a língua
+  decide e prova o orçamento do quadro.
+- **Impacto é camada, não animação nova.** O mesmo golpe
+  ganha mira assistida, rastro da lâmina, trava no contato,
+  faísca, onda de choque, poeira ao pousar, reação do
+  inimigo, estilhaço, clarão, congelamento, tremor de
+  câmera e som de impacto gerado em código pelo domínio de
+  som (7.25), sem arquivo de áudio. `eventos()` lista as
+  camadas na ordem canônica; congelamento, tremor e duração
+  são conta da força.
+- **Mundo bonito vira jogo por sistema.** `Missão` é máquina
+  de fases que não prende o jogador, com objetivo, progresso
+  e salvamento versionado (`aprumo-missao:1:...`) que
+  `carregar` lê de volta — fechou, abriu, continua.
+  Conversa por proximidade é `Mundo.perto`, indicador fora
+  da tela é `direção_do_objetivo`, pegada é dado no chão,
+  coletável recompensa quem sai do caminho, baú abre com
+  `abertura_com_ultrapassagem` (passa do ponto e volta),
+  brilho é escalar de cena e evento mora em linha do tempo
+  sem travar ninguém. `Criatura` decide uma coisa de cada
+  vez — parada, percebeu, ruge, vai bater (aviso antes do
+  golpe) e guarda aberta quando erra; dano só entra na
+  janela de vulnerabilidade.
+- **Química emergente, três regras.** Cada célula tem
+  material (`G` grama, `M` madeira, `P` pedra, `T` metal,
+  `A` água, `I` gelo, `.` vazio) e estado (seco, molhado,
+  queimando, queimado, congelado, eletrizado). Elemento
+  muda material, elemento muda elemento, material não muda
+  material: fogo pega em grama/madeira seca e se espalha
+  sozinho no `passo()`, água apaga e molha, gelo congela
+  água/molhado, vento empurra chama, raio busca metal e
+  `corrente_de_ar_quente()` conta o ar que sobe do fogo.
+  Solução que ninguém programou nasce da regra, não de
+  lista de combinações.
+- **Movimento preenche o meio, sem fingir rede neural.**
+  `Movimento` recebe pose de origem, pose de destino e
+  estilo em português (andar, correr, agachar, pular,
+  sentar, zumbi, desfile) e gera a transição procedural
+  com suavização, arco de pulo, balanço de estilo e pé no
+  chão nomeado. Modelo neural de movimento em tempo real
+  (reel do MotionBricks) é produto estrangeiro: entra pela
+  intérprete (7.10) com capacidade declarada quando houver
+  placa e licença conferidas, nunca embutido fingindo ser
+  nosso.
+- Fora desta fatia, nomeado: renderização 3D nova (a do
+  labirinto realista segue a saída), física de corpo rígido
+  geral, rede/multijogador, salvamento em disco (escrever é
+  `EscritaDeArquivos` de quem chama), modelo neural de
+  movimento e gerador nativo (`APR603` nomeando, como os
+  outros domínios).
 
 ## 8. Exemplos completos
 

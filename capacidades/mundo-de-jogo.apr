@@ -1,0 +1,74 @@
+// Mundo de jogo nascido dos seis reels de Caio (02/01/2027),
+// seção 7.26: otimização, impacto, missão, criatura, química
+// e movimento como chamadas em português, fora do núcleo.
+// Rodar da raiz: ./aprumo/aprumo executar casa/mundo-de-jogo.apr
+módulo mundo_de_jogo_casa
+
+função mundo(valor: Resultado<Mundo, ErroDeJogo>) -> Mundo {
+  caso valor {
+    Certo(mundo) => {
+      retorne mundo
+    }
+    Erro(erro) => {
+      retorne mundo(Mundo.de(1, 1, 1, 320, 240))
+    }
+  }
+  retorne mundo(Mundo.de(1, 1, 1, 320, 240))
+}
+
+função química(valor: Resultado<Química, ErroDeJogo>) -> Química {
+  caso valor {
+    Certo(química) => {
+      retorne química
+    }
+    Erro(erro) => {
+      retorne química(Química.de(["G"]))
+    }
+  }
+  retorne química(Química.de(["G"]))
+}
+
+função principal(diário: Diário) -> Resultado<Unidade, ErroDeJogo> {
+  seja base = mundo(Mundo.de(57, 185000, 1000, 1920, 1080))
+  seja leve = mundo(base.limitar_pixels(0.11f))
+  seja instanciado = mundo(leve.instanciar_repetidos(320))
+  seja junto = mundo(instanciado.juntar_partes(302))
+  seja atlas = mundo(junto.atlas_de_texturas(125))
+  seja longe = mundo(atlas.distância_de_vista(171000))
+  seja cortado = mundo(longe.cortar_fora_do_quadro(5000))
+  seja escondido = mundo(cortado.cortar_escondidos(4000))
+  seja simples = mundo(escondido.detalhe_por_distância(2000))
+  seja sombra = mundo(simples.sombra_pequena(512))
+  seja assado = mundo(sombra.luz_assada(12))
+  seja reserva = mundo(assado.reserva_de_objetos(160))
+  diário.registrar("mundo leve: desenhos e triângulos contados antes de desenhar")
+  caso Impacto.de(1.0f) {
+    Certo(golpe) => {
+      seja cheio = golpe.com_mira_assistida().com_rastro_da_lâmina().com_trava_no_contato().com_faíscas().com_onda_de_choque().com_poeira_ao_pousar().com_reação_do_inimigo().com_estilhaços().com_clarão_no_alvo().com_congelamento_no_golpe().com_tremor_de_câmera().com_som_de_impacto()
+      seja camadas = cheio.técnicas().quantidade()
+      diário.registrar(se camadas == 12 {
+        "impacto: doze camadas no mesmo golpe, som em código"
+      } senão {
+        "impacto divergiu"
+      })
+    }
+    Erro(erro) => {
+      retorne Erro(erro)
+    }
+  }
+  seja campo = química(Química.de(["GGG", "MPT", "AIP"]))
+  seja aceso = química(campo.aplicar("fogo", 0, 0))
+  seja depois = aceso.passo()
+  diário.registrar(depois.para_texto())
+  seja provado = reserva.desenhos() == 256 e reserva.triângulos() == 3000 e reserva.pixels() < 300000 e reserva.luzes_calculadas() == 0 e depois.corrente_de_ar_quente() == 2
+  retorne se provado {
+    Certo(unidade)
+  } senão {
+    Erro(ErroDeJogo.EstadoInválido("prova do mundo de jogo divergiu"))
+  }
+}
+
+teste "casa prova o domínio de jogo" {
+  verifique Mundo.perto(0.0f, 0.0f, 1.0f, 1.0f, 2.0f)
+  verifique Mundo.abertura_com_ultrapassagem(0.7f) > 1.0f
+}

@@ -2,7 +2,7 @@
 
 # Aprumo — a programming language in Portuguese, made by AI for AI
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suite: 183/183](https://img.shields.io/badge/Suite-183%2F183-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suite: 185/185](https://img.shields.io/badge/Suite-185%2F185-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
 
 
 > A plumb line (*fio de prumo*) shows where the wall is crooked.
@@ -138,7 +138,7 @@ small/fast programs — linear arena, seal as travel ticket.
 
 ## Status
 
-v0.2, built in the open. **Conformance suite: 183/183 in the project and 183/183 runnable in this package** (2027-01-02 run, including Corvo Pet, fake foreign capabilities, the executing Wasm playground, the Portuguese context suite, the time-travel versioned database, the MCP agent sandbox, the realistic labyrinth and procedural sound), plus **1 named skipped proof** in this package: `fatia22/fonte-ttf`, because the real Archivo fonts (400/700/900) are binary and cannot travel in a UTF-8 snapshot — it runs and passes in the project. The composition differs by one item: the package also formats `exemplos/orcamento.apr` (the in-house program does not travel; the equivalent public example stands in for slices 6/7) and skips the TTF font proof. The intentionally invalid-encoding refusal (`conformidade/recusa/ingles-codificacao.apr`) also cannot travel in UTF-8; the suite generates it byte for byte before running, so it executes on both sides instead of being skipped.
+v0.2, built in the open. **Conformance suite: 185/185 in the project and 185/185 runnable in this package** (2027-01-02 run, including Corvo Pet, fake foreign capabilities, the executing Wasm playground, the Portuguese context suite, the time-travel versioned database, the MCP agent sandbox, the realistic labyrinth with generated sound, procedural sound and the game world domain), plus **1 named skipped proof** in this package: `fatia22/fonte-ttf`, because the real Archivo fonts (400/700/900) are binary and cannot travel in a UTF-8 snapshot — it runs and passes in the project. The composition differs by one item: the package also formats `exemplos/orcamento.apr` (the in-house program does not travel; the equivalent public example stands in for slices 6/7) and skips the TTF font proof. The intentionally invalid-encoding refusal (`conformidade/recusa/ingles-codificacao.apr`) also cannot travel in UTF-8; the suite generates it byte for byte before running, so it executes on both sides instead of being skipped.
 Capabilities as parameters, errors as values
 (`Resultado`/`Opcional`, exhaustive `caso`), checked arithmetic
 via `resultado(...)`, local and context-driven inference, a
@@ -172,7 +172,7 @@ from the reference. The Python toolchain remains the declared
 bootstrap scaffolding and equivalence reference.
 
 **Layered context and seals:** `aprumo contexto nucleo`
-(24,754 B, art/3D/video moved to their own domain in
+(25,350 B, art/3D/video moved to their own domain in
 `dominios/arte/`), per-task and per-block context, seal-only
 headers and verified resolution; changed source, expired seal,
 refusal. Blind eval, small model, fresh tasks, hidden tests:
