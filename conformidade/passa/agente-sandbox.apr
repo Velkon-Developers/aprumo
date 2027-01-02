@@ -1,0 +1,77 @@
+// espera: sandbox de agente (7.23): política fechada por
+// padrão, abrir nome a nome, proibidas nunca entram
+módulo agente_sandbox
+
+função desempacota(valor: Resultado<CaixaDeAreia, ErroDeAgente>)
+    -> CaixaDeAreia {
+  caso valor {
+    Certo(caixa) => { retorne caixa }
+    Erro(erro) => { retorne CaixaDeAreia.padrão() }
+  }
+  retorne CaixaDeAreia.padrão()
+}
+
+teste "caixa nasce fechada" {
+  seja caixa = CaixaDeAreia.padrão()
+  verifique caixa.permite("Diário")
+  verifique caixa.permite("Argumentos")
+  verifique não caixa.permite("Rede")
+  verifique não caixa.permite("EscritaDeArquivos")
+  verifique caixa.tempo_máximo() == 5
+  verifique caixa.saída_máxima() == 200000
+}
+
+teste "abrir nome a nome, proibida recusa" {
+  seja aberta = desempacota(
+    CaixaDeAreia.padrão().permitir("Rede"))
+  verifique aberta.permite("Rede")
+  verifique não CaixaDeAreia.padrão().permite("Rede")
+  caso CaixaDeAreia.padrão().permitir("Estrangeiras") {
+    Certo(caixa) => { verifique falso }
+    Erro(erro) => caso erro {
+      ErroDeAgente.CapacidadeProibida(nome) => {
+        verifique nome == "Estrangeiras"
+      }
+      ErroDeAgente.CapacidadeDesconhecida(nome) => {
+        verifique falso
+      }
+      ErroDeAgente.LimiteInválido(detalhe) => {
+        verifique falso
+      }
+    }
+  }
+  caso CaixaDeAreia.com_permitidas(["Diário", "Servidor"]) {
+    Certo(caixa) => { verifique falso }
+    Erro(erro) => caso erro {
+      ErroDeAgente.CapacidadeProibida(nome) => {
+        verifique nome == "Servidor"
+      }
+      ErroDeAgente.CapacidadeDesconhecida(nome) => {
+        verifique falso
+      }
+      ErroDeAgente.LimiteInválido(detalhe) => {
+        verifique falso
+      }
+    }
+  }
+}
+
+teste "limites conferidos" {
+  seja caixa = desempacota(
+    CaixaDeAreia.padrão().com_tempo_máximo(10))
+  verifique caixa.tempo_máximo() == 10
+  caso CaixaDeAreia.padrão().com_tempo_máximo(0) {
+    Certo(outra) => { verifique falso }
+    Erro(erro) => caso erro {
+      ErroDeAgente.LimiteInválido(detalhe) => {
+        verifique detalhe.conter("tempo_máximo")
+      }
+      ErroDeAgente.CapacidadeProibida(nome) => {
+        verifique falso
+      }
+      ErroDeAgente.CapacidadeDesconhecida(nome) => {
+        verifique falso
+      }
+    }
+  }
+}

@@ -2330,6 +2330,42 @@
    "aprumo": "não existe nesta fatia",
    "categoria": "banco",
    "nota": "fusão de ramos divergentes fora nomeada, sem chute"
+  },
+  {
+   "ingles": "sandbox",
+   "aprumo": "CaixaDeAreia",
+   "categoria": "agente",
+   "nota": "política como dado: nasce fechada, hospedeiro abre nome a nome"
+  },
+  {
+   "ingles": "Model Context Protocol / MCP",
+   "aprumo": "aprumo mcp",
+   "categoria": "agente",
+   "nota": "servidor MCP por stdio com ferramentas em português"
+  },
+  {
+   "ingles": "tool calling",
+   "aprumo": "executar_aprumo / verificar_aprumo / contexto_aprumo",
+   "categoria": "agente",
+   "nota": "ferramentas do servidor MCP da caixa"
+  },
+  {
+   "ingles": "capability-based security",
+   "aprumo": "manifesto da assinatura conferido contra a concessão",
+   "categoria": "agente",
+   "nota": "sem concessão, a capacidade fisicamente não chega ao script"
+  },
+  {
+   "ingles": "allowlist (capabilities)",
+   "aprumo": "CaixaDeAreia.permitir(nome)",
+   "categoria": "agente",
+   "nota": "abrir nome a nome; Estrangeiras e Servidor nunca entram"
+  },
+  {
+   "ingles": "timeout (sandbox)",
+   "aprumo": "APR702 tempo esgotado na caixa",
+   "categoria": "agente",
+   "nota": "laço sem fim termina nomeado, sem travar o servidor"
   }
  ]
 }

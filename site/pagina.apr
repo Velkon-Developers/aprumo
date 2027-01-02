@@ -52,6 +52,7 @@ função montar_pagina() -> Página {
       Elemento.cartão("86,5 ms — Aprumo (perfil árvore)", "Versão nova compartilha setores com a cabeça; soltar a última devolve ao lenhador, que poda olhando o veio."),
       Elemento.cartão("108,6 ms — Blood", "Cópia inteira da coleção a cada versão, na forma natural da biblioteca dele."),
       Elemento.cartão("780,1 ms — Rust", "Cópia explícita com capacidade reservada, na forma natural da biblioteca padrão."),
+      Elemento.cartão("Sandbox de agente MCP", "aprumo mcp: modelo executa Aprumo sem Docker pesado — capacidade só existe se o hospedeiro conceder; sem Rede nem EscritaDeArquivos concedidas, fisicamente não acessa. Fuga recusa nomeando: APR701, APR402, APR703, APR702."),
       Elemento.cartão("9,2 MiB nos três", "Mesmo pico de memória no cenário grande: a burocracia nossa passou a custar menos que a cópia deles, sem abrir mão de imutabilidade e versão.")
     ]).com_classe("grade"),
     Elemento.parágrafo("Ressalvas, sem maquiagem: é um cenário só de projeto grande, não veredito geral de linguagem; o Blood é pré-alfa (0.0.28) e o número pode mudar; no curto, lista e texto ainda ficam atrás do Blood por pouco. Velocidade aqui é medição, nunca promessa.").com_classe("destaque")

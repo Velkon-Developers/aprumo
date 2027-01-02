@@ -3,9 +3,8 @@
 - **Ponto fixo fechado:** motor em Aprumo compila a si mesmo,
   C das gerações 1 e 2 idêntico byte a byte; `importe`
   multi-módulo, `Octetos` e `Estrangeiras` no subconjunto.
-- **Conformidade 177/177** no projeto e 177/177 executáveis
-  neste pacote (rodadas de 01/01/2027, 15h25–15h46
-  America/Sao_Paulo), mais 1 prova pulada nomeada no pacote
+- **Conformidade 179/179** no projeto e 179/179 executáveis
+  neste pacote (rodada de 02/01/2027), mais 1 prova pulada nomeada no pacote
   (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
   snapshot UTF-8; roda no projeto).
 - **Contexto em camadas e selos:** núcleo 24.754 B sem
@@ -22,5 +21,10 @@
 - Labirinto do Corvo com HUD de objetivo, marca de acerto,
   som gerado e easter egg; Vértice Private em
   `capacidades/vertice.apr` com números que somam.
+
+- **Sandbox de agente MCP:** `aprumo mcp` por stdio,
+  capacidade só com concessão do hospedeiro, fuga recusada
+  nomeando (APR701/APR402/APR703/APR702), prova 14/14 com
+  cliente MCP real em `capacidades/provar-mcp.py`.
 
 Limites nomeados no README e em `motor/BOOTSTRAP.md`. Apache-2.0.

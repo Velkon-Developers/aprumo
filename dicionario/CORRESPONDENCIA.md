@@ -545,3 +545,14 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | Inglês (treino) | Aprumo | Nota |
 |---|---|---|
 | stateful service / state handler | ServiçoDeRede.com_banco(banco, tratador) | tratador puro devolve RespostaDoBanco; hospedeiro troca a referência |
+
+## agente
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| sandbox | CaixaDeAreia | política como dado: nasce fechada, hospedeiro abre nome a nome |
+| Model Context Protocol / MCP | aprumo mcp | servidor MCP por stdio com ferramentas em português |
+| tool calling | executar_aprumo / verificar_aprumo / contexto_aprumo | ferramentas do servidor MCP da caixa |
+| capability-based security | manifesto da assinatura conferido contra a concessão | sem concessão, a capacidade fisicamente não chega ao script |
+| allowlist (capabilities) | CaixaDeAreia.permitir(nome) | abrir nome a nome; Estrangeiras e Servidor nunca entram |
+| timeout (sandbox) | APR702 tempo esgotado na caixa | laço sem fim termina nomeado, sem travar o servidor |

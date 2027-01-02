@@ -2,7 +2,7 @@
 
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 177/177](https://img.shields.io/badge/Su%C3%ADte-177%2F177-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 179/179](https://img.shields.io/badge/Su%C3%ADte-179%2F179-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
 
 
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
@@ -95,7 +95,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 177/177 no projeto e 177/177 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português e banco versionado com viagem no tempo), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
+v0.2 em construção aberta. **Suíte de conformidade: 179/179 no projeto e 179/179 executáveis neste pacote** (rodada de 02/01/2027, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português, banco versionado com viagem no tempo e sandbox MCP de agente), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -238,11 +238,22 @@ python3 conformidade/rodar.py       # suíte de conformidade
   Limites nomeados: sem persistência em disco, sem fusão de
   ramos, servidor sequencial local sem TLS, gerador nativo
   recusa nomeando (APR603).
+- **Sandbox de agente MCP** (`aprumo mcp`, seção 7.23) —
+  servidor Model Context Protocol por stdio com ferramentas
+  `executar_aprumo`/`verificar_aprumo`/`contexto_aprumo`:
+  capacidade só existe se o hospedeiro conceder
+  (`--permitir Nome[:restrição]`); declarada sem concessão
+  recusa `APR701` antes de executar, sem declarar é `APR402`,
+  `importe` é `APR703`, tempo esgotado é `APR702`.
+  `Estrangeiras`/`Servidor` nunca entram. Prova com cliente
+  MCP real: `python3 capacidades/provar-mcp.py` (14/14).
+  Limites nomeados: sem transporte HTTP, sem recursos/prompts
+  do MCP, sem isolamento de núcleo de sistema operacional.
 - `site/` — página de apresentação gerada pela própria Aprumo
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.
 - `ferramentas/` — mapa de origem, editor, LSP mínimo e ABI/FFI.
-- `dominios/arte/` — manifesto do domínio arte/3D/vídeo, fora do núcleo.
+- `dominios/` — manifestos dos domínios arte, pet, banco e agente, fora do núcleo.
 - `docs/` — desenho, bifurcação de perfis e auditorias
   (arte/conta, realismo, intérprete, modelagem, construtor,
   vídeo) e a análise de dados de imagens de referência.

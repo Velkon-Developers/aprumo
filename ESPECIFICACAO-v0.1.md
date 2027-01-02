@@ -3176,6 +3176,86 @@ função ServiçoDeRede.banco_atual()
   (`APR603` nomeando, como página, jogo e pet).
 
 
+### 7.23 Sandbox de agente — MCP com capacidade explícita
+
+Biblioteca de domínio, fora do núcleo como arte, pet e banco:
+manifesto em `dominios/agente/`, contexto sob demanda em
+`aprumo contexto dominio:agente`. Projeto 3 da série de
+provas (02/01/2027): motor de execução para agentes de IA
+sem contêiner pesado — a fronteira é o manifesto de
+capacidades da assinatura, não uma parede de sistema.
+
+```apr
+função CaixaDeAreia.padrão() -> CaixaDeAreia
+função CaixaDeAreia.com_permitidas(nomes: Lista<Texto>)
+    -> Resultado<CaixaDeAreia, ErroDeAgente>
+função CaixaDeAreia.permitir(nome: Texto)
+    -> Resultado<CaixaDeAreia, ErroDeAgente>
+função CaixaDeAreia.permitidas() -> Lista<Texto>
+função CaixaDeAreia.permite(nome: Texto) -> Lógico
+função CaixaDeAreia.com_tempo_máximo(segundos: Inteiro)
+    -> Resultado<CaixaDeAreia, ErroDeAgente>
+função CaixaDeAreia.tempo_máximo() -> Inteiro
+função CaixaDeAreia.com_saída_máxima(caracteres: Inteiro)
+    -> Resultado<CaixaDeAreia, ErroDeAgente>
+função CaixaDeAreia.saída_máxima() -> Inteiro
+```
+
+- **Política como dado:** a caixa nasce fechada — só `Diário`
+  e `Argumentos`. Abrir é nome a nome, devolvendo caixa nova;
+  nome desconhecido é `ErroDeAgente.CapacidadeDesconhecida`,
+  `Estrangeiras` e `Servidor` são
+  `ErroDeAgente.CapacidadeProibida` sempre: código de agente
+  não carrega biblioteca nativa nem abre porta. Tempo fora
+  de 1–30 s e saída fora de 1000–1000000 caracteres são
+  `ErroDeAgente.LimiteInválido`.
+- **Servidor MCP:** `aprumo mcp` fala Model Context Protocol
+  por stdio (JSON-RPC 2.0, uma mensagem por linha),
+  compatível com o handshake `initialize` das revisões até
+  2025-11-25 e com `server/discover` + `_meta` da revisão
+  2026-07-28. Ferramentas em português:
+  `executar_aprumo(codigo, argumentos)`,
+  `verificar_aprumo(codigo)` e
+  `contexto_aprumo(camada)`. Erro de execução volta como
+  resultado com `isError` e diagnóstico APR nomeando a
+  correção; erro de protocolo volta como erro JSON-RPC.
+- **Concessão é do hospedeiro, nunca do modelo:**
+  `aprumo mcp --permitir LeituraDeArquivos:/pasta
+  --permitir Rede:exemplo.com --tempo 5`. Arquivo exige
+  pasta e rede exige domínio; sem restrição, o servidor
+  recusa subir nomeando. Capacidade concedida chega
+  estreitada: caminho resolve dentro da pasta concedida
+  (elo simbólico para fora é `ForaDoAlcance`), rede só no
+  domínio concedido, ambiente só nos nomes concedidos,
+  aleatório com semente do hospedeiro.
+- **Fuga recusa nomeando, antes de executar:** capacidade
+  declarada na assinatura fora da concessão é `APR701`;
+  usar capacidade sem declarar é `APR402` do conferidor;
+  `importe` na caixa é `APR703` (programa de agente é um
+  arquivo só, sem ler módulo do hospedeiro); código além
+  de 200000 caracteres é `APR704`; tempo esgotado é
+  `APR702`; `principal` devolvendo `Erro` é `APR705`;
+  trabalhador caído é `APR706`. Sem `Rede` nem
+  `EscritaDeArquivos` concedidas, o script fisicamente não
+  recebe essas capacidades — não há o que vazar.
+- **Isolamento do hospedeiro:** cada execução roda em
+  processo filho com teto de tempo, memória (512 MiB),
+  arquivo e descritores, ambiente limpo, pasta temporária
+  e saída truncada no teto da caixa. A caixa não promete
+  isolamento de núcleo de sistema operacional: quem precisa
+  disso combina com contêiner; aqui a garantia é de língua
+  (manifesto conferido) mais processo filho limitado.
+- **Prova da casa:** `casa/provar_mcp.py` é cliente MCP
+  real por stdio — handshake, descoberta, lista de
+  ferramentas, cálculo financeiro executando, relatório
+  com argumentos e as fugas acima recusadas nomeando.
+- Fora desta fatia, nomeado: transporte HTTP do MCP,
+  recursos e prompts do MCP, concessão de
+  `Estrangeiras`/`Servidor`, `importe` na caixa,
+  concorrência entre chamadas e gerador nativo (`APR603`
+  nomeando, como página, jogo, pet e banco).
+
+
 ## 8. Exemplos completos
 
 ### 8.1 Saudação e leitura com capacidade

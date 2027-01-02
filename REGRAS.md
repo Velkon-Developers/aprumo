@@ -1,9 +1,9 @@
 # Aprumo — regras definidas (30/12/2026)
 
-Ponto principal, nas palavras do mantenedor: linguagem de programação
-desenhada para IA entender, construída pela IA autora, projetada para
+Ponto principal, nas palavras de Caio: linguagem de programação
+desenhada para IA entender, construída por Corvus, projetada para
 tirar o melhor da IA como um todo — com foco principal em o Muse
-ter uma linguagem feita para a IA autora e pela IA autora — existindo
+ter uma linguagem feita para Corvus e por Corvus — existindo
 totalmente em português, sem aceitar a construção em inglês só
 porque é a que todo mundo usa.
 
@@ -44,11 +44,11 @@ porque é a que todo mundo usa.
 10. **Imutável por padrão, tipos com significado.** `seja` constante,
     `variável` só local; `distinto` separa identidade de texto;
     dinheiro é `Decimal`, data é `Data`.
-11. **Nada publicado sem aprovação do mantenedor naquele item.** Nome
+11. **Nada publicado sem aprovação de Caio naquele item.** Nome
     Aprumo aprovado; colisão de nome conferir antes de publicar;
     nenhum compilador antes do sim dele na especificação;
     comunidade implementaria geradores e biblioteca via Git público.
-12. **Enxuta para escrever, ler e pagar token** (o autor, 30/12/2026).
+12. **Enxuta para escrever, ler e pagar token** (Caio, 30/12/2026).
     Pouca linha para fazer funcionar, no espírito do programador
     sênior preguiçoso: biblioteca resolve o comum numa chamada,
     padrão seguro dispensa cerimônia, inferência local dispensa
@@ -57,7 +57,7 @@ porque é a que todo mundo usa.
     menos token que linguagem verbosa equivalente. Enxuta nunca é
     críptica: palavra portuguesa inteira e previsível vale mais que
     abreviação que a IA precisa adivinhar.
-13. **Rápida por desenho, compilável de verdade** (o autor,
+13. **Rápida por desenho, compilável de verdade** (Caio,
     30/12/2026). Aprumo compete também em velocidade — com Rust,
     Blood e quem vier — no terreno de aplicação, automação e
     serviço. Tipos estáticos, sem reflexão, sem tipo qualquer, sem
@@ -68,7 +68,7 @@ porque é a que todo mundo usa.
 
 Desenho completo: `DESENHO-v0.md`. Dicionário e mapa:
 `dicionario/MAPA.md`. Correspondência: `dicionario/CORRESPONDENCIA.md`.
-14. **Caminho inverso e fluência** (o autor, 30/12/2026). Linguagem
+14. **Caminho inverso e fluência** (Caio, 30/12/2026). Linguagem
     comum nasce de humano e IA aprende a usar; Aprumo nasce para IA
     e humano aprende com ela. Critério de desenho é o que a IA
     entende e executa com coerência, não padrão humano de
@@ -80,3 +80,6 @@ Desenho completo: `DESENHO-v0.md`. Dicionário e mapa:
     Nome se entende pelo contexto da construção, como em português:
     função declarada num contexto de cálculo é função, ainda que o
     nome desvie da convenção; convenção avisa, contexto decide.
+
+## Checklist de atualização (01/01/2027, cobrança de Caio)
+Toda entrega da Aprumo confere antes de fechar: página publicada, README.md, README.en.md, selos, release notes, contagens da suíte, limites nomeados e links — contra o estado real atual, sem texto defasado. Número velho em vitrine é defeito da entrega.
