@@ -1,0 +1,129 @@
+// Suíte de contexto em português — treino da Aprumo (01/01/2027)
+// Cada item é uma pegadinha real de contexto; a construção decide o sentido.
+
+tipo Gato = registro { nome: Texto }
+
+função gatos_da_maria() -> Lista<Gato> {
+  retorne [
+    Gato { nome: "Um" }, Gato { nome: "Dois" }, Gato { nome: "Três" },
+    Gato { nome: "Quatro" }, Gato { nome: "Cinco" }, Gato { nome: "Seis" },
+    Gato { nome: "Sete" }, Gato { nome: "Oito" }, Gato { nome: "Nove" },
+    Gato { nome: "Dez" }
+  ]
+}
+
+função sobraram_apos_morte(gatos: Lista<Gato>, morto: Texto) -> Inteiro {
+  retorne gatos.filtrar(função(gato: Gato) -> Lógico {
+    retorne gato.nome != morto
+  }).quantidade()
+}
+
+// exceção com se: recuse todos, se for admin aceite
+tipo Perfil = variantes { Admin, Membro, Visitante }
+
+função decidir_entrada(perfil: Perfil) -> Texto {
+  retorne se perfil == Admin { "permitida" } senão { "recusada" }
+}
+
+// ser × estar: identidade permanente × estado passageiro, tipos distintos
+tipo Ser = variantes { Gato, Cachorro }
+tipo Estar = variantes { Dormindo, Acordado, Bravo }
+
+função descrever(ser: Ser, estar: Estar) -> Texto {
+  seja quem = caso ser { Gato => "é gato" Cachorro => "é cachorro" }
+  seja como = caso estar {
+    Dormindo => "está dormindo"
+    Acordado => "está acordado"
+    Bravo => "está bravo"
+  }
+  retorne quem + " e " + como
+}
+
+// plural: regular ganha s; irregular segue família da terminação
+função plural(palavra: Texto) -> Texto {
+  retorne caso palavra {
+    "pão" => "pães"
+    "função" => "funções"
+    "papel" => "papéis"
+    "homem" => "homens"
+    outro => outro + "s"
+  }
+}
+
+// homônimo por construção: banco de sentar × banco de dinheiro
+tipo Banco = variantes { DeSentar, DeDinheiro }
+
+função uso_do_banco(banco: Banco) -> Texto {
+  retorne caso banco {
+    DeSentar => "sentar na praça"
+    DeDinheiro => "guardar dinheiro"
+  }
+}
+
+função principal(diário: Diário, argumentos: Argumentos) -> Resultado<Unidade, Texto> {
+  seja gatos = gatos_da_maria()
+  diário.registrar("1 nome próprio × número: Maria tinha 10 gatos e Nove morreu, sobraram " +
+    sobraram_apos_morte(gatos, "Nove").para_texto())
+  diário.registrar("2 exceção com se: admin " + decidir_entrada(Admin) +
+    ", visitante " + decidir_entrada(Visitante))
+  diário.registrar("3 ser × estar: " + descrever(Gato, Dormindo))
+  diário.registrar("4 plural regular: família -> " + plural("família") +
+    ", cliente -> " + plural("cliente"))
+  diário.registrar("5 plural irregular: pão -> " + plural("pão") +
+    ", função -> " + plural("função") + ", papel -> " + plural("papel") +
+    ", homem -> " + plural("homem"))
+  diário.registrar("6 homônimo por construção: banco pode ser " +
+    uso_do_banco(DeSentar) + " ou " + uso_do_banco(DeDinheiro))
+  diário.registrar("7 escala falada: 64 milhões = " +
+    (64 milhões).para_texto() + ", 1_5 bilhões = " + (1_5 bilhões).para_texto())
+  seja desconto = Decimal.analisar("dez por cento")
+  diário.registrar("8 percentual falado: 'dez por cento' -> " + caso desconto {
+    Certo(valor) => valor.para_percentual()
+    Erro(falha) => "recusado"
+  })
+  seja ambíguo = argumentos.restritos_ao_vocabulario([
+    "entrada" => ["corte"],
+    "saída" => ["corte"]
+  ])
+  diário.registrar("9 ambiguidade recusa sem chutar: 'corte' -> " + caso ambíguo {
+    Certo(lista) => "aceitou chutando"
+    Erro(falha) => caso falha {
+      ForaDoVocabulário(digitado, sugestao) => "fora do vocabulário"
+      Ambíguo(digitado, candidatos) => "ambíguo, pede contexto"
+    }
+  })
+  retorne Certo(unidade)
+}
+
+teste "Nove é nome, sobram nove gatos" {
+  verifique sobraram_apos_morte(gatos_da_maria(), "Nove") == 9
+}
+
+teste "exceção com se só abre para admin" {
+  verifique decidir_entrada(Admin) == "permitida"
+  verifique decidir_entrada(Membro) == "recusada"
+  verifique decidir_entrada(Visitante) == "recusada"
+}
+
+teste "ser e estar não se misturam" {
+  verifique descrever(Gato, Bravo) == "é gato e está bravo"
+  verifique descrever(Cachorro, Dormindo) == "é cachorro e está dormindo"
+}
+
+teste "plural regular e irregular" {
+  verifique plural("família") == "famílias"
+  verifique plural("pão") == "pães"
+  verifique plural("função") == "funções"
+  verifique plural("papel") == "papéis"
+  verifique plural("homem") == "homens"
+}
+
+teste "homônimo decide pela construção" {
+  verifique uso_do_banco(DeSentar) != uso_do_banco(DeDinheiro)
+}
+
+teste "escala e percentual falados" {
+  verifique 64 milhões == 64000000
+  verifique Decimal.analisar("10 por cento") == Certo(10%)
+  verifique Decimal.analisar("dez por cento") == Certo(10%)
+}

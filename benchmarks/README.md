@@ -137,8 +137,8 @@ contra outra linguagem. Ressalva geral: uma máquina, poucas
 repetições, programas pequenos — ordem de grandeza da
 ferramenta hoje, não promessa nem veredito.
 
-Suíte de conformidade na mesma data: **173/173** no projeto e
-**173/173 executáveis** no pacote público (rodadas locais de
+Suíte de conformidade na mesma data: **175/175** no projeto e
+**175/175 executáveis** no pacote público (rodadas locais de
 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com o Corvo Pet
 e as Estrangeiras falsas), mais 1 prova pulada nomeada no
 pacote (`fatia22/fonte-ttf`: fontes Archivo binárias fora do
@@ -166,9 +166,8 @@ compila o mesmo. O C das gerações 1 e 2 é idêntico byte a byte
 `1aaeec8ff1743ea5f9211175c53cf470d6a6f1d9d7e71df5d4c91d4adf6ae7a5`,
 detalhe e limites em `../motor/BOOTSTRAP.md`; refeito depois
 de fechar `testar`, flutuante estrangeiro sem libffi e colisão
-de nomes entre módulos): C de 1.963.884 B, executável de
-3.179.504 B, ~1 min 23 s a 1 min 36 s por geração nesta
-máquina (gcc do C grande incluído). É prova de ponto fixo,
+de nomes entre módulos): geração otimizada: 26,78 s fria e 8,50 s com cache
+nesta máquina, C idêntico entre gerações. É prova de ponto fixo,
 não medição de velocidade de compilação competitiva — esse é
 o número, sem maquiagem.
 

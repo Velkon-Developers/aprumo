@@ -95,7 +95,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 173/173 no projeto e 173/173 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com o Corvo Pet e as Estrangeiras falsas), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
+v0.2 em construção aberta. **Suíte de conformidade: 175/175 no projeto e 175/175 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando e suíte de contexto em português), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -126,10 +126,9 @@ módulos diferentes não colide), `Octetos` e `Estrangeiras` —
 inclusive flutuante estrangeiro sem libffi, por despacho
 tipado — no subconjunto do motor, e `testar` rodando cada
 teste isolado, com capacidades falsas só dentro de teste.
-Limites nomeados: fora do subconjunto (`Decimal`, `Mapa`
-geral, arte/vídeo/fonte, rede, relógio) recusa `APR603`
-nomeando; sombreamento local de nome de módulo e tipo
-declarado depois do uso ainda divergem da referência. A ferramenta em Python deste pacote segue como
+Limites nomeados: `Decimal`, `Mapa` geral, `Rede` e
+`Relógio`/`Data` já estão no motor; arte/vídeo/fonte fora
+do subconjunto recusa `APR603` nomeando. A ferramenta em Python deste pacote segue como
 **legado de bootstrap** e referência que julga a equivalência;
 ela não é a língua, é o andaime declarado.
 
