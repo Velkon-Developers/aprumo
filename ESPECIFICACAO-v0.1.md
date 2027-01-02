@@ -1162,7 +1162,16 @@ função Inteiro.selo() -> Inteiro
   `Decimal.analisar` fala português como a pessoa digita (fatia 7):
   `10%` e `10 por cento` (dividido por 100), `R$ 1.500` (milhar
   com ponto depois do símbolo), `64 milhões` e `1,5 bilhões`
-  (escala com concordância conferida). Percentual grande de volta
+  (escala com concordância conferida). Número falado por extenso
+  de zero a cento e noventa e nove também entra na construção:
+  `dez por cento`, `vinte e cinco`, `cento e um`, `um milhão`;
+  fora dessa gramática recusa, nunca chuta. Contexto decide o
+  sentido da palavra: nome próprio não é número (Maria tinha 10
+  gatos e Nove morreu, sobraram 9), exceção se diz com `se`,
+  `ser` e `estar` são construções distintas e ambiguidade de
+  vocabulário é `Erro(Ambíguo(...))` pedindo contexto. Suíte de
+  treino executável em `casa/contexto-portugues.apr`, na
+  conformidade como `passa/contexto-portugues.apr`. Percentual grande de volta
   é `para_percentual()` em escala: `"64 milhões por cento"`.
 
 - Bits de `Inteiro` (fatia 15C) são métodos, sem operador novo na
@@ -2975,6 +2984,12 @@ função Jogo.mapa() -> Lista<Texto>
 
 ### 7.21 Pet de tela — cérebro pulsado e corpo como dado
 
+Biblioteca de domínio, fora do núcleo como arte/3D/vídeo:
+manifesto em `dominios/pet/`, contexto sob demanda em
+`aprumo contexto dominio:pet`; `aprumo contexto nucleo`
+não carrega pet. Semântica conferida pelo mesmo
+conferidor; conformidade é a prova.
+
 Fatia corvo pet: o mecanismo de pet de desktop que aprende
 com o usuário, traduzido para a língua. Crédito de inspiração
 ao Pestinha (mille-okws/pestinha), projeto aberto que mostrou
@@ -2996,6 +3011,7 @@ função Pet.frases() -> Lista<Texto>
 função Pet.cérebro() -> Cérebro
 função Pet.corpo() -> Corpo
 função Pet.para_c() -> Texto
+função Pet.para_android() -> Texto
 função Cérebro.pulsado(neurônios: Inteiro,
     semente: Inteiro) -> Cérebro
 função Cérebro.de_texto(texto: Texto)
@@ -3068,9 +3084,96 @@ função Plataforma.largura() -> Flutuante
   religar. Gerar é puro; escrever e compilar é de quem
   chama. No gerador nativo é `APR603` nomeando o limite,
   como página e jogo.
+- **Pet de celular:** `para_android()` gera o aplicativo
+  Android completo a partir do runtime próprio da casa
+  (`aprumo/corvo_pet_android.kt.txt`) — Kotlin é saída
+  gerada, nunca escrita à mão pelo programa Aprumo. Só a
+  carinha sobre os outros aplicativos, com a permissão de
+  sobreposição explicada em português na tela de controle
+  antes de pedir; cérebro pulsado e memória aprendida só
+  no aparelho, nenhuma permissão de rede; carinho por
+  vaivém do dedo, arrastar e arremessar com física,
+  cutucada, travessura com post-it, sono e protesto por
+  tempo sem afeto; pânico é recolher na hora pela
+  notificação ou pela tela de controle, e fica recolhido
+  até soltar de novo. Gerar é puro; empacotar o APK e
+  instalar é de quem chama.
 - Fora desta fatia, nomeado: som, vários pets ao mesmo
   tempo, sincronizar memória entre máquinas, bandeja real
   no Linux/X11 (menu do pet cobre) e instalador assinado.
+
+
+### 7.22 Banco versionado — viagem no tempo como dado
+
+Biblioteca de domínio, fora do núcleo como arte e pet:
+manifesto em `dominios/banco/`, contexto sob demanda em
+`aprumo contexto dominio:banco`. Projeto 2 da série de
+provas (02/01/2027): transformar o perfil árvore que
+floresce em produto — banco em memória estilo Git, onde
+cada gravação é um ramo imutável e ler versão antiga é
+viagem no tempo.
+
+```apr
+função BancoVersionado.novo() -> BancoVersionado
+função BancoVersionado.gravar(pai: Inteiro, chave: Texto,
+    valor: Texto, mensagem: Texto)
+    -> Resultado<BancoVersionado, ErroDeBanco>
+função BancoVersionado.apagar(pai: Inteiro, chave: Texto,
+    mensagem: Texto)
+    -> Resultado<BancoVersionado, ErroDeBanco>
+função BancoVersionado.obter(versao: Inteiro, chave: Texto)
+    -> Resultado<Opcional<Texto>, ErroDeBanco>
+função BancoVersionado.instantâneo(versao: Inteiro)
+    -> Resultado<Mapa<Texto, Texto>, ErroDeBanco>
+função BancoVersionado.versões() -> Lista<Inteiro>
+função BancoVersionado.quantidade_versões() -> Inteiro
+função BancoVersionado.última() -> Inteiro
+função BancoVersionado.pai(versao: Inteiro)
+    -> Resultado<Opcional<Inteiro>, ErroDeBanco>
+função BancoVersionado.mensagem(versao: Inteiro)
+    -> Resultado<Texto, ErroDeBanco>
+função BancoVersionado.histórico(versao: Inteiro)
+    -> Resultado<Lista<Inteiro>, ErroDeBanco>
+função RespostaDoBanco.de(banco: BancoVersionado,
+    resposta: RespostaDoServiço) -> RespostaDoBanco
+função RespostaDoBanco.banco() -> BancoVersionado
+função RespostaDoBanco.resposta() -> RespostaDoServiço
+função ServiçoDeRede.com_banco(banco: BancoVersionado,
+    tratador: (BancoVersionado, PedidoDoServiço)
+      -> RespostaDoBanco) -> ServiçoDeRede
+função ServiçoDeRede.banco_atual()
+    -> Opcional<BancoVersionado>
+```
+
+- **Versão guarda só a diferença:** cada versão é pai +
+  mensagem + uma chave gravada ou apagada. Ramo novo a
+  partir de qualquer pai compartilha toda a história sem
+  copiar dado; `obter` sobe pelo caminho de pais até achar
+  a chave, `instantâneo` materializa o mapa daquela
+  versão, `histórico` devolve o caminho da raiz até ela.
+  Versão desconhecida é `ErroDeBanco.VersãoDesconhecida`,
+  valor — nunca queda nem chute.
+- **Serviço com estado sem variável capturada:** o
+  tratador é puro, recebe o banco atual e devolve
+  `RespostaDoBanco` com o banco novo; o hospedeiro só
+  troca a referência depois que o pedido termina. Pedido
+  que falha não grava versão. `atender` continua testável
+  sem soquete, em sequência, e `banco_atual()` expõe o
+  estado para o teste conferir.
+- **Prova da casa:** `casa/banco-versionado.apr` expõe
+  API HTTP JSON (`/gravar`, `/apagar`, `/estado`,
+  `/chave/:chave`, `/versoes`, `/historico/:versao`) e
+  consulta estilo GraphQL sobre o instantâneo
+  (`/consulta?versao=N`), com `?versao=` como viagem no
+  tempo em toda leitura. Medição em
+  `medicao/medir_banco.py`, número com método e ressalva,
+  sem x1 contra outra linguagem.
+- Fora desta fatia, nomeado: persistência em disco e
+  recuperação após reinício, fusão (merge) de ramos
+  divergentes, poda/retenção de versões, valor tipado
+  além de `Texto`, concorrência (servidor sequencial),
+  TLS e endereço além de 127.0.0.1, e gerador nativo
+  (`APR603` nomeando, como página, jogo e pet).
 
 
 ## 8. Exemplos completos

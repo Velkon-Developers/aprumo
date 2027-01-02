@@ -2,7 +2,7 @@
 
 # Aprumo — linguagem de programação em português, feita por IA para IA
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 175/175](https://img.shields.io/badge/Su%C3%ADte-175%2F175-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE) [![Status: Development](https://img.shields.io/badge/Status-Development-orange.svg)](https://github.com/Velkon-Developers/aprumo) [![Suíte: 177/177](https://img.shields.io/badge/Su%C3%ADte-177%2F177-brightgreen.svg)](#) [![Release: v0.2](https://img.shields.io/badge/Release-v0.2-informational.svg)](https://github.com/Velkon-Developers/aprumo/releases/tag/v0.2) [![Playground: Wasm](https://img.shields.io/badge/Playground-Wasm-c9a227.svg)](https://velkon-developers.github.io/aprumo/playground.html)
 
 
 > O fio de prumo mostra onde a parede está torta. A Aprumo mostra
@@ -95,7 +95,7 @@ que uma palavra inglesa tem uma tradução só.
 
 ## Estado
 
-v0.2 em construção aberta. **Suíte de conformidade: 175/175 no projeto e 175/175 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando e suíte de contexto em português), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
+v0.2 em construção aberta. **Suíte de conformidade: 177/177 no projeto e 177/177 executáveis neste pacote** (rodadas de 01/01/2027, 15h25–15h46 America/Sao_Paulo, já com Corvo Pet, Estrangeiras falsas, playground Wasm executando, suíte de contexto em português e banco versionado com viagem no tempo), mais **1 prova pulada nomeada** neste pacote: `fatia22/fonte-ttf`, porque as fontes Archivo reais (400/700/900) são binárias e não viajam no snapshot UTF-8 — ela roda e passa no projeto. A composição difere em um item: o pacote formata também `exemplos/orcamento.apr` (o programa da casa não viaja; o exemplo público equivalente entra nas fatias 6/7) e pula a fonte TTF. A recusa de codificação inválida intencional (`conformidade/recusa/ingles-codificacao.apr`) também não viaja em UTF-8; a suíte a gera byte a byte antes de rodar, então ela executa nos dois lados em vez de ser pulada.
 Núcleo com capacidades como parâmetro (sem autoridade ambiente:
 disco, rede, relógio e aleatório só existem se entrarem na
 assinatura), erro como valor (`Resultado`/`Opcional`, `caso`
@@ -226,6 +226,18 @@ python3 conformidade/rodar.py       # suíte de conformidade
   pulsada de 470 neurônios, emoções e memória local que aprende
   com carinho e consequência. Inspirado no Pestinha de
   mille-okws, com crédito; código, frases e desenho nossos.
+- **Banco versionado com viagem no tempo** (`capacidades/banco-versionado.apr`,
+  seção 7.22) — API HTTP JSON e consulta estilo GraphQL sobre
+  versões imutáveis: cada gravação é um ramo que guarda só a
+  diferença, ler versão antiga é viajar no tempo. Medido em
+  02/01/2027 nesta máquina, HTTP sequencial local no
+  interpretador, sem x1 contra outra linguagem: 6.000 versões
+  ramificadas gravadas em 5,608 s (1.070/s), 3.000 leituras de
+  versões antigas conferidas em 3,113 s (964/s), RSS de
+  27,0 MiB. Reproduzir: `python3 benchmarks/medir_banco.py`.
+  Limites nomeados: sem persistência em disco, sem fusão de
+  ramos, servidor sequencial local sem TLS, gerador nativo
+  recusa nomeando (APR603).
 - `site/` — página de apresentação gerada pela própria Aprumo
   (`site/pagina.apr` → `site/index.html`), com o selo visível
   na página.

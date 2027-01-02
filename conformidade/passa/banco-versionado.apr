@@ -1,0 +1,76 @@
+// espera: banco versionado (7.22): ramo isolado, viagem no
+// tempo, erro nomeado e serviço trocando o banco por pedido
+módulo banco_versionado
+
+função tratador(banco: BancoVersionado, pedido: PedidoDoServiço)
+    -> RespostaDoBanco {
+  caso banco.gravar(banco.última(), "ultimo_caminho",
+                    pedido.caminho(), "pedido") {
+    Certo(novo) => {
+      retorne RespostaDoBanco.de(
+        novo,
+        RespostaDoServiço.json(
+          201, "{\"versao\":" + novo.última().para_texto() + "}"))
+    }
+    Erro(erro) => {
+      retorne RespostaDoBanco.de(
+        banco, RespostaDoServiço.erro(500, "não gravou"))
+    }
+  }
+  retorne RespostaDoBanco.de(
+    banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função desempacota(valor: Resultado<BancoVersionado, ErroDeBanco>)
+    -> BancoVersionado {
+  caso valor {
+    Certo(banco) => { retorne banco }
+    Erro(erro) => { retorne BancoVersionado.novo() }
+  }
+  retorne BancoVersionado.novo()
+}
+
+teste "ramo isolado e viagem no tempo" {
+  seja vazio = BancoVersionado.novo()
+  verifique vazio.quantidade_versões() == 1
+  seja um = desempacota(vazio.gravar(0, "cidade", "Santo André", "nasce"))
+  seja dois = desempacota(um.gravar(1, "cidade", "São Paulo", "muda"))
+  seja ramo = desempacota(dois.gravar(1, "cidade", "Campinas", "ramo"))
+  verifique ramo.quantidade_versões() == 4
+  verifique ramo.obter(1, "cidade") == Certo(Algum("Santo André"))
+  verifique ramo.obter(2, "cidade") == Certo(Algum("São Paulo"))
+  verifique ramo.obter(3, "cidade") == Certo(Algum("Campinas"))
+  verifique ramo.histórico(3) == Certo([0, 1, 3])
+  seja apagado = desempacota(ramo.apagar(3, "cidade", "some no ramo"))
+  verifique apagado.obter(4, "cidade") == Certo(Nenhum)
+  verifique apagado.obter(3, "cidade") == Certo(Algum("Campinas"))
+  caso ramo.obter(99, "cidade") {
+    Certo(valor) => { verifique falso }
+    Erro(erro) => caso erro {
+      ErroDeBanco.VersãoDesconhecida(numero) => { verifique numero == 99 }
+      ErroDeBanco.ChaveAusente(chave) => { verifique falso }
+    }
+  }
+}
+
+teste "serviço troca o banco a cada pedido" {
+  seja servico = ServiçoDeRede.com_banco(
+    BancoVersionado.novo(), tratador)
+  seja primeira = servico.atender(
+    PedidoDoServiço.de("enviar", "/gravar", ""))
+  verifique primeira.estado() == 201
+  verifique primeira.corpo() == "{\"versao\":1}"
+  seja segunda = servico.atender(
+    PedidoDoServiço.de("enviar", "/outro", ""))
+  verifique segunda.corpo() == "{\"versao\":2}"
+  caso servico.banco_atual() {
+    Algum(banco) => {
+      verifique banco.quantidade_versões() == 3
+      verifique banco.obter(1, "ultimo_caminho") ==
+        Certo(Algum("/gravar"))
+      verifique banco.obter(2, "ultimo_caminho") ==
+        Certo(Algum("/outro"))
+    }
+    Nenhum => { verifique falso }
+  }
+}

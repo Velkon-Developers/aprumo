@@ -510,3 +510,38 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | Inglês (treino) | Aprumo | Nota |
 |---|---|---|
 | physics body / gravity / bounce | Corpo.passo(segundos, gravidade, chão, plataformas) | puro e testável na língua |
+
+## permissão de sobreposição
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| overlay permission / draw over other apps | programa gerado por Pet.para_android() | explicada em português na tela de controle antes de pedir; só para a carinha aparecer por cima |
+
+## serviço em primeiro plano do pet
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| foreground service (pet) | notificação do programa gerado por Pet.para_android() | ações travessura, dormir e desligar (pânico) na notificação |
+
+## pet de tela no celular
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| mobile desktop pet / screen pet app | Pet.para_android() | aplicativo Android completo gerado; carinho por vaivém do dedo, memória só no aparelho, sem rede |
+
+## banco
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| time-travel database | BancoVersionado | ler qualquer versão antiga pelo caminho de pais |
+| versioned database / branching database | BancoVersionado.gravar(pai, chave, valor, mensagem) | cada gravação é ramo imutável a partir do pai, só a diferença |
+| snapshot | BancoVersionado.instantâneo(versão) | mapa materializado daquela versão |
+| branch (version) | versão filha de um pai | ramo isolado: gravar a partir de versão antiga não toca as outras |
+| commit | gravar com mensagem | mensagem mora na versão, histórico devolve o caminho |
+| merge (branches) | não existe nesta fatia | fusão de ramos divergentes fora nomeada, sem chute |
+
+## serviço
+
+| Inglês (treino) | Aprumo | Nota |
+|---|---|---|
+| stateful service / state handler | ServiçoDeRede.com_banco(banco, tratador) | tratador puro devolve RespostaDoBanco; hospedeiro troca a referência |

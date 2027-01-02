@@ -1,0 +1,361 @@
+// Banco versionado da casa (projeto 2, seção 7.22): API HTTP
+// JSON e consulta estilo GraphQL sobre versões imutáveis.
+// Cada gravação cria um ramo a partir da versão pai indicada,
+// guardando só a diferença; ler versão antiga é viagem no tempo.
+//
+// Rodar da raiz do projeto:
+//   ./aprumo/aprumo executar casa/banco-versionado.apr -- 8766
+//   curl -X POST --data '{"pai":0,"chave":"cidade","valor":"Santo André","mensagem":"nasce"}' http://127.0.0.1:8766/gravar
+//   curl 'http://127.0.0.1:8766/estado?versao=0'
+//   curl -X POST --data '{ versao total pares { chave valor } }' 'http://127.0.0.1:8766/consulta?versao=1'
+// Porta local, sem TLS nesta fatia; estado só em memória.
+módulo banco_versionado
+
+tipo Gravacao = registro {
+  pai: Inteiro,
+  chave: Texto,
+  valor: Texto,
+  mensagem: Texto,
+}
+tipo Apagamento = registro {
+  pai: Inteiro,
+  chave: Texto,
+  mensagem: Texto,
+}
+tipo Criada = registro { versao: Inteiro, pai: Inteiro }
+tipo Par = registro { chave: Texto, valor: Texto }
+tipo Instantaneo = registro {
+  versao: Inteiro,
+  total: Inteiro,
+  pares: Lista<Par>,
+}
+tipo InfoVersao = registro {
+  versao: Inteiro,
+  pai: Inteiro,
+  mensagem: Texto,
+}
+tipo ListaVersoes = registro { total: Inteiro, versoes: Lista<InfoVersao> }
+tipo HistoricoDaVersao = registro { versao: Inteiro, passos: Lista<Inteiro> }
+
+função resposta_erro_banco(banco: BancoVersionado, erro: ErroDeBanco) -> RespostaDoBanco {
+  caso erro {
+    ErroDeBanco.VersãoDesconhecida(numero) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(404, "versão desconhecida: " + numero.para_texto()))
+    }
+    ErroDeBanco.ChaveAusente(chave) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(404, "chave ausente: " + chave))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "erro do banco"))
+}
+
+função versao_pedida(banco: BancoVersionado, pedido: PedidoDoServiço) -> Inteiro {
+  caso pedido.consulta("versao") {
+    Algum(texto) => caso Inteiro.analisar(texto) {
+      Certo(numero) => {
+        retorne numero
+      }
+      Erro(erro) => {
+        retorne -1
+      }
+    }
+    Nenhum => {
+      retorne banco.última()
+    }
+  }
+  retorne banco.última()
+}
+
+função instantaneo_de(banco: BancoVersionado, versao: Inteiro) -> Resultado<Instantaneo, ErroDeBanco> {
+  seja dados = tente banco.instantâneo(versao)
+  variável pares: Lista<Par> = []
+  para cada chave em dados.chaves().ordenar() {
+    caso dados.obter(chave) {
+      Algum(valor) => {
+        pares = pares.acrescentar(Par { chave: chave, valor: valor })
+      }
+      Nenhum => {
+      }
+    }
+  }
+  retorne Certo(
+    Instantaneo {
+      versao: versao,
+      total: dados.quantidade(),
+      pares: pares
+    }
+  )
+}
+
+função json_de_instantaneo(banco: BancoVersionado, versao: Inteiro) -> RespostaDoBanco {
+  caso instantaneo_de(banco, versao) {
+    Certo(instantaneo) => caso instantaneo.para_json() {
+      Certo(json) => {
+        retorne RespostaDoBanco.de(banco, RespostaDoServiço.json(200, json))
+      }
+      Erro(erro) => {
+        retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+      }
+    }
+    Erro(erro) => {
+      retorne resposta_erro_banco(banco, erro)
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função gravar(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  caso Gravacao.de_json(pedido.corpo()) {
+    Certo(gravacao) => caso banco.gravar(
+      gravacao.pai,
+      gravacao.chave,
+      gravacao.valor,
+      gravacao.mensagem
+    ) {
+      Certo(novo) => caso Criada { versao: novo.última(), pai: gravacao.pai }.para_json() {
+        Certo(json) => {
+          retorne RespostaDoBanco.de(novo, RespostaDoServiço.json(201, json))
+        }
+        Erro(erro) => {
+          retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+        }
+      }
+      Erro(erro) => {
+        retorne resposta_erro_banco(banco, erro)
+      }
+    }
+    Erro(erro) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "gravação inválida: pai, chave, valor e mensagem"))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função apagar(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  caso Apagamento.de_json(pedido.corpo()) {
+    Certo(apagamento) => caso banco.apagar(apagamento.pai, apagamento.chave, apagamento.mensagem) {
+      Certo(novo) => caso Criada { versao: novo.última(), pai: apagamento.pai }.para_json() {
+        Certo(json) => {
+          retorne RespostaDoBanco.de(novo, RespostaDoServiço.json(201, json))
+        }
+        Erro(erro) => {
+          retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+        }
+      }
+      Erro(erro) => {
+        retorne resposta_erro_banco(banco, erro)
+      }
+    }
+    Erro(erro) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "apagamento inválido: pai, chave e mensagem"))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função lista_versoes(banco: BancoVersionado) -> RespostaDoBanco {
+  variável infos: Lista<InfoVersao> = []
+  para cada numero em banco.versões() {
+    caso banco.pai(numero) {
+      Certo(pai) => caso banco.mensagem(numero) {
+        Certo(mensagem) => caso pai {
+          Algum(valor) => {
+            infos = infos.acrescentar(
+              InfoVersao {
+                versao: numero,
+                pai: valor,
+                mensagem: mensagem
+              }
+            )
+          }
+          Nenhum => {
+            infos = infos.acrescentar(
+              InfoVersao {
+                versao: numero,
+                pai: -1,
+                mensagem: mensagem
+              }
+            )
+          }
+        }
+        Erro(erro) => {
+          retorne resposta_erro_banco(banco, erro)
+        }
+      }
+      Erro(erro) => {
+        retorne resposta_erro_banco(banco, erro)
+      }
+    }
+  }
+  caso ListaVersoes { total: banco.quantidade_versões(), versoes: infos }.para_json() {
+    Certo(json) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.json(200, json))
+    }
+    Erro(erro) => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função consulta(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  seja versao = versao_pedida(banco, pedido)
+  caso instantaneo_de(banco, versao) {
+    Certo(instantaneo) => caso instantaneo.consultar_texto(pedido.corpo()) {
+      Certo(resposta) => {
+        retorne RespostaDoBanco.de(banco, RespostaDoServiço.json(200, resposta))
+      }
+      Erro(erro) => {
+        retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "consulta recusada"))
+      }
+    }
+    Erro(erro) => {
+      retorne resposta_erro_banco(banco, erro)
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função historico(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  seja partes = pedido.caminho().separar("/")
+  caso partes.obter(2) {
+    Algum(texto) => caso Inteiro.analisar(texto) {
+      Certo(versao) => caso banco.histórico(versao) {
+        Certo(caminho) => caso HistoricoDaVersao { versao: versao, passos: caminho }.para_json() {
+          Certo(json) => {
+            retorne RespostaDoBanco.de(banco, RespostaDoServiço.json(200, json))
+          }
+          Erro(erro) => {
+            retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+          }
+        }
+        Erro(erro) => {
+          retorne resposta_erro_banco(banco, erro)
+        }
+      }
+      Erro(erro) => {
+        retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "versão inválida"))
+      }
+    }
+    Nenhum => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "versão ausente"))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função chave(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  seja partes = pedido.caminho().separar("/")
+  seja versao = versao_pedida(banco, pedido)
+  caso partes.obter(2) {
+    Algum(nome) => caso banco.obter(versao, nome) {
+      Certo(valor) => caso valor {
+        Algum(texto) => caso Par { chave: nome, valor: texto }.para_json() {
+          Certo(json) => {
+            retorne RespostaDoBanco.de(banco, RespostaDoServiço.json(200, json))
+          }
+          Erro(erro) => {
+            retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "não codificou"))
+          }
+        }
+        Nenhum => {
+          retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(404, "chave ausente nesta versão: " + nome))
+        }
+      }
+      Erro(erro) => {
+        retorne resposta_erro_banco(banco, erro)
+      }
+    }
+    Nenhum => {
+      retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(400, "chave ausente"))
+    }
+  }
+  retorne RespostaDoBanco.de(banco, RespostaDoServiço.erro(500, "sem resposta"))
+}
+
+função atender(banco: BancoVersionado, pedido: PedidoDoServiço) -> RespostaDoBanco {
+  seja caminho = pedido.caminho()
+  seja metodo = pedido.método()
+  retorne se caminho == "/" {
+    RespostaDoBanco.de(
+      banco,
+      RespostaDoServiço.json(
+        200,
+        "{\"banco\":\"versionado\",\"versoes\":" + banco.quantidade_versões().para_texto() + ",\"rotas\":[\"/estado\",\"/chave/:chave\",\"/versoes\",\"/historico/:versao\",\"/gravar\",\"/apagar\",\"/consulta\"]}"
+      )
+    )
+  } senão {
+    se caminho == "/estado" e metodo == "obter" {
+      json_de_instantaneo(banco, versao_pedida(banco, pedido))
+    } senão {
+      se caminho == "/versoes" e metodo == "obter" {
+        lista_versoes(banco)
+      } senão {
+        se caminho == "/gravar" e metodo == "enviar" {
+          gravar(banco, pedido)
+        } senão {
+          se caminho == "/apagar" e metodo == "enviar" {
+            apagar(banco, pedido)
+          } senão {
+            se caminho == "/consulta" e metodo == "enviar" {
+              consulta(banco, pedido)
+            } senão {
+              se caminho.conter("/historico/") e metodo == "obter" {
+                historico(banco, pedido)
+              } senão {
+                se caminho.conter("/chave/") e metodo == "obter" {
+                  chave(banco, pedido)
+                } senão {
+                  RespostaDoBanco.de(banco, RespostaDoServiço.erro(404, "rota não encontrada: " + caminho))
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+função principal(servidor: Servidor, argumentos: Argumentos, diário: Diário)
+    -> Resultado<Unidade, ErroDeServidor> {
+  seja lista = argumentos.lista()
+  variável porta = 8_766 mil
+  caso lista.obter(0) {
+    Algum(texto) => caso Inteiro.analisar(texto) {
+      Certo(numero) => {
+        porta = numero
+      }
+      Erro(erro) => diário.avisar("porta inválida, usando 8766")
+    }
+    Nenhum => diário.registrar("porta padrão 8766")
+  }
+  diário.registrar("banco versionado em http://127.0.0.1:" + porta.para_texto())
+  seja servico = ServiçoDeRede.com_banco(BancoVersionado.novo(), atender)
+  caso lista.obter(1) {
+    Algum(modo) => se modo == "uma" {
+      retorne servidor.servir_uma(porta, servico)
+    } senão {
+      retorne servidor.servir(porta, servico)
+    }
+    Nenhum => {
+      retorne servidor.servir(porta, servico)
+    }
+  }
+  retorne servidor.servir(porta, servico)
+}
+
+teste "API do banco: grava ramo, viaja no tempo e consulta" {
+  seja servico = ServiçoDeRede.com_banco(BancoVersionado.novo(), atender)
+  seja criada = servico.atender(PedidoDoServiço.de("enviar", "/gravar", "{\"pai\":0,\"chave\":\"cidade\",\"valor\":\"Santo André\",\"mensagem\":\"nasce\"}"))
+  verifique criada.estado() == 201
+  verifique criada.corpo() == "{\"versao\":1,\"pai\":0}"
+  seja ramo = servico.atender(PedidoDoServiço.de("enviar", "/gravar", "{\"pai\":0,\"chave\":\"cidade\",\"valor\":\"Campinas\",\"mensagem\":\"ramo\"}"))
+  verifique ramo.corpo() == "{\"versao\":2,\"pai\":0}"
+  seja antiga = servico.atender(PedidoDoServiço.de("obter", "/estado", "").com_consulta(Mapa.vazio().definir("versao", "1")))
+  verifique antiga.corpo().conter("Santo André")
+  seja consulta = servico.atender(PedidoDoServiço.de("enviar", "/consulta", "{ versao total pares { chave valor } }").com_consulta(Mapa.vazio().definir("versao", "2")))
+  verifique consulta.corpo().conter("Campinas")
+  verifique servico.atender(PedidoDoServiço.de("obter", "/historico/2", "")).corpo() == "{\"versao\":2,\"passos\":[0,2]}"
+  verifique servico.atender(PedidoDoServiço.de("obter", "/estado", "").com_consulta(Mapa.vazio().definir("versao", "99"))).estado() == 404
+}
