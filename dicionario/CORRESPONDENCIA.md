@@ -585,3 +585,9 @@ Consulta: `python3 consultar.py --ingles match length` ou
 | auto exposure | Jogo.labirinto_realista técnica exposicao-automatica (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
 | anamorphic flare | Jogo.labirinto_realista técnica flare-anamorfico (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
 | film grain | Jogo.labirinto_realista técnica grao-de-filme (7.24) | técnica nomeada como dado em português, mecanismo no construtor nosso |
+| instancing | Jogo.labirinto_realista técnica instanciamento (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| ray marching | Jogo.labirinto_realista técnica marcha-de-raios (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| occlusion shadow | Jogo.labirinto_realista técnica sombra-por-oclusao (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| camera shake | Jogo.labirinto_realista técnica tremor-de-camera (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| procedural vegetation | Jogo.labirinto_realista técnica vegetacao-procedural (7.24) | truque nomeado do reel three.js trazido como mecanismo |
+| volumetric light shaft | Jogo.labirinto_realista técnica feixe-volumetrico (7.24) | truque nomeado do reel three.js trazido como mecanismo |

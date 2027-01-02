@@ -3256,7 +3256,7 @@ função CaixaDeAreia.saída_máxima() -> Inteiro
   nomeando, como página, jogo, pet e banco).
 
 
-### 7.24 Labirinto realista — 24 técnicas nomeadas
+### 7.24 Labirinto realista — 30 técnicas nomeadas
 
 Referência trazida por Caio em 02/01/2027 (reel de
 @douglastecilla): nomear a técnica em vez de pedir
@@ -3292,6 +3292,19 @@ partícula, não Navier-Stokes), `distorcao-de-calor`,
 (vidro `G` quebra em células), `destruicao-procedural`
 (barril/caixa viram destrocos), `exposicao-automatica`,
 `flare-anamorfico`, `grao-de-filme`.
+
+Segunda referência trazida por Caio em 02/01/2027 (reel
+de @mmkddidatic, cena three.js): planta é triângulo com
+instancing, sol é loop de ray marching, sombra é um if.
+Os 17 truques do reel não são enumerados publicamente;
+entraram os nomeados, sem inventar os outros:
+`instanciamento` (uma forma repetida 900 vezes),
+`vegetacao-procedural` (triângulo que balança),
+`marcha-de-raios` e `feixe-volumetrico` (26 passos por
+coluna acumulando luz), `sombra-por-oclusao` (se há
+parede na direção do sol, escurece), `tremor-de-camera`
+(no tiro, decai). Textura/foto CC0 e malha de terceiro
+não foram copiadas; mecanismo sim, ativo não.
 
 Limites nomeados: raycaster em canvas, altura única,
 aproximações declaradas acima; lógica no navegador é

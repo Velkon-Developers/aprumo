@@ -2510,6 +2510,42 @@
       "aprumo": "Jogo.labirinto_realista técnica grao-de-filme (7.24)",
       "categoria": "jogo",
       "nota": "técnica nomeada como dado em português, mecanismo no construtor nosso"
+    },
+    {
+      "ingles": "instancing",
+      "aprumo": "Jogo.labirinto_realista técnica instanciamento (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
+    },
+    {
+      "ingles": "ray marching",
+      "aprumo": "Jogo.labirinto_realista técnica marcha-de-raios (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
+    },
+    {
+      "ingles": "occlusion shadow",
+      "aprumo": "Jogo.labirinto_realista técnica sombra-por-oclusao (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
+    },
+    {
+      "ingles": "camera shake",
+      "aprumo": "Jogo.labirinto_realista técnica tremor-de-camera (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
+    },
+    {
+      "ingles": "procedural vegetation",
+      "aprumo": "Jogo.labirinto_realista técnica vegetacao-procedural (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
+    },
+    {
+      "ingles": "volumetric light shaft",
+      "aprumo": "Jogo.labirinto_realista técnica feixe-volumetrico (7.24)",
+      "categoria": "jogo",
+      "nota": "truque nomeado do reel three.js trazido como mecanismo"
     }
   ]
 }

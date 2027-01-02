@@ -1,4 +1,4 @@
-// Labirinto do Corvo realista (7.24): as 24 técnicas do
+// Labirinto do Corvo realista (7.24): as 30 técnicas do
 // reel de referência trazidas como mecanismo do construtor
 // nosso — operação booleana, chanfro, kit modular, projeção
 // triplanar, deslocamento, ambientação, traçado de
@@ -41,7 +41,7 @@ função montar_jogo() -> Jogo {
 função montar_pagina() -> Página {
   seja jogo = montar_jogo()
   seja elementos = [
-    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo — realista"), Elemento.parágrafo("As 24 técnicas nomeadas, cada uma como mecanismo: atire no vidro, nos barris e nas caixas.")]),
+    Elemento.cabeçalho([Elemento.título(1, "Labirinto do Corvo — realista"), Elemento.parágrafo("As 30 técnicas nomeadas, cada uma como mecanismo: atire no vidro, nos barris e nas caixas.")]),
     Elemento.conteúdo_principal(
       [
         Elemento.parágrafo("Vida: 100 · Munição: 24").com_identificador("placar-realista"),
@@ -55,7 +55,7 @@ função montar_pagina() -> Página {
       ]
     )
   ]
-  seja pagina = Página.de("Labirinto do Corvo realista — Aprumo", "Versão realista do labirinto com as 24 técnicas do realismo.", elementos)
+  seja pagina = Página.de("Labirinto do Corvo realista — Aprumo", "Versão realista do labirinto com as 30 técnicas do realismo.", elementos)
   retorne pagina.com_interação(
     Interação.jogo(
       jogo,
@@ -72,9 +72,9 @@ função principal(escrita: EscritaDeArquivos, diário: Diário) -> Resultado<Un
   retorne Certo(unidade)
 }
 
-teste "24 técnicas e página realista" {
-  verifique Jogo.técnicas_do_realismo().quantidade() == 24
-  verifique montar_jogo().técnicas().quantidade() == 24
+teste "30 técnicas e página realista" {
+  verifique Jogo.técnicas_do_realismo().quantidade() == 30
+  verifique montar_jogo().técnicas().quantidade() == 30
   verifique montar_jogo().gênero() == "labirinto_realista"
   seja html = montar_pagina().para_html()
   verifique html.conter("tela-labirinto-realista")

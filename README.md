@@ -250,7 +250,7 @@ python3 conformidade/rodar.py       # suíte de conformidade
   Limites nomeados: sem transporte HTTP, sem recursos/prompts
   do MCP, sem isolamento de núcleo de sistema operacional.
 - **Labirinto realista** (`capacidades/labirinto-realista.apr`,
-  seção 7.24) — as 24 técnicas nomeadas do reel de
+  seção 7.24) — as 30 técnicas nomeadas do reel de
   referência como mecanismo: operação booleana, chanfro,
   kit modular, triplanar, deslocamento, ambientação,
   traçado de caminhos aproximado, redução de ruído, poeira,
